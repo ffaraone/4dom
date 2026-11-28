@@ -1,0 +1,160 @@
+import uuid
+
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm.attributes import flag_modified
+
+from app.api.deps import DB, CurrentUser
+from app.domino.engine import DominoError, Move, Rules, replay, state_to_dict
+from app.domino.tiles import Tile
+from app.models.game import Game
+from app.models.user import UserRole
+from app.schemas.game import GameCreate, GameOut, GameSummary, GameUpdate, MoveIn
+
+router = APIRouter(prefix="/games", tags=["games"])
+
+
+def _hands(game: Game) -> list[list[Tile]]:
+    return [[(int(a), int(b)) for a, b in hand] for hand in game.hands]
+
+
+def _moves(game: Game) -> list[Move]:
+    return [Move.from_dict(m) for m in game.moves]
+
+
+def _rules(game: Game) -> Rules:
+    return Rules.from_dict(game.rules)
+
+
+def to_out(game: Game) -> GameOut:
+    out = GameOut.model_validate(game)
+    try:
+        out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), _rules(game)))
+    except DominoError as exc:
+        # setup is incomplete (e.g. hands not yet entered); still return the record
+        out.state_error = str(exc)
+    return out
+
+
+async def _get_owned(game_id: uuid.UUID, db: DB, user) -> Game:
+    game = await db.get(Game, game_id)
+    if game is None or (game.owner_id != user.id and user.role != UserRole.admin):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "game not found")
+    return game
+
+
+@router.get("", response_model=list[GameSummary])
+async def list_games(db: DB, user: CurrentUser) -> list[GameSummary]:
+    query = select(Game).order_by(Game.updated_at.desc())
+    if user.role != UserRole.admin:
+        query = query.where(Game.owner_id == user.id)
+    games = (await db.execute(query)).scalars().all()
+    out = []
+    for g in games:
+        summary = GameSummary.model_validate(g)
+        summary.move_count = len(g.moves)
+        out.append(summary)
+    return out
+
+
+@router.post("", response_model=GameOut, status_code=status.HTTP_201_CREATED)
+async def create_game(payload: GameCreate, db: DB, user: CurrentUser) -> GameOut:
+    game = Game(
+        owner_id=user.id,
+        title=payload.title,
+        players=payload.players,
+        hands=payload.hands,
+        first_seat=payload.first_seat,
+        rules=payload.rules.model_dump(),
+        layout=payload.layout,
+        moves=[],
+    )
+    db.add(game)
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)
+
+
+@router.get("/{game_id}", response_model=GameOut)
+async def get_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    return to_out(await _get_owned(game_id, db, user))
+
+
+@router.patch("/{game_id}", response_model=GameOut)
+async def update_game(
+    game_id: uuid.UUID, payload: GameUpdate, db: DB, user: CurrentUser
+) -> GameOut:
+    game = await _get_owned(game_id, db, user)
+    setup_fields = {"hands", "first_seat", "rules"}
+    changed = payload.model_dump(exclude_unset=True)
+    if game.moves and setup_fields & changed.keys():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "reset the moves before changing hands, first player or rules",
+        )
+    if payload.title is not None:
+        game.title = payload.title
+    if payload.players is not None:
+        game.players = payload.players
+    if payload.hands is not None:
+        game.hands = payload.hands
+    if payload.first_seat is not None:
+        game.first_seat = payload.first_seat
+    if payload.rules is not None:
+        game.rules = payload.rules.model_dump()
+    if payload.layout is not None:
+        game.layout = payload.layout
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)
+
+
+@router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
+    game = await _get_owned(game_id, db, user)
+    await db.delete(game)
+    await db.commit()
+
+
+@router.post("/{game_id}/moves", response_model=GameOut)
+async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUser) -> GameOut:
+    game = await _get_owned(game_id, db, user)
+    hands, moves, rules = _hands(game), _moves(game), _rules(game)
+    try:
+        state = replay(hands, game.first_seat, moves, rules)
+    except DominoError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"game setup is invalid: {exc}") from exc
+    seat = payload.seat if payload.seat is not None else state.current_seat
+    tile = tuple(payload.tile) if payload.tile else None
+    move = Move(seat=seat, tile=tile, end=payload.end)  # type: ignore[arg-type]
+    try:
+        replay(hands, game.first_seat, [*moves, move], rules)
+    except DominoError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    game.moves = [*game.moves, move.to_dict()]
+    flag_modified(game, "moves")
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)
+
+
+@router.delete("/{game_id}/moves/last", response_model=GameOut)
+async def undo_move(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    game = await _get_owned(game_id, db, user)
+    if not game.moves:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no move to undo")
+    game.moves = game.moves[:-1]
+    flag_modified(game, "moves")
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)
+
+
+@router.post("/{game_id}/moves/reset", response_model=GameOut)
+async def reset_moves(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    game = await _get_owned(game_id, db, user)
+    game.moves = []
+    flag_modified(game, "moves")
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)

@@ -1,0 +1,90 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.domino.tiles import parse_tile
+
+TileIn = list[int] | str
+
+
+def _tiles(values: list[TileIn]) -> list[list[int]]:
+    return [list(parse_tile(v)) for v in values]
+
+
+class RulesIn(BaseModel):
+    blocked_tie: Literal["starter_pair", "last_player_pair", "tie"] = "starter_pair"
+    enforce_pass: bool = True
+    require_full_hands: bool = True
+
+
+class GameCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    players: list[str] = Field(
+        default=["South", "East", "North", "West"], min_length=4, max_length=4
+    )
+    hands: list[list[TileIn]] = Field(default=[[], [], [], []], min_length=4, max_length=4)
+    first_seat: int = Field(default=0, ge=0, le=3)
+    rules: RulesIn = RulesIn()
+    layout: dict[str, Any] = {}
+
+    @field_validator("hands")
+    @classmethod
+    def normalise_hands(cls, hands: list[list[TileIn]]) -> list[list[int]]:
+        return [_tiles(h) for h in hands]  # type: ignore[return-value]
+
+
+class GameUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    players: list[str] | None = Field(default=None, min_length=4, max_length=4)
+    hands: list[list[TileIn]] | None = Field(default=None, min_length=4, max_length=4)
+    first_seat: int | None = Field(default=None, ge=0, le=3)
+    rules: RulesIn | None = None
+    layout: dict[str, Any] | None = None
+
+    @field_validator("hands")
+    @classmethod
+    def normalise_hands(cls, hands: list[list[TileIn]] | None):
+        return None if hands is None else [_tiles(h) for h in hands]
+
+
+class MoveIn(BaseModel):
+    seat: int | None = Field(default=None, ge=0, le=3, description="defaults to the current seat")
+    tile: TileIn | None = Field(default=None, description="omit to pass")
+    end: int | None = Field(default=None, ge=0, le=1)
+
+    @field_validator("tile")
+    @classmethod
+    def normalise_tile(cls, tile: TileIn | None):
+        return None if tile is None else list(parse_tile(tile))
+
+
+class GameSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    players: list[str]
+    first_seat: int
+    move_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class GameOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    title: str
+    players: list[str]
+    hands: list[list[list[int]]]
+    first_seat: int
+    rules: dict[str, Any]
+    moves: list[dict[str, Any]]
+    layout: dict[str, Any]
+    created_at: datetime
+    updated_at: datetime
+    state: dict[str, Any] | None = None
+    state_error: str | None = None

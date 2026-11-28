@@ -1,0 +1,378 @@
+import { forwardRef, useMemo, useState } from "react";
+import type { Game, GameState, LayoutSettings, Tile } from "../api/types";
+import { SEAT_SHORT, pairOf, sameTile, tileKey } from "../api/types";
+import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
+import { DominoTile, TileDefs } from "./Tile";
+
+export const PAIR_COLORS = ["#2b4c7e", "#9b2e2e"];
+
+export const THEMES = {
+  green: {
+    felt: ["#3f8a52", "#2b6a3d", "#1f5230"],
+    rim: ["#7a4b25", "#4d2d14"],
+    text: "#f4efe3",
+    bg: "#1c1a17",
+  },
+  blue: {
+    felt: ["#3d6f9e", "#2b5479", "#1f3f5c"],
+    rim: ["#6e5641", "#3e2e22"],
+    text: "#f0f3f7",
+    bg: "#171a1e",
+  },
+  wood: {
+    felt: ["#c89a63", "#a97b48", "#8d6237"],
+    rim: ["#4e3017", "#2d1a0b"],
+    text: "#fff7e8",
+    bg: "#1b140d",
+  },
+  paper: {
+    felt: ["#ffffff", "#f7f4ec", "#efeadd"],
+    rim: ["#b9b2a3", "#8f887a"],
+    text: "#2a2621",
+    bg: "#ffffff",
+  },
+} as const;
+export type ThemeName = keyof typeof THEMES;
+
+export interface TableProps {
+  game: Game;
+  state: GameState | null;
+  layout: LayoutSettings;
+  /** px per unit */
+  unit?: number;
+  interactive?: boolean;
+  selected?: Tile | null;
+  onSelectTile?: (tile: Tile | null) => void;
+  onPlay?: (tile: Tile, end: 0 | 1) => void;
+  onToggleTurn?: (index: number) => void;
+}
+
+const HAND_BAND = 3.6; // units reserved on each side for a hand + label
+const PAD = 0.3;
+
+export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function DominoTable(
+  {
+    game,
+    state,
+    layout,
+    unit = 40,
+    interactive = false,
+    selected,
+    onSelectTile,
+    onPlay,
+    onToggleTurn,
+  },
+  ref,
+) {
+  const theme = THEMES[layout.theme ?? "green"];
+  const table = layout.table ?? DEFAULT_TABLE;
+  const showHands = layout.show_hands ?? true;
+  const showNumbers = layout.show_numbers ?? false;
+  const showLabels = layout.show_labels ?? true;
+  const band = showHands ? HAND_BAND : showLabels ? 1.2 : 0.5;
+
+  const line = useMemo(() => layoutLine(state?.placed ?? [], layout), [state, layout]);
+  const [hoverEnd, setHoverEnd] = useState<0 | 1 | null>(null);
+
+  const W = (table.w + 2 * (band + PAD)) * unit;
+  const H = (table.h + 2 * (band + PAD)) * unit;
+  const ox = W / 2;
+  const oy = H / 2;
+  const tw = table.w * unit;
+  const th = table.h * unit;
+  const rim = unit * 0.38;
+
+  const hands = state?.hands ?? game.hands;
+  const current = state?.current_seat ?? null;
+  const legal = state?.legal_moves ?? [];
+  const lastIndex = line.tiles.length ? line.tiles[line.tiles.length - 1].index : -1;
+  const legalEndsForSelected = selected
+    ? legal.filter((m) => sameTile(m.tile, selected)).map((m) => m.end)
+    : [];
+  const passes = state?.passes ?? [];
+
+  function handTransform(
+    seat: number,
+    i: number,
+    count: number,
+  ): { x: number; y: number; angle: number } {
+    const gap = unit * 1.18;
+    const offset = (i - (count - 1) / 2) * gap;
+    switch (seat) {
+      case 0:
+        return { x: ox + offset, y: oy + th / 2 + rim + unit * 1.55, angle: -90 };
+      case 2:
+        return { x: ox + offset, y: oy - th / 2 - rim - unit * 1.55, angle: 90 };
+      case 1:
+        return { x: ox + tw / 2 + rim + unit * 1.55, y: oy + offset, angle: 0 };
+      default:
+        return { x: ox - tw / 2 - rim - unit * 1.55, y: oy + offset, angle: 180 };
+    }
+  }
+
+  function labelPos(seat: number): { x: number; y: number; rotate: number } {
+    const out = rim + (showHands ? unit * 3.0 : unit * 0.6);
+    const sideOut = rim + (showHands ? unit * 1.55 : unit * 0.6);
+    switch (seat) {
+      case 0:
+        return { x: ox, y: oy + th / 2 + out, rotate: 0 };
+      case 2:
+        return { x: ox, y: oy - th / 2 - out, rotate: 0 };
+      case 1:
+        return showHands
+          ? {
+              x: ox + tw / 2 + sideOut,
+              y: oy - (hands[1]?.length ?? 0) * unit * 0.59 - unit * 0.6,
+              rotate: 0,
+            }
+          : { x: ox + tw / 2 + sideOut, y: oy, rotate: 90 };
+      default:
+        return showHands
+          ? {
+              x: ox - tw / 2 - sideOut,
+              y: oy - (hands[3]?.length ?? 0) * unit * 0.59 - unit * 0.6,
+              rotate: 0,
+            }
+          : { x: ox - tw / 2 - sideOut, y: oy, rotate: -90 };
+    }
+  }
+
+  return (
+    <svg
+      ref={ref}
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox={`0 0 ${W} ${H}`}
+      width={W}
+      height={H}
+      style={{
+        maxWidth: "100%",
+        height: "auto",
+        display: "block",
+        background: theme.bg,
+        borderRadius: 12,
+      }}
+      fontFamily="ui-sans-serif, system-ui, 'Helvetica Neue', Arial"
+    >
+      <TileDefs unit={unit} />
+      <defs>
+        <radialGradient id="felt" cx="0.5" cy="0.45" r="0.75">
+          <stop offset="0" stopColor={theme.felt[0]} />
+          <stop offset="0.6" stopColor={theme.felt[1]} />
+          <stop offset="1" stopColor={theme.felt[2]} />
+        </radialGradient>
+        <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={theme.rim[0]} />
+          <stop offset="1" stopColor={theme.rim[1]} />
+        </linearGradient>
+        <filter id="felt-texture" x="0" y="0" width="100%" height="100%">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.9"
+            numOctaves="2"
+            seed="7"
+            result="n"
+          />
+          <feColorMatrix in="n" type="saturate" values="0" result="g" />
+          <feComponentTransfer in="g" result="t">
+            <feFuncA type="linear" slope="0.08" />
+          </feComponentTransfer>
+          <feBlend in="SourceGraphic" in2="t" mode="multiply" />
+        </filter>
+        <filter id="inner-shadow">
+          <feOffset dx="0" dy="0" />
+          <feGaussianBlur stdDeviation={unit * 0.35} result="blur" />
+          <feComposite
+            in="SourceGraphic"
+            in2="blur"
+            operator="arithmetic"
+            k2="-1"
+            k3="1"
+            result="shadow"
+          />
+          <feFlood floodColor="#000" floodOpacity="0.5" />
+          <feComposite in2="shadow" operator="in" />
+          <feComposite in2="SourceGraphic" operator="over" />
+        </filter>
+      </defs>
+
+      {/* rim and felt */}
+      <rect
+        x={ox - tw / 2 - rim}
+        y={oy - th / 2 - rim}
+        width={tw + 2 * rim}
+        height={th + 2 * rim}
+        rx={unit * 0.8}
+        fill="url(#rim)"
+      />
+      <rect
+        x={ox - tw / 2}
+        y={oy - th / 2}
+        width={tw}
+        height={th}
+        rx={unit * 0.5}
+        fill="url(#felt)"
+        filter={layout.theme === "paper" ? undefined : "url(#felt-texture)"}
+      />
+      <rect
+        x={ox - tw / 2}
+        y={oy - th / 2}
+        width={tw}
+        height={th}
+        rx={unit * 0.5}
+        fill="none"
+        stroke="#000"
+        strokeOpacity="0.25"
+        strokeWidth={unit * 0.08}
+      />
+
+      {/* line of play */}
+      {line.tiles.map((t) => (
+        <DominoTile
+          key={t.index}
+          unit={unit}
+          cx={ox + t.cx * unit}
+          cy={oy + t.cy * unit}
+          angle={t.angle}
+          left={t.left}
+          right={t.right}
+          badge={showNumbers ? String(t.index + 1) : undefined}
+          badgeColor={PAIR_COLORS[pairOf(t.seat)]}
+          highlight={interactive && t.index === lastIndex ? "last" : undefined}
+          onClick={
+            interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
+          }
+          title={`${t.index + 1}. ${SEAT_SHORT[t.seat]} ${t.left}-${t.right}${
+            interactive && !t.isFirst ? " (click to force/undo a turn here)" : ""
+          }`}
+        />
+      ))}
+
+      {/* open ends */}
+      {interactive &&
+        selected &&
+        line.ends.map((e) => {
+          const ok = legalEndsForSelected.includes(e.end);
+          const x = ox + (e.x + e.dir.x * 0.9) * unit;
+          const y = oy + (e.y + e.dir.y * 0.9) * unit;
+          return (
+            <g
+              key={e.end}
+              transform={`translate(${x} ${y})`}
+              style={{ cursor: ok ? "pointer" : "not-allowed" }}
+              onClick={() => ok && onPlay?.(selected, e.end)}
+              onMouseEnter={() => setHoverEnd(e.end)}
+              onMouseLeave={() => setHoverEnd(null)}
+              opacity={ok ? 1 : 0.35}
+            >
+              <circle
+                r={unit * 0.5}
+                fill={ok ? "#f3b53f" : "#777"}
+                stroke="#fff"
+                strokeWidth={unit * 0.06}
+                filter={hoverEnd === e.end && ok ? "url(#glow)" : undefined}
+              />
+              <text
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={unit * 0.42}
+                fontWeight={700}
+                fill="#1b1b1b"
+              >
+                {e.pip}
+              </text>
+            </g>
+          );
+        })}
+
+      {/* hands */}
+      {showHands &&
+        [0, 1, 2, 3].map((seat) => {
+          const hand = [...(hands[seat] ?? [])].sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+          const isCurrent = current === seat;
+          const lp = labelPos(seat);
+          const passCount = passes.filter((p) => p.seat === seat).length;
+          const sideSeat = seat === 1 || seat === 3;
+          const status = [
+            state?.first_seat === seat ? "opens" : null,
+            passCount ? `passed ×${passCount}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <g key={seat}>
+              {hand.map((tile, i) => {
+                const { x, y, angle } = handTransform(seat, i, hand.length);
+                const playable = isCurrent && legal.some((m) => sameTile(m.tile, tile));
+                const isSel = !!selected && sameTile(selected, tile);
+                const lift = isSel ? unit * 0.3 : 0;
+                const dx = seat === 1 ? -lift : seat === 3 ? lift : 0;
+                const dy = seat === 0 ? -lift : seat === 2 ? lift : 0;
+                return (
+                  <DominoTile
+                    key={tileKey(tile)}
+                    unit={unit}
+                    cx={x + dx}
+                    cy={y + dy}
+                    angle={angle}
+                    left={tile[0]}
+                    right={tile[1]}
+                    highlight={
+                      isSel ? "selected" : interactive && isCurrent && !playable ? "dim" : undefined
+                    }
+                    onClick={
+                      interactive && isCurrent && playable
+                        ? () => onSelectTile?.(isSel ? null : tile)
+                        : undefined
+                    }
+                    title={`${tile[0]}-${tile[1]}`}
+                  />
+                );
+              })}
+              {showLabels && (
+                <g transform={`translate(${lp.x} ${lp.y}) rotate(${lp.rotate})`}>
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={unit * 0.4}
+                    fontWeight={isCurrent ? 700 : 500}
+                    fill={theme.text}
+                  >
+                    {isCurrent && (
+                      <tspan fill="#f3b53f" fontWeight={800}>
+                        {"▶ "}
+                      </tspan>
+                    )}
+                    <tspan
+                      fill={PAIR_COLORS[pairOf(seat)]}
+                      stroke={theme.text}
+                      strokeWidth={unit * 0.012}
+                    >
+                      {"● "}
+                    </tspan>
+                    {game.players[seat] || SEAT_SHORT[seat]}
+                    {!sideSeat && status && (
+                      <tspan fill={theme.text} opacity={0.65} fontWeight={400}>
+                        {`  ·  ${status}`}
+                      </tspan>
+                    )}
+                  </text>
+                  {sideSeat && status && (
+                    <text
+                      y={unit * 0.48}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={unit * 0.3}
+                      fill={theme.text}
+                      opacity={0.65}
+                    >
+                      {status}
+                    </text>
+                  )}
+                </g>
+              )}
+            </g>
+          );
+        })}
+    </svg>
+  );
+});
