@@ -23,6 +23,9 @@ from app.domino.tiles import HAND_SIZE, SET_SIZE, Tile, all_tiles, is_double, pa
 SEAT_NAMES = ["south", "east", "north", "west"]
 NUM_SEATS = 4
 Status = Literal["setup", "playing", "finished"]
+# How long the player thought before the move: none, short, mid, large.
+THINKING_LEVELS = ("N", "S", "M", "L")
+Thinking = Literal["N", "S", "M", "L"]
 
 
 class DominoError(ValueError):
@@ -47,6 +50,7 @@ class Move:
     seat: int
     tile: Tile | None = None  # None means pass
     end: int | None = None  # 0 or 1; ignored for the opening tile
+    thinking: Thinking = "N"
 
     @property
     def is_pass(self) -> bool:
@@ -55,10 +59,14 @@ class Move:
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Move:
         tile = raw.get("tile")
+        thinking = str(raw.get("thinking") or "N").upper()
+        if thinking not in THINKING_LEVELS:
+            raise DominoError(f"thinking must be one of {', '.join(THINKING_LEVELS)}")
         return cls(
             seat=int(raw["seat"]),
             tile=parse_tile(tile) if tile is not None else None,
             end=int(raw["end"]) if raw.get("end") is not None else None,
+            thinking=thinking,  # type: ignore[arg-type]
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -66,6 +74,7 @@ class Move:
             "seat": self.seat,
             "tile": list(self.tile) if self.tile else None,
             "end": self.end,
+            "thinking": self.thinking,
         }
 
 
@@ -84,6 +93,7 @@ class PlacedTile:
     inner: int
     outer: int
     is_first: bool = False
+    thinking: Thinking = "N"
 
     @property
     def is_double(self) -> bool:
@@ -210,7 +220,8 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
         return state
 
     tile = move.tile
-    assert tile is not None
+    if tile is None:  # unreachable: passes return above; keeps the type checker honest
+        raise DominoError("a move needs a tile or must be a pass")
     if tile not in hand:
         raise DominoError(f"{SEAT_NAMES[move.seat]} does not hold {tile[0]}-{tile[1]}")
 
@@ -218,7 +229,14 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
         # Opening tile: highest number towards the partner (end 0), lowest towards the player.
         high, low = tile
         placed = PlacedTile(
-            index=index, seat=move.seat, tile=tile, end=0, inner=low, outer=high, is_first=True
+            index=index,
+            seat=move.seat,
+            tile=tile,
+            end=0,
+            inner=low,
+            outer=high,
+            is_first=True,
+            thinking=move.thinking,
         )
         state.ends = (high, low)
     else:
@@ -232,7 +250,13 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
         inner = open_pip
         outer = tile[1] if tile[0] == open_pip else tile[0]
         placed = PlacedTile(
-            index=index, seat=move.seat, tile=tile, end=move.end, inner=inner, outer=outer
+            index=index,
+            seat=move.seat,
+            tile=tile,
+            end=move.end,
+            inner=inner,
+            outer=outer,
+            thinking=move.thinking,
         )
         ends = list(state.ends)
         ends[move.end] = outer
@@ -323,6 +347,7 @@ def state_to_dict(state: GameState) -> dict[str, Any]:
                 "outer": p.outer,
                 "is_first": p.is_first,
                 "is_double": p.is_double,
+                "thinking": p.thinking,
             }
             for p in state.placed
         ],

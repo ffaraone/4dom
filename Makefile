@@ -1,27 +1,40 @@
-.PHONY: up down logs backend frontend test lint migrate revision
+.PHONY: up down logs build test format bandit bash backend frontend migrate revision seed
 
-up:            ## start the whole stack with docker compose
-	docker compose up --build
+# --- host side: everything runs in the dev image ---------------------------------------
+up:            ## start db + api + frontend (http://localhost:5173)
+	docker compose up --build app frontend
 
 down:
 	docker compose down
 
 logs:
-	docker compose logs -f
+	docker compose logs -f app frontend
 
-backend:       ## run the API locally (inside the devcontainer or with a local venv)
-	cd backend && uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8000
+build:         ## rebuild the dev image
+	docker compose build app
 
-frontend:      ## run the vite dev server
-	cd frontend && npm run dev
+test:          ## ruff + pytest against test_db, then the frontend checks
+	docker compose run --rm app_test
+	docker compose run --rm frontend_test
 
-test:
-	cd backend && uv run pytest -q
-	cd frontend && npm test -- --run
+format:        ## ruff --fix + ruff format (prettier: npm run format in frontend/)
+	docker compose run --rm format
 
-lint:
-	cd backend && uv run ruff check . && uv run ruff format --check .
-	cd frontend && npm run lint && npm run typecheck
+bandit:
+	docker compose run --rm bandit
+
+bash:          ## a shell in the dev image
+	docker compose run --rm bash
+
+seed:          ## demo accounts and games through the API (stack must be up)
+	docker compose exec -w /app/backend app uv run python scripts/seed_demo.py
+
+# --- inside the container (devcontainer terminal) -------------------------------------
+backend:       ## alembic upgrade head + uvicorn --reload on :8000
+	cd backend && uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --reload --port 8000
+
+frontend:      ## vite on :5173 (proxies /api to the backend)
+	cd frontend && npm run dev -- --host 0.0.0.0
 
 migrate:
 	cd backend && uv run alembic upgrade head

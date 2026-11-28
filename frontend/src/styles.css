@@ -68,6 +68,21 @@ button.link {
   color: var(--accent);
   font-weight: 500;
 }
+button.link:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+.pill {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  vertical-align: middle;
+}
 button.link.danger {
   color: var(--danger);
 }
@@ -364,4 +379,57 @@ table.list tr.inactive td {
   background: #0f1113;
   border-radius: 10px;
   padding: 4px;
+}
+
+/* thinking level */
+.thinking-picker {
+  margin: 0.5rem 0 0.75rem;
+}
+.seg {
+  display: flex;
+  gap: 0;
+  margin-top: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.seg button {
+  flex: 1;
+  border-radius: 0;
+  background: var(--panel-2);
+  color: var(--muted);
+  padding: 0.4rem 0.3rem;
+  border-right: 1px solid var(--border);
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  font-size: 0.75rem;
+}
+.seg button:last-child {
+  border-right: none;
+}
+.seg button b {
+  font-size: 1rem;
+}
+.seg button.on {
+  color: var(--accent-text);
+  background: #d9d6cf;
+}
+.tlevel {
+  margin-right: 0.4rem;
+  padding: 0 0.35rem;
+  min-width: 1.4rem;
+  font-size: 0.7rem;
+  line-height: 1.2rem;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  vertical-align: middle;
+}
+.tlevel.on {
+  color: #1b1b1b;
+  border-color: transparent;
 }

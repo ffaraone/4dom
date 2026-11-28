@@ -1,0 +1,151 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app
+    restart: always
+    depends_on:
+      db:
+        condition: "service_healthy"
+    command: bash -c "cd backend && uv run alembic upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    environment:
+      FOURDOM_POSTGRES_HOST: db
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  frontend:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app/frontend
+    restart: always
+    depends_on:
+      app:
+        condition: "service_started"
+    command: bash -c "npm install && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_PROXY_TARGET: http://app:8000
+    ports:
+      - "5173:5173" # the only port published on the host; /api is proxied to `app`
+    volumes:
+      - .:/app
+      - frontend_node_modules:/app/frontend/node_modules
+
+  db: &db
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${FOURDOM_POSTGRES_DB}"
+      POSTGRES_USER: "${FOURDOM_POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${FOURDOM_POSTGRES_PASSWORD}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --dbname=$${POSTGRES_DB} --username=$${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
+
+  test_db:
+    <<: *db
+    volumes: []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  app_test:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app/backend
+    depends_on:
+      test_db:
+        condition: "service_healthy"
+    command: >
+      bash -c "
+        set -e
+
+        # Run Ruff to check code style
+        uv run ruff check .
+
+        # Check formatting with Ruff
+        uv run ruff format --check --diff .
+
+        # Run tests with pytest against the throw-away database
+        uv run pytest
+      "
+    environment:
+      FOURDOM_TEST_DATABASE_URL: postgresql+asyncpg://${FOURDOM_POSTGRES_USER}:${FOURDOM_POSTGRES_PASSWORD}@test_db:5432/${FOURDOM_POSTGRES_DB}
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+
+  frontend_test:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app/frontend
+    command: >
+      bash -c "
+        set -e
+        npm install
+        npm run lint
+        npm run typecheck
+        npm test -- --run
+      "
+    volumes:
+      - .:/app
+      - frontend_node_modules:/app/frontend/node_modules
+
+  bash:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    command: bash
+    stdin_open: true
+    tty: true
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+
+  format:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app/backend
+    command: >
+      bash -c "
+        set -e
+        # Run Ruff to fix code style
+        uv run ruff check . --fix --fix-only --show-fixes
+
+        # Run Ruff to format code
+        uv run ruff format .
+      "
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+
+  bandit:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app/backend
+    command: bash -c "uv run bandit -c pyproject.toml -r ."
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+
+volumes:
+  frontend_node_modules:

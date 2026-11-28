@@ -12,7 +12,7 @@ export function LoginPage() {
   const { user, login } = useAuth();
   const [params] = useSearchParams();
   const [providers, setProviders] = useState<string[]>([]);
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email, password);
+      await login(identifier, password);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -61,11 +61,12 @@ export function LoginPage() {
         )}
         <form onSubmit={submit}>
           <label>
-            E-mail
+            E-mail or username
             <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              type="text"
+              autoComplete="username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               required
               autoFocus
             />
@@ -74,6 +75,7 @@ export function LoginPage() {
             Password
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -84,7 +86,10 @@ export function LoginPage() {
             Sign in
           </button>
         </form>
-        <p className="muted small">Accounts are created by an administrator in the backoffice.</p>
+        <p className="muted small">
+          Accounts are created by the administrator in the backoffice. Sign in with the password you
+          were given, or with Google / GitHub using the same e-mail.
+        </p>
       </div>
     </div>
   );

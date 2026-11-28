@@ -1,36 +1,48 @@
 {
   "name": "4dom",
-  "dockerComposeFile": ["../docker-compose.yml", "docker-compose.devcontainer.yml"],
-  "service": "workspace",
-  "runServices": ["db", "workspace"],
-  "workspaceFolder": "/workspace",
-  "shutdownAction": "stopCompose",
-  "forwardPorts": [5173, 8000, 5432],
-  "portsAttributes": {
-    "5173": { "label": "Frontend" },
-    "8000": { "label": "Backend" },
-    "5432": { "label": "Postgres" }
+  "dockerComposeFile": ["../docker-compose.yaml", "docker-compose.yml"],
+  "service": "app",
+  "workspaceFolder": "/app",
+  "mounts": [
+    "source=${localEnv:HOME}/.ssh,target=/root/.ssh,type=bind",
+    "source=${localEnv:HOME}/.npmrc,target=/root/.npmrc,type=bind,readonly",
+    "source=${localEnv:HOME}/.config/starship.toml,target=/root/.config/starship.toml,type=bind",
+    "source=claude-code-config-${devcontainerId},target=/root/.claude,type=volume",
+    "source=prek-cache-${devcontainerId},target=/root/.cache/prek,type=volume",
+    "source=jetbrains-cache-${devcontainerId},target=/root/.cache/JetBrains,type=volume",
+    "source=jetbrains-share-${devcontainerId},target=/root/.local/share/JetBrains,type=volume",
+    "source=jetbrains-config-${devcontainerId},target=/root/.config/JetBrains,type=volume"
+  ],
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/root/.claude",
+    "PREK_HOME": "/root/.cache/prek"
   },
-  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "runServices": ["app", "frontend", "db", "test_db"],
   "customizations": {
     "vscode": {
       "extensions": [
         "ms-python.python",
-        "ms-python.vscode-pylance",
         "charliermarsh.ruff",
-        "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode",
-        "bradlc.vscode-tailwindcss",
-        "ms-azuretools.vscode-docker"
+        "ms-python.mypy-type-checker",
+        "anthropic.claude-code",
+        "vivaxy.vscode-conventional-commits",
+        "eamodio.gitlens",
+        "astral-sh.ty",
+        "rvest.vs-code-prettier-eslint",
+        "dbaeumer.vscode-eslint"
       ],
       "settings": {
-        "python.defaultInterpreterPath": "/workspace/backend/.venv/bin/python",
+        "python.terminal.activateEnvironment": false,
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.languageServer": "Pylance",
+        "ty.disableLanguageServices": true,
         "python.testing.pytestEnabled": true,
-        "python.testing.pytestArgs": ["backend/tests"],
-        "[python]": { "editor.defaultFormatter": "charliermarsh.ruff", "editor.formatOnSave": true },
-        "[typescript]": { "editor.defaultFormatter": "esbenp.prettier-vscode", "editor.formatOnSave": true },
-        "[typescriptreact]": { "editor.defaultFormatter": "esbenp.prettier-vscode", "editor.formatOnSave": true }
+        "python.testing.pytestArgs": ["backend/tests"]
       }
+    },
+    "jetbrains": {
+      "backend": "PyCharm",
+      "plugins": ["com.anthropic.code.plugin", "com.github.yhk1038.claude-code-gui"]
     }
   }
 }

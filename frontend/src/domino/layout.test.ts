@@ -19,6 +19,7 @@ const placed = (
   outer,
   is_first,
   is_double: tile[0] === tile[1],
+  thinking: "N",
 });
 
 describe("opening tile", () => {

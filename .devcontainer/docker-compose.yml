@@ -1,0 +1,11 @@
+services:
+  # The service VS Code / PyCharm attaches to. Paths are relative to the *primary*
+  # docker-compose.yaml (the first file in devcontainer.json "dockerComposeFile").
+  app:
+    volumes:
+      - .:/app
+
+    # Overrides default command so things don't shut down after the process ends.
+    # Start the API from the IDE terminal with `make backend`; the `frontend` service keeps
+    # running next to it and proxies /api to this container.
+    command: sleep infinity

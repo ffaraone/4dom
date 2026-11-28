@@ -5,7 +5,7 @@ import type { User } from "../api/types";
 interface AuthValue {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -31,8 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    setUser(await api.auth.login(email, password));
+  const login = useCallback(async (identifier: string, password: string) => {
+    setUser(await api.auth.login(identifier, password));
   }, []);
 
   const logout = useCallback(async () => {

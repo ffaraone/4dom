@@ -112,3 +112,85 @@ async def test_layout_can_change_after_moves(admin_client):
     )
     assert r.status_code == 200
     assert r.json()["layout"]["table"] == {"w": 20, "h": 12}
+
+
+async def test_thinking_level_recorded_and_editable(admin_client):
+    r = await admin_client.post("/api/games", json={"title": "T", "hands": deal()})
+    gid = r.json()["id"]
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [3, 0], "thinking": "L"})
+    assert r.status_code == 200, r.text
+    assert r.json()["state"]["placed"][0]["thinking"] == "L"
+    assert r.json()["moves"][0]["thinking"] == "L"
+    # default is N
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [4, 3], "end": 0})
+    assert r.json()["moves"][1]["thinking"] == "N"
+    # invalid level
+    r = await admin_client.post(
+        f"/api/games/{gid}/moves", json={"tile": [4, 4], "end": 0, "thinking": "X"}
+    )
+    assert r.status_code == 422
+    # edit afterwards
+    r = await admin_client.patch(f"/api/games/{gid}/moves/2", json={"thinking": "M"})
+    assert r.status_code == 200
+    assert r.json()["state"]["placed"][1]["thinking"] == "M"
+    assert (
+        await admin_client.patch(f"/api/games/{gid}/moves/9", json={"thinking": "M"})
+    ).status_code == 404
+
+
+async def test_username_login_and_owner_only_account_creation(admin_client):
+    # the bootstrap admin is the owner and creates an admin with a username
+    r = await admin_client.post(
+        "/api/admin/users",
+        json={
+            "email": "second@example.com",
+            "username": "Second.Admin",
+            "name": "Second",
+            "role": "admin",
+            "password": "second-pass",
+        },
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["username"] == "second.admin"
+    assert r.json()["is_owner"] is False
+    second_id = r.json()["id"]
+    me = (await admin_client.get("/api/auth/me")).json()
+    assert me["is_owner"] is True
+
+    # usernames are unique and validated
+    r = await admin_client.post(
+        "/api/admin/users",
+        json={"email": "x@example.com", "username": "second.admin", "name": "x"},
+    )
+    assert r.status_code == 409
+    r = await admin_client.post(
+        "/api/admin/users", json={"email": "y@example.com", "username": "a b", "name": "y"}
+    )
+    assert r.status_code == 422
+
+    # login with the username instead of the e-mail
+    await admin_client.post("/api/auth/logout")
+    r = await admin_client.post(
+        "/api/auth/login", json={"identifier": "SECOND.ADMIN", "password": "second-pass"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["id"] == second_id
+    r = await admin_client.post(
+        "/api/auth/login", json={"username": "second.admin", "password": "wrong"}
+    )
+    assert r.status_code == 401
+
+    # a second admin can see accounts but cannot add, promote or delete them
+    assert (await admin_client.get("/api/admin/users")).status_code == 200
+    r = await admin_client.post(
+        "/api/admin/users", json={"email": "third@example.com", "name": "Third"}
+    )
+    assert r.status_code == 403
+    users = (await admin_client.get("/api/admin/users")).json()
+    owner = next(u for u in users if u["is_owner"])
+    assert (await admin_client.delete(f"/api/admin/users/{owner['id']}")).status_code == 403
+    r = await admin_client.patch(f"/api/admin/users/{owner['id']}", json={"role": "user"})
+    assert r.status_code == 403
+    # but can still fix their own name
+    r = await admin_client.patch(f"/api/admin/users/{second_id}", json={"name": "Second A."})
+    assert r.status_code == 200

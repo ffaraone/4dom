@@ -1,10 +1,22 @@
 import { forwardRef, useMemo, useState } from "react";
-import type { Game, GameState, LayoutSettings, Tile } from "../api/types";
-import { SEAT_SHORT, pairOf, sameTile, tileKey } from "../api/types";
+import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
+import { SEAT_SHORT, THINKING_LABELS, pairOf, sameTile, tileKey } from "../api/types";
 import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
 import { DominoTile, TileDefs } from "./Tile";
 
 export const PAIR_COLORS = ["#2b4c7e", "#9b2e2e"];
+
+/** Fill colour of the thinking mark per level; N shows no mark. */
+export const THINKING_COLORS: Record<Thinking, string> = {
+  N: "transparent",
+  S: "#ffe08a",
+  M: "#f59e3b",
+  L: "#d7263d",
+};
+export const thinkingMark = (level: Thinking | undefined) =>
+  level && level !== "N"
+    ? { text: level, fill: THINKING_COLORS[level], color: level === "L" ? "#fff" : "#1b1b1b" }
+    : undefined;
 
 export const THEMES = {
   green: {
@@ -69,6 +81,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const showHands = layout.show_hands ?? true;
   const showNumbers = layout.show_numbers ?? false;
   const showLabels = layout.show_labels ?? true;
+  const showThinking = layout.show_thinking ?? true;
   const band = showHands ? HAND_BAND : showLabels ? 1.2 : 0.5;
 
   const line = useMemo(() => layoutLine(state?.placed ?? [], layout), [state, layout]);
@@ -90,6 +103,9 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     ? legal.filter((m) => sameTile(m.tile, selected)).map((m) => m.end)
     : [];
   const passes = state?.passes ?? [];
+  const thinkingByIndex = new Map((state?.placed ?? []).map((p) => [p.index, p.thinking]));
+  const anyThinking =
+    showThinking && (state?.placed ?? []).some((p) => p.thinking && p.thinking !== "N");
 
   function handTransform(
     seat: number,
@@ -237,6 +253,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           right={t.right}
           badge={showNumbers ? String(t.index + 1) : undefined}
           badgeColor={PAIR_COLORS[pairOf(t.seat)]}
+          mark={showThinking ? thinkingMark(thinkingByIndex.get(t.index)) : undefined}
           highlight={interactive && t.index === lastIndex ? "last" : undefined}
           onClick={
             interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
@@ -373,6 +390,47 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
             </g>
           );
         })}
+
+      {/* legend for the thinking marks */}
+      {anyThinking && (
+        <g transform={`translate(${ox - tw / 2 + unit * 0.5} ${oy + th / 2 + rim + unit * 0.35})`}>
+          <text fontSize={unit * 0.28} fill={theme.text} opacity={0.75} dominantBaseline="central">
+            <tspan fontWeight={600}>thinking time </tspan>
+          </text>
+          {(["S", "M", "L"] as Thinking[]).map((lvl, i) => (
+            <g key={lvl} transform={`translate(${unit * 2.4 + i * unit * 1.75} 0)`}>
+              <rect
+                x={-unit * 0.17}
+                y={-unit * 0.17}
+                width={unit * 0.34}
+                height={unit * 0.34}
+                rx={unit * 0.07}
+                fill={THINKING_COLORS[lvl]}
+                stroke="#fff"
+                strokeWidth={unit * 0.02}
+              />
+              <text
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontSize={unit * 0.2}
+                fontWeight={800}
+                fill={lvl === "L" ? "#fff" : "#1b1b1b"}
+              >
+                {lvl}
+              </text>
+              <text
+                x={unit * 0.3}
+                dominantBaseline="central"
+                fontSize={unit * 0.28}
+                fill={theme.text}
+                opacity={0.75}
+              >
+                {THINKING_LABELS[lvl]}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
     </svg>
   );
 });

@@ -49,7 +49,7 @@ api.include_router(games.router)
 
 @api.get("/health", tags=["meta"])
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": get_settings().version}
 
 
 app.include_router(api)

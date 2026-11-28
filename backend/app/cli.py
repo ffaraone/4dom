@@ -16,6 +16,7 @@ cli = typer.Typer(help="4dom maintenance commands")
 def create_user(
     email: str,
     name: str,
+    username: str | None = typer.Option(None, help="optional login name (besides the e-mail)"),
     password: str | None = typer.Option(None, help="omit for social-login only accounts"),
     admin: bool = typer.Option(False, help="grant the admin role"),
 ) -> None:
@@ -32,6 +33,7 @@ def create_user(
             db.add(
                 User(
                     email=email.lower(),
+                    username=username.lower() if username else None,
                     name=name,
                     role=UserRole.admin if admin else UserRole.user,
                     password_hash=hash_password(password) if password else None,

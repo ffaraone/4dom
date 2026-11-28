@@ -113,3 +113,12 @@ def test_state_to_dict_round_trip():
     assert data["placed"][0]["is_first"] is True
     assert data["current_seat"] == 2
     assert len(data["hands"][0]) == 6
+
+
+def test_move_thinking_round_trip():
+    m = Move.from_dict({"seat": 0, "tile": [6, 6], "end": None, "thinking": "s"})
+    assert m.thinking == "S"
+    assert m.to_dict()["thinking"] == "S"
+    assert Move.from_dict({"seat": 1, "tile": None}).thinking == "N"
+    with pytest.raises(DominoError, match="thinking"):
+        Move.from_dict({"seat": 0, "tile": [1, 1], "thinking": "huge"})

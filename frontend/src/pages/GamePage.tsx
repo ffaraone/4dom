@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { Game, LayoutSettings, Tile } from "../api/types";
-import { SEAT_NAMES, SEAT_SHORT, pairOf, sameTile, tileKey } from "../api/types";
+import type { Game, LayoutSettings, Thinking, Tile } from "../api/types";
+import {
+  SEAT_NAMES,
+  SEAT_SHORT,
+  THINKING_LABELS,
+  THINKING_LEVELS,
+  pairOf,
+  sameTile,
+  tileKey,
+} from "../api/types";
 import { HandEditor } from "../components/HandEditor";
-import { DominoTable, PAIR_COLORS, THEMES, type ThemeName } from "../components/Table";
+import {
+  DominoTable,
+  PAIR_COLORS,
+  THEMES,
+  THINKING_COLORS,
+  type ThemeName,
+} from "../components/Table";
 import { DEFAULT_TABLE } from "../domino/layout";
 import { downloadPng, downloadSvg } from "../domino/export";
 
@@ -16,6 +30,7 @@ export function GamePage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("setup");
   const [selected, setSelected] = useState<Tile | null>(null);
+  const [thinking, setThinking] = useState<Thinking>("N");
   const [draft, setDraft] = useState<{
     hands: Tile[][];
     players: string[];
@@ -44,6 +59,20 @@ export function GamePage() {
     setGame(g);
     setSelected(null);
     setError(null);
+  };
+
+  /** Play a tile or pass with the thinking level currently selected, then reset it to N. */
+  const playWith = (move: { tile?: Tile | null; end?: 0 | 1 | null }) =>
+    run(async () => {
+      const g = await api.games.play(game!.id, { ...move, thinking });
+      setThinking("N");
+      return g;
+    });
+
+  const cycleThinking = (index: number, current: Thinking | undefined) => {
+    const next =
+      THINKING_LEVELS[(THINKING_LEVELS.indexOf(current ?? "N") + 1) % THINKING_LEVELS.length];
+    void run(() => api.games.updateMove(game!.id, index + 1, { thinking: next }));
   };
 
   const run = async (fn: () => Promise<Game>) => {
@@ -141,7 +170,7 @@ export function GamePage() {
             interactive={tab === "play" && state?.status === "playing"}
             selected={selected}
             onSelectTile={setSelected}
-            onPlay={(tile, end) => run(() => api.games.play(game.id, { tile, end }))}
+            onPlay={(tile, end) => playWith({ tile, end })}
             onToggleTurn={toggleTurn}
           />
           {game.state_error && <p className="warn">{game.state_error}</p>}
@@ -240,10 +269,35 @@ export function GamePage() {
                       </span>
                     )}
                   </p>
+                  <div
+                    className="thinking-picker"
+                    role="radiogroup"
+                    aria-label="thinking time of the next move"
+                  >
+                    <span className="muted small">Thinking time of this move</span>
+                    <div className="seg">
+                      {THINKING_LEVELS.map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          role="radio"
+                          aria-checked={thinking === lvl}
+                          className={thinking === lvl ? "on" : ""}
+                          style={
+                            thinking === lvl && lvl !== "N"
+                              ? { background: THINKING_COLORS[lvl] }
+                              : undefined
+                          }
+                          onClick={() => setThinking(lvl)}
+                          title={THINKING_LABELS[lvl]}
+                        >
+                          <b>{lvl}</b> <span>{THINKING_LABELS[lvl]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {legal.length === 0 ? (
-                    <button onClick={() => run(() => api.games.play(game.id, { tile: null }))}>
-                      Pass
-                    </button>
+                    <button onClick={() => playWith({ tile: null })}>Pass</button>
                   ) : (
                     <>
                       <p className="muted small">
@@ -255,9 +309,7 @@ export function GamePage() {
                           <button
                             key={`${tileKey(m.tile)}-${m.end}`}
                             className={`chip ${selected && sameTile(selected, m.tile) ? "sel" : ""}`}
-                            onClick={() =>
-                              run(() => api.games.play(game.id, { tile: m.tile, end: m.end }))
-                            }
+                            onClick={() => playWith({ tile: m.tile, end: m.end })}
                             title={endLabel(game, m.end)}
                           >
                             {tileKey(m.tile)}{" "}
@@ -268,10 +320,7 @@ export function GamePage() {
                         ))}
                       </div>
                       {!game.rules.enforce_pass && (
-                        <button
-                          className="secondary"
-                          onClick={() => run(() => api.games.play(game.id, { tile: null }))}
-                        >
+                        <button className="secondary" onClick={() => playWith({ tile: null })}>
                           Pass anyway
                         </button>
                       )}
@@ -305,9 +354,25 @@ export function GamePage() {
                       className="pair-dot"
                       style={{ background: PAIR_COLORS[pairOf(m.seat)] }}
                     />
+                    <button
+                      type="button"
+                      className={`tlevel ${m.thinking && m.thinking !== "N" ? "on" : ""}`}
+                      style={
+                        m.thinking && m.thinking !== "N"
+                          ? { background: THINKING_COLORS[m.thinking] }
+                          : undefined
+                      }
+                      title={`thinking: ${THINKING_LABELS[m.thinking ?? "N"]} (click to change)`}
+                      onClick={() => cycleThinking(i, m.thinking)}
+                    >
+                      {m.thinking ?? "N"}
+                    </button>
                     {SEAT_SHORT[m.seat]} {m.tile ? tileKey(m.tile) : <i>pass</i>}
                     {m.tile && i > 0 && (
-                      <span className="muted"> · {endLabel(game, m.end ?? 0)}</span>
+                      <span className="muted" title={endLabel(game, m.end ?? 0)}>
+                        {" "}
+                        → {game.players[m.end === 0 ? (game.first_seat + 2) % 4 : game.first_seat]}
+                      </span>
                     )}
                   </li>
                 ))}

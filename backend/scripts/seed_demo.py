@@ -12,15 +12,22 @@ import httpx
 
 BASE = os.environ.get("API_BASE", "http://localhost:8000/api")
 c = httpx.Client(base_url=BASE)
-r = c.post("/auth/login", json={"email": "admin@example.com", "password": "admin1234"})
+# the bootstrap admin from .env (`make seed` runs inside the app container, which has it)
+ADMIN_EMAIL = os.environ.get("FOURDOM_ADMIN_EMAIL", "admin@example.com")
+ADMIN_PASSWORD = os.environ.get("FOURDOM_ADMIN_PASSWORD", "admin1234")  # nosec B105: dev default
+r = c.post("/auth/login", json={"identifier": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
 r.raise_for_status()
 
-# a second account for the backoffice screenshot
+# more accounts for the backoffice screenshot (idempotent: fixes usernames on re-runs)
 for u in [
-    {"email": "maria@example.com", "name": "María Pérez"},
-    {"email": "jose@example.com", "name": "José Luis", "role": "user"},
+    {"email": "maria@example.com", "username": "maria", "name": "María Pérez", "role": "admin"},
+    {"email": "jose@example.com", "username": "jose", "name": "José Luis", "role": "user"},
 ]:
-    c.post("/admin/users", json=u)
+    if c.post("/admin/users", json=u).status_code == 409:
+        existing = next(x for x in c.get("/admin/users").json() if x["email"] == u["email"])
+        c.patch(
+            f"/admin/users/{existing['id']}", json={"username": u["username"], "role": u["role"]}
+        )
 
 random.seed(7)
 tiles = [[a, b] for a in range(7) for b in range(a + 1)]
@@ -42,11 +49,16 @@ def autoplay(gid, n, seed=1):
             break
         lm = st["legal_moves"]
         if not lm:
-            c.post(f"/games/{gid}/moves", json={"tile": None}).raise_for_status()
+            c.post(
+                f"/games/{gid}/moves",
+                json={"tile": None, "thinking": random.choice("NSML")},  # nosec B311
+            ).raise_for_status()
             continue
         # prefer doubles and high tiles for a lively table
         lm.sort(key=lambda m: (m["tile"][0] == m["tile"][1], sum(m["tile"])), reverse=True)
-        m = lm[0] if random.random() < 0.7 else random.choice(lm)
+        m = lm[0] if random.random() < 0.7 else random.choice(lm)  # nosec B311: demo data
+        # mostly quick moves, sometimes a long think
+        m["thinking"] = random.choices("NSML", weights=[5, 3, 2, 1])[0]  # nosec B311
         c.post(f"/games/{gid}/moves", json=m).raise_for_status()
 
 

@@ -2,12 +2,24 @@ export type Tile = [number, number];
 
 export type Role = "admin" | "user";
 
+/** How long the player thought before the move: none, short, mid, large. */
+export type Thinking = "N" | "S" | "M" | "L";
+export const THINKING_LEVELS: Thinking[] = ["N", "S", "M", "L"];
+export const THINKING_LABELS: Record<Thinking, string> = {
+  N: "no thinking",
+  S: "short",
+  M: "mid",
+  L: "large",
+};
+
 export interface User {
   id: string;
   email: string;
+  username: string | null;
   name: string;
   role: Role;
   is_active: boolean;
+  is_owner: boolean;
   created_at: string;
   has_password: boolean;
 }
@@ -21,6 +33,7 @@ export interface PlacedTile {
   outer: number;
   is_first: boolean;
   is_double: boolean;
+  thinking: Thinking;
 }
 
 export interface LegalMove {
@@ -43,7 +56,7 @@ export interface GameState {
   ends: [number, number] | null;
   hands: Tile[][];
   placed: PlacedTile[];
-  passes: { seat: number }[];
+  passes: { seat: number; thinking?: Thinking }[];
   consecutive_passes: number;
   legal_moves: LegalMove[];
   result: GameResult | null;
@@ -65,6 +78,8 @@ export interface LayoutSettings {
   show_numbers?: boolean;
   show_hands?: boolean;
   show_labels?: boolean;
+  /** show the S/M/L thinking mark on the tiles */
+  show_thinking?: boolean;
   theme?: "green" | "wood" | "blue" | "paper";
 }
 
@@ -72,6 +87,7 @@ export interface MoveRecord {
   seat: number;
   tile: Tile | null;
   end: 0 | 1 | null;
+  thinking?: Thinking;
 }
 
 export interface Game {

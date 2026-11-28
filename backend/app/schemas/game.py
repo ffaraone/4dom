@@ -49,15 +49,23 @@ class GameUpdate(BaseModel):
         return None if hands is None else [_tiles(h) for h in hands]
 
 
+Thinking = Literal["N", "S", "M", "L"]
+
+
 class MoveIn(BaseModel):
     seat: int | None = Field(default=None, ge=0, le=3, description="defaults to the current seat")
     tile: TileIn | None = Field(default=None, description="omit to pass")
     end: int | None = Field(default=None, ge=0, le=1)
+    thinking: Thinking = Field(default="N", description="N none, S short, M mid, L large")
 
     @field_validator("tile")
     @classmethod
     def normalise_tile(cls, tile: TileIn | None):
         return None if tile is None else list(parse_tile(tile))
+
+
+class MoveUpdate(BaseModel):
+    thinking: Thinking
 
 
 class GameSummary(BaseModel):

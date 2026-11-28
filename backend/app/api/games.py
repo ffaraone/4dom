@@ -9,7 +9,7 @@ from app.domino.engine import DominoError, Move, Rules, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.game import Game
 from app.models.user import UserRole
-from app.schemas.game import GameCreate, GameOut, GameSummary, GameUpdate, MoveIn
+from app.schemas.game import GameCreate, GameOut, GameSummary, GameUpdate, MoveIn, MoveUpdate
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -126,12 +126,29 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
         raise HTTPException(status.HTTP_409_CONFLICT, f"game setup is invalid: {exc}") from exc
     seat = payload.seat if payload.seat is not None else state.current_seat
     tile = tuple(payload.tile) if payload.tile else None
-    move = Move(seat=seat, tile=tile, end=payload.end)  # type: ignore[arg-type]
+    move = Move(seat=seat, tile=tile, end=payload.end, thinking=payload.thinking)  # type: ignore[arg-type]
     try:
         replay(hands, game.first_seat, [*moves, move], rules)
     except DominoError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     game.moves = [*game.moves, move.to_dict()]
+    flag_modified(game, "moves")
+    await db.commit()
+    await db.refresh(game)
+    return to_out(game)
+
+
+@router.patch("/{game_id}/moves/{index}", response_model=GameOut)
+async def update_move(
+    game_id: uuid.UUID, index: int, payload: MoveUpdate, db: DB, user: CurrentUser
+) -> GameOut:
+    """Change the thinking level recorded for an existing move (1-based index)."""
+    game = await _get_owned(game_id, db, user)
+    if not 1 <= index <= len(game.moves):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "move not found")
+    moves = [dict(m) for m in game.moves]
+    moves[index - 1]["thinking"] = payload.thinking
+    game.moves = moves
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)

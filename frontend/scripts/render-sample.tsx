@@ -32,6 +32,7 @@ function replay(hands: Tile[][], first: number, moves: MoveSpec[]): GameState {
         outer: tile[0],
         is_first: true,
         is_double: tile[0] === tile[1],
+        thinking: (["N", "S", "M", "L"] as const)[index % 4],
       });
       return;
     }
@@ -50,6 +51,7 @@ function replay(hands: Tile[][], first: number, moves: MoveSpec[]): GameState {
       outer,
       is_first: false,
       is_double: tile[0] === tile[1],
+      thinking: (["N", "S", "M", "L"] as const)[index % 4],
     });
   });
   const current = (moves.length ? moves[moves.length - 1][0] + 1 : first) % 4;

@@ -5,13 +5,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    """All settings come from the environment (or `.env`) prefixed with ``FOURDOM_``."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="FOURDOM_", env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_name: str = "4dom"
-    secret_key: str = "change-me-in-production"
-    database_url: str = "postgresql+asyncpg://domino:domino@localhost:5432/domino"
+    version: str = "0.0.0-dev"
+    secret_key: str = "change-me-in-production-to-32-plus-random-bytes"
+
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_db: str = "domino"
+    postgres_user: str = "domino"
+    postgres_password: str = "domino"
+    # full SQLAlchemy URL; when set it wins over the postgres_* fields (tests use sqlite)
+    database_url: str | None = None
+
     frontend_url: str = "http://localhost:5173"
-    backend_url: str = "http://localhost:8000"
+    backend_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173"
 
     access_token_expire_minutes: int = 60 * 24 * 7
@@ -26,6 +39,15 @@ class Settings(BaseSettings):
     google_client_secret: str | None = Field(default=None)
     github_client_id: str | None = Field(default=None)
     github_client_secret: str | None = Field(default=None)
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+        return (
+            f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+        )
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -38,3 +38,12 @@ async def get_current_admin(user: CurrentUser) -> User:
 
 
 CurrentAdmin = Annotated[User, Depends(get_current_admin)]
+
+
+async def get_current_owner(user: CurrentAdmin) -> User:
+    if not user.is_owner:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the initial admin can do this")
+    return user
+
+
+CurrentOwner = Annotated[User, Depends(get_current_owner)]

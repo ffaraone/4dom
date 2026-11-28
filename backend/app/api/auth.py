@@ -35,7 +35,7 @@ if "github" in settings.enabled_providers:
         name="github",
         client_id=settings.github_client_id,
         client_secret=settings.github_client_secret,
-        access_token_url="https://github.com/login/oauth/access_token",
+        access_token_url="https://github.com/login/oauth/access_token",  # nosec B106: a URL
         authorize_url="https://github.com/login/oauth/authorize",
         api_base_url="https://api.github.com/",
         client_kwargs={"scope": "read:user user:email"},
@@ -67,9 +67,9 @@ async def providers() -> ProvidersOut:
 
 @router.post("/login", response_model=UserOut)
 async def login(payload: LoginRequest, response: Response, db: DB) -> UserOut:
-    user = (
-        await db.execute(select(User).where(User.email == payload.email.lower()))
-    ).scalar_one_or_none()
+    ident = payload.identifier.strip().lower()
+    column = User.email if "@" in ident else User.username
+    user = (await db.execute(select(User).where(column == ident))).scalar_one_or_none()
     if (
         user is None
         or not user.is_active
