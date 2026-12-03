@@ -14,5 +14,10 @@ frontend/dist/
 .DS_Store
 *.log
 samples/
+# mkdocs build output
+site/
 # database (bind-mounted by docker compose)
 pg_data/
+# Claude Code local state and session transcripts
+.claude/
+*.jsonl

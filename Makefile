@@ -1,4 +1,4 @@
-.PHONY: up down logs build test format bandit bash backend frontend migrate revision seed
+.PHONY: up down logs build test format bandit bash backend frontend migrate revision seed docs-serve docs-build
 
 # --- host side: everything runs in the dev image ---------------------------------------
 up:            ## start db + api + frontend (http://localhost:5173)
@@ -28,6 +28,12 @@ bash:          ## a shell in the dev image
 
 seed:          ## demo accounts and games through the API (stack must be up)
 	docker compose exec -w /app/backend app uv run python scripts/seed_demo.py
+
+docs-serve:    ## user guide with live reload on http://localhost:8001
+	docker compose run --rm --service-ports docs
+
+docs-build:    ## build the user guide into ./site (strict: fails on warnings/broken links)
+	docker compose run --rm docs uvx --with-requirements docs/requirements.txt mkdocs build --strict
 
 # --- inside the container (devcontainer terminal) -------------------------------------
 backend:       ## alembic upgrade head + uvicorn --reload on :8000

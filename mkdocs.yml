@@ -1,0 +1,72 @@
+site_name: 4dom user guide
+site_description: Author, replay and illustrate games of international domino for pairs.
+repo_url: https://github.com/ffaraone/4dom
+repo_name: ffaraone/4dom
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+strict: true
+exclude_docs: |
+  requirements.txt
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - search.highlight
+    - content.action.edit
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: green
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: green
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Signing in: getting-started/sign-in.md
+      - Concepts: getting-started/concepts.md
+  - Working with games:
+      - Managing games: games/manage.md
+      - Setting up a hand: games/setup.md
+      - Recording the moves: games/play.md
+      - Display and export: games/display.md
+  - Administration:
+      - Managing accounts: admin/accounts.md
+  - Reference:
+      - Table rules: reference/table-rules.md
+      - FAQ: reference/faq.md
