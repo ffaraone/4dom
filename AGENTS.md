@@ -1,0 +1,126 @@
+# AGENTS.md
+
+Guidance for AI coding agents (Claude Code, Codex, Copilot, …) working in this repository.
+Human-oriented docs: [`README.md`](README.md) (developers) and [`docs/`](docs/) (end users,
+MkDocs).
+
+## What this project is
+
+**4dom** is a web app for *learning* international domino for pairs (double-six, 4 players,
+7 tiles each). A user records a hand: player names, each player's tiles, who opens, and every
+move (tile + end, or pass) with the player's **thinking time** (`N`/`S`/`M`/`L`), until the hand
+ends (domino or blocked). The app validates every move, renders the table as SVG and exports
+it as SVG/PNG.
+
+- Accounts are **created by admins only**. There is no self sign-up. Login is by social auth
+  (**Google** is the primary target; GitHub is also implemented) or password. A social login
+  succeeds only for an existing, active account with the same e-mail.
+- Roles: `user` (own games only), `admin` (all games, account help), plus the **owner** flag
+  (the bootstrap admin from `.env`; the only one who can create/delete accounts and change
+  roles).
+
+## Repository map
+
+| Path                          | Contents                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
+| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `deps.py` (auth deps) |
+| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`                      |
+| `backend/app/schemas/`        | Pydantic request/response models                                         |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT)   |
+| `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
+| `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
+| `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
+| `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
+| `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`                    |
+| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG)               |
+| `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
+| `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
+
+## Core domain invariants (do not break)
+
+- **Seats** `0..3` = south, east, north, west. Play is **counter-clockwise**:
+  `next_seat = (seat + 1) % 4`. Partners: `(seat + 2) % 4`. Pair = `seat % 2`.
+- **Tiles** are normalised as `(high, low)` everywhere (`tiles.normalize`). Input parsing
+  accepts `"6-4"`, `"6|4"`, `"64"`, `[6, 4]`.
+- **End 0** grows towards the opener's partner (the opening non-double's high pip). **End 1**
+  grows towards the opener. The renderer depends on this.
+- **Game state is never stored.** `Game` persists `hands`, `first_seat`, `rules`, `moves`,
+  `layout` (JSON columns). The state is rebuilt by `engine.replay()` on every read
+  (`games.to_out`). New derived data belongs in `state_to_dict`, not in a column.
+- Every move is validated by replaying **all** moves plus the new one. Keep moves
+  append-only. Editing a past move is allowed only for `thinking`, which does not affect
+  legality.
+- `hands`, `first_seat` and `rules` are immutable while `moves` is non-empty (HTTP 409). The UI
+  also locks player names in the same situation.
+- Thinking levels are exactly `("N", "S", "M", "L")`, defined in both `engine.py`
+  (`THINKING_LEVELS`) and `schemas/game.py` (`Thinking`) and mirrored in `frontend/src/api/types.ts`.
+  Change all three together.
+- Mutating a JSON column in place needs `flag_modified(game, "<col>")`, or assign a new list.
+- Authorization: non-admins only see their own games. `_get_owned` returns **404** (not 403)
+  for other people's games. Owner-only actions use the `CurrentOwner` dependency.
+
+## Commands
+
+Everything runs in the dev image via docker compose (see `Makefile`). Inside the devcontainer,
+run the tools directly.
+
+```bash
+# from the host
+make up            # db + api + frontend on http://localhost:5173
+make test          # backend: ruff check, ruff format --check, pytest (Postgres) · frontend: prettier, tsc, vitest
+make format        # ruff --fix + ruff format
+make bandit        # security lint
+make seed          # demo data (stack must be up)
+make docs-build    # mkdocs build --strict
+
+# inside the devcontainer / without docker
+cd backend  && uv run pytest                    # SQLite in memory by default
+cd backend  && uv run ruff check . && uv run ruff format --check .
+cd frontend && npm run lint && npm run typecheck && npm test -- --run
+cd frontend && npm run format                   # prettier --write src
+```
+
+Pre-commit hooks: `prek install` once (`.pre-commit-config.yaml`: ruff, prettier, basic
+hygiene).
+
+## Conventions
+
+- **Python**: 3.12, ruff (line length 100, rules `E F I UP B SIM`), type hints everywhere,
+  async SQLAlchemy sessions (`DB` dependency). Use `HTTPException` with short lower-case
+  messages. Raise `DominoError` from the engine and translate it to HTTP in the router.
+- **TypeScript**: strict `tsc`, prettier (`frontend/.prettierrc`), function components and
+  hooks, no UI library. Styles in `src/styles.css`.
+- **Schema changes**: edit the model, then `make revision m="..."`. Review the autogenerated
+  file (SQLite tests use `create_all`, Postgres uses Alembic, so both must work). Never edit an
+  applied migration.
+- **API changes**: update `schemas/`, `frontend/src/api/types.ts` + `client.ts`, the API table
+  in `README.md`, and the user guide if behaviour visible to users changes.
+- **Tests**: engine rules go in `test_engine.py` (pure, fast). Endpoints go in `test_api.py`
+  through the `client` / `admin_client` fixtures. Geometry goes in `frontend/src/domino/layout.test.ts`.
+  Add a test with every bug fix.
+- **Settings**: new settings go in `core/config.py` with the `FOURDOM_` prefix and in `.env.example`.
+  Never commit `.env` or secrets.
+- **Docs**: user-facing changes need an update in `docs/` (keep `mkdocs build --strict`
+  green). Screenshots live in `docs/screenshots/` and use the `make seed` demo data.
+
+## Gotchas
+
+- Only port 5173 is published. Vite proxies `/api` to the backend, so `FOURDOM_BACKEND_URL`
+  (used to build OAuth callback URLs) is normally the **frontend** URL.
+- OAuth providers are registered at import time of `app/api/auth.py`, only when both client id
+  and secret are set. Tests run without them.
+- `tests/conftest.py` sets `FOURDOM_*` env vars **before** importing the app. Keep imports
+  after that block (`# noqa: E402`).
+- `app_test` runs pytest against a throw-away Postgres (`FOURDOM_TEST_DATABASE_URL`). Plain
+  `uv run pytest` uses SQLite. JSON and enum behaviour can differ, so run `make test` before
+  submitting.
+- Deleting a user cascades to their games (`ondelete="CASCADE"`).
+
+## Working agreements
+
+- Keep changes focused. Do not reformat unrelated files.
+- Do not commit, push or open PRs unless the user asks.
+- Never commit `.env`, `pg_data/`, `site/`, `node_modules/` or agent session transcripts
+  (`*.jsonl`).

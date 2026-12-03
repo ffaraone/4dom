@@ -147,5 +147,17 @@ services:
     volumes:
       - .:/app
 
+  docs:
+    build:
+      context: .
+      dockerfile: dev.Dockerfile
+    working_dir: /app
+    # mkdocs + mkdocs-material in an isolated uv tool env (not part of the backend deps)
+    command: uvx --with-requirements docs/requirements.txt mkdocs serve --dev-addr 0.0.0.0:8001
+    ports:
+      - "8001:8001" # only used by `make docs-serve`
+    volumes:
+      - .:/app
+
 volumes:
   frontend_node_modules:
