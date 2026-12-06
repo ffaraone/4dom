@@ -1,6 +1,7 @@
 """Seed demo accounts and three example games through the API.
 
     uv run python scripts/seed_demo.py        # API_BASE defaults to http://localhost:8000/api
+    SEED_LANG=es-ES uv run python scripts/seed_demo.py   # Spanish game titles (screenshots)
 
 Logs in with the bootstrap admin (admin@example.com / admin1234 unless changed in .env).
 """
@@ -11,6 +12,19 @@ import random
 import httpx
 
 BASE = os.environ.get("API_BASE", "http://localhost:8000/api")
+# game titles are user content, so the Spanish screenshots need Spanish ones
+TITLES = {
+    "en": (
+        "Chapter 3 · The opening double",
+        "Chapter 5 · Blocking the six",
+        "Draft · Example for chapter 7",
+    ),
+    "es-ES": (
+        "Capítulo 3 · El doble de salida",
+        "Capítulo 5 · Cerrando el seis",
+        "Borrador · Ejemplo para el capítulo 7",
+    ),
+}[os.environ.get("SEED_LANG", "en")]
 c = httpx.Client(base_url=BASE)
 # the bootstrap admin from .env (`make seed` runs inside the app container, which has it)
 ADMIN_EMAIL = os.environ.get("FOURDOM_ADMIN_EMAIL", "admin@example.com")
@@ -66,7 +80,7 @@ players = ["Ana", "Bruno", "Carla", "Diego"]
 g1 = c.post(
     "/games",
     json={
-        "title": "Chapter 3 · The opening double",
+        "title": TITLES[0],
         "players": players,
         "hands": deal(3),
         "first_seat": 0,
@@ -82,7 +96,7 @@ autoplay(g1["id"], 13, seed=3)
 g2 = c.post(
     "/games",
     json={
-        "title": "Chapter 5 · Blocking the six",
+        "title": TITLES[1],
         "players": ["Lucía", "Mateo", "Sofía", "Tomás"],
         "hands": deal(11),
         "first_seat": 1,
@@ -91,7 +105,7 @@ g2 = c.post(
 ).json()
 autoplay(g2["id"], 40, seed=11)
 
-g3 = c.post("/games", json={"title": "Draft · Example for chapter 7", "players": players}).json()
+g3 = c.post("/games", json={"title": TITLES[2], "players": players}).json()
 print(g1["id"], g2["id"], g3["id"])
 for gid in (g1["id"], g2["id"]):
     st = c.get(f"/games/{gid}").json()["state"]

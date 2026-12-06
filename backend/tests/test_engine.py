@@ -122,3 +122,23 @@ def test_move_thinking_round_trip():
     assert Move.from_dict({"seat": 1, "tile": None}).thinking == "N"
     with pytest.raises(DominoError, match="thinking"):
         Move.from_dict({"seat": 0, "tile": [1, 1], "thinking": "huge"})
+
+
+def test_errors_carry_code_and_params():
+    hands = deal()
+    with pytest.raises(DominoError) as info:
+        replay(hands, 0, [Move(1, hands[1][0])])
+    assert info.value.code == "domino.not_your_turn"
+    assert info.value.params == {"seat": 1, "current": 0, "move": 1}
+
+    with pytest.raises(DominoError) as info:
+        replay([h[:6] for h in hands], 0, [])
+    assert info.value.code == "domino.hand_size"
+    assert info.value.params == {"seat": 0, "expected": 7, "actual": 6}
+
+    # east holds 3-1..4-3: none of them is the 6-6
+    with pytest.raises(DominoError) as info:
+        replay(hands, 0, [Move(0, (3, 0)), Move(1, (6, 6), 0)])
+    assert info.value.code == "domino.not_held"
+    assert info.value.params == {"seat": 1, "tile": [6, 6], "move": 2}
+    assert str(info.value) == "move 2: east does not hold 6-6"

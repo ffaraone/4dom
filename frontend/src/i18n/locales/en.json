@@ -1,0 +1,247 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "delete": "delete"
+  },
+  "nav": {
+    "games": "Games",
+    "backoffice": "Backoffice",
+    "signOut": "sign out",
+    "language": "Language"
+  },
+  "seats": {
+    "south": "South",
+    "east": "East",
+    "north": "North",
+    "west": "West"
+  },
+  "seatsShort": {
+    "south": "S",
+    "east": "E",
+    "north": "N",
+    "west": "W"
+  },
+  "thinking": {
+    "N": "no thinking",
+    "S": "short",
+    "M": "mid",
+    "L": "large"
+  },
+  "login": {
+    "tagline": "International domino for pairs · game authoring",
+    "continueWith": "Continue with {{provider}}",
+    "or": "or",
+    "identifier": "E-mail or username",
+    "password": "Password",
+    "signIn": "Sign in",
+    "help": "Accounts are created by the administrator in the backoffice. Sign in with the password you were given, or with Google / GitHub using the same e-mail."
+  },
+  "games": {
+    "title": "Games",
+    "newTitlePlaceholder": "Title of the new game",
+    "newEmpty": "New empty game",
+    "newDealt": "New with random deal",
+    "empty": "No games yet.",
+    "defaultTitle": "Game {{date}}",
+    "confirmDelete": "Delete \"{{title}}\"?",
+    "columns": {
+      "title": "Title",
+      "players": "Players",
+      "opens": "Opens",
+      "moves": "Moves",
+      "updated": "Updated"
+    }
+  },
+  "game": {
+    "back": "← games",
+    "statusLine": "{{status}} · move {{move}}",
+    "setupIncomplete": "setup incomplete",
+    "status": {
+      "setup": "setup",
+      "playing": "playing",
+      "finished": "finished"
+    },
+    "tabs": {
+      "setup": "setup",
+      "play": "play",
+      "display": "display"
+    },
+    "pair": "{{a}} & {{b}}",
+    "towards": "towards {{name}}",
+    "setup": {
+      "frozen": "Hands and the opening player are frozen while there are moves on the table. <reset>Reset the moves</reset> to edit them.",
+      "saving": "Saving…",
+      "save": "Save setup",
+      "saved": "Saved",
+      "discard": "Discard"
+    },
+    "play": {
+      "completeSetup": "Complete the setup first: {{reason}}",
+      "toPlay": "({{seat}}) to play",
+      "openEnds": "open ends <b>{{a}}</b> / <b>{{b}}</b>",
+      "thinkingAria": "thinking time of the next move",
+      "thinkingTitle": "Thinking time of this move",
+      "thinkingHint": "thinking: {{level}} (click to change)",
+      "pass": "Pass",
+      "passAnyway": "Pass anyway",
+      "passed": "pass",
+      "howTo": "Click a tile in the hand, then one of the two highlighted ends on the table. Or pick a move:",
+      "opening": "open",
+      "undo": "Undo last move",
+      "reset": "Reset",
+      "confirmReset": "Remove all moves?",
+      "moves": "Moves"
+    },
+    "result": {
+      "domino": "Domino!",
+      "blocked": "Blocked game",
+      "tie": "Tie, nobody scores.",
+      "win_one": "{{pair}} win {{count}} point.",
+      "win_other": "{{pair}} win {{count}} points.",
+      "winWentOut_one": "{{pair}} win {{count}} point ({{player}} went out).",
+      "winWentOut_other": "{{pair}} win {{count}} points ({{player}} went out).",
+      "pipsLeft_one": "{{player}}: {{count}} pip left",
+      "pipsLeft_other": "{{player}}: {{count}} pips left"
+    },
+    "display": {
+      "theme": "Theme",
+      "themes": {
+        "green": "green",
+        "blue": "blue",
+        "wood": "wood",
+        "paper": "paper"
+      },
+      "tableWidth": "Table width (tile widths): {{value}}",
+      "tableHeight": "Table height: {{value}}",
+      "showHands": "show hands around the table",
+      "showLabels": "show player names",
+      "showNumbers": "number the tiles in order of play",
+      "autoTurns": "bend the line automatically at the edge (counter-clockwise)",
+      "bendHelp": "In the <b>play</b> tab, click a tile on the table to force a bend before it; click again to forbid a bend; a third click restores the automatic behaviour.",
+      "bends": "Forced: {{forced}} · forbidden: {{forbidden}}.",
+      "none": "none",
+      "clear": "clear",
+      "export": "Export",
+      "png": "PNG (3×)",
+      "svg": "SVG",
+      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size."
+    }
+  },
+  "hand": {
+    "playerName": "{{seat}} player name",
+    "opens": "opens the game",
+    "placeholder": "e.g. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
+    "clickToGive": "Click a tile to give it to <b>{{name}}</b>; click again to take it back.",
+    "deal": "Deal randomly",
+    "clear": "Clear hands"
+  },
+  "table": {
+    "opens": "opens",
+    "passed_one": "passed ×{{count}}",
+    "passed_other": "passed ×{{count}}",
+    "thinkingTime": "thinking time",
+    "bendHint": "(click to force/undo a turn here)"
+  },
+  "admin": {
+    "title": "Backoffice · accounts",
+    "introOwner": "Create an account with the person's e-mail. They sign in with the password you set, with an optional username instead of the e-mail, or with Google / GitHub on the same e-mail.",
+    "introAdmin": "Only the initial administrator can add, promote or delete accounts. You can reset passwords, usernames and names, and deactivate users.",
+    "placeholders": {
+      "email": "e-mail",
+      "username": "username (optional)",
+      "name": "name",
+      "password": "password (optional)"
+    },
+    "usernameRule": "3-50 letters, digits, dots, dashes or underscores",
+    "create": "Create account",
+    "roles": {
+      "user": "user",
+      "admin": "admin"
+    },
+    "columns": {
+      "email": "E-mail",
+      "username": "Username",
+      "name": "Name",
+      "role": "Role",
+      "active": "Active",
+      "password": "Password"
+    },
+    "owner": "owner",
+    "ownerHint": "initial administrator",
+    "set": "set",
+    "reset": "reset",
+    "promptPassword": "New password for {{email}} (min 8 characters)",
+    "promptUsername": "Username for {{email}} (3-50 letters, digits, . _ -)",
+    "confirmDelete": "Delete {{email}}? Their games will be deleted too."
+  },
+  "fields": {
+    "email": "e-mail",
+    "username": "username",
+    "name": "name",
+    "password": "password",
+    "identifier": "e-mail or username",
+    "title": "title",
+    "players": "players",
+    "hands": "hands",
+    "tile": "tile",
+    "language": "language"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "The server cannot be reached. Check your connection and try again.",
+    "validation": "Check these fields: {{fields}}.",
+    "login": {
+      "not_invited": "No account exists for this e-mail. Ask an administrator to create one.",
+      "inactive": "This account is disabled.",
+      "oauth_failed": "Signing in with {{provider}} did not work. Please try again."
+    },
+    "hand": {
+      "unreadable": "Cannot read the tile \"{{token}}\".",
+      "invalidTile": "\"{{token}}\" is not a tile: numbers go from 0 to 6.",
+      "tooMany": "A hand holds at most 7 tiles.",
+      "full": "{{seat}} already holds 7 tiles."
+    },
+    "auth": {
+      "admin_only": "Only administrators can do this.",
+      "email_not_verified": "Your {{provider}} e-mail address is not verified.",
+      "invalid_credentials": "Wrong e-mail, username or password.",
+      "no_verified_email": "Your {{provider}} account has no verified e-mail address.",
+      "not_authenticated": "Please sign in.",
+      "owner_only": "Only the initial administrator can do this.",
+      "provider_not_configured": "Signing in with {{provider}} is not set up."
+    },
+    "games": {
+      "invalid_setup": "The game setup is invalid: {{reason}}",
+      "locked": "Reset the moves before changing the hands, the opening player or the rules.",
+      "move_not_found": "This move does not exist.",
+      "no_move_to_undo": "There is no move to undo.",
+      "not_found": "This game does not exist, or it is not yours."
+    },
+    "users": {
+      "cannot_delete_self": "You cannot delete your own account.",
+      "cannot_demote_self": "You cannot demote or deactivate your own account.",
+      "email_taken": "An account with this e-mail already exists.",
+      "not_found": "This account does not exist.",
+      "owner_changes_roles_only": "Only the initial administrator can change roles.",
+      "owner_edited_by_owner_only": "Only the initial administrator can edit their own account.",
+      "username_taken": "This username is already taken."
+    },
+    "domino": {
+      "bad_end": "Choose one of the two ends of the line.",
+      "bad_thinking": "The thinking time must be N, S, M or L.",
+      "cannot_pass": "{{seat}} has a tile to play and cannot pass.",
+      "duplicate_tile": "The {{tile}} is in both {{seat}}'s and {{other_seat}}'s hands.",
+      "empty_move": "A move needs a tile, or it must be a pass.",
+      "finished": "The game is already over.",
+      "first_seat": "Choose who opens the game.",
+      "hand_size": "{{seat}} must hold {{expected}} tiles, and has {{actual}}.",
+      "hands_count": "There must be {{expected}} hands, not {{actual}}.",
+      "missing_tiles": "Tiles not dealt to anyone: {{tiles}}.",
+      "no_match": "The {{tile}} does not match the open {{pip}}.",
+      "not_held": "{{seat}} does not hold the {{tile}}.",
+      "not_your_turn": "It is {{current}}'s turn, not {{seat}}'s.",
+      "opener_cannot_pass": "The opening player cannot pass.",
+      "too_many_tiles": "{{seat}} holds more than {{expected}} tiles."
+    }
+  }
+}

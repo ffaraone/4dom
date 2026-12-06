@@ -1,0 +1,247 @@
+{
+  "common": {
+    "loading": "Cargando…",
+    "delete": "eliminar"
+  },
+  "nav": {
+    "games": "Partidas",
+    "backoffice": "Administración",
+    "signOut": "cerrar sesión",
+    "language": "Idioma"
+  },
+  "seats": {
+    "south": "Sur",
+    "east": "Este",
+    "north": "Norte",
+    "west": "Oeste"
+  },
+  "seatsShort": {
+    "south": "S",
+    "east": "E",
+    "north": "N",
+    "west": "O"
+  },
+  "thinking": {
+    "N": "sin pensar",
+    "S": "corto",
+    "M": "medio",
+    "L": "largo"
+  },
+  "login": {
+    "tagline": "Dominó internacional por parejas · edición de partidas",
+    "continueWith": "Continuar con {{provider}}",
+    "or": "o",
+    "identifier": "Correo electrónico o nombre de usuario",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión",
+    "help": "El administrador crea las cuentas en la administración. Inicia sesión con la contraseña que te han dado, o con Google / GitHub usando el mismo correo electrónico."
+  },
+  "games": {
+    "title": "Partidas",
+    "newTitlePlaceholder": "Título de la nueva partida",
+    "newEmpty": "Nueva partida vacía",
+    "newDealt": "Nueva con reparto aleatorio",
+    "empty": "Todavía no hay partidas.",
+    "defaultTitle": "Partida {{date}}",
+    "confirmDelete": "¿Eliminar «{{title}}»?",
+    "columns": {
+      "title": "Título",
+      "players": "Jugadores",
+      "opens": "Sale",
+      "moves": "Jugadas",
+      "updated": "Actualizada"
+    }
+  },
+  "game": {
+    "back": "← partidas",
+    "statusLine": "{{status}} · jugada {{move}}",
+    "setupIncomplete": "preparación incompleta",
+    "status": {
+      "setup": "preparación",
+      "playing": "en juego",
+      "finished": "terminada"
+    },
+    "tabs": {
+      "setup": "preparación",
+      "play": "juego",
+      "display": "presentación"
+    },
+    "pair": "{{a}} y {{b}}",
+    "towards": "hacia {{name}}",
+    "setup": {
+      "frozen": "Las manos y el jugador que sale están bloqueados mientras haya jugadas en la mesa. <reset>Borra las jugadas</reset> para modificarlos.",
+      "saving": "Guardando…",
+      "save": "Guardar preparación",
+      "saved": "Guardado",
+      "discard": "Descartar"
+    },
+    "play": {
+      "completeSetup": "Completa primero la preparación: {{reason}}",
+      "toPlay": "({{seat}}) juega",
+      "openEnds": "extremos abiertos <b>{{a}}</b> / <b>{{b}}</b>",
+      "thinkingAria": "tiempo de reflexión de la próxima jugada",
+      "thinkingTitle": "Tiempo de reflexión de esta jugada",
+      "thinkingHint": "reflexión: {{level}} (haz clic para cambiar)",
+      "pass": "Pasar",
+      "passAnyway": "Pasar de todos modos",
+      "passed": "paso",
+      "howTo": "Haz clic en una ficha de la mano y luego en uno de los dos extremos resaltados de la mesa. O elige una jugada:",
+      "opening": "salida",
+      "undo": "Deshacer la última jugada",
+      "reset": "Borrar",
+      "confirmReset": "¿Borrar todas las jugadas?",
+      "moves": "Jugadas"
+    },
+    "result": {
+      "domino": "¡Dominó!",
+      "blocked": "Partida cerrada",
+      "tie": "Empate, nadie puntúa.",
+      "win_one": "{{pair}} ganan {{count}} punto.",
+      "win_other": "{{pair}} ganan {{count}} puntos.",
+      "winWentOut_one": "{{pair}} ganan {{count}} punto ({{player}} dominó).",
+      "winWentOut_other": "{{pair}} ganan {{count}} puntos ({{player}} dominó).",
+      "pipsLeft_one": "{{player}}: le queda {{count}} punto",
+      "pipsLeft_other": "{{player}}: le quedan {{count}} puntos"
+    },
+    "display": {
+      "theme": "Tema",
+      "themes": {
+        "green": "verde",
+        "blue": "azul",
+        "wood": "madera",
+        "paper": "papel"
+      },
+      "tableWidth": "Ancho de la mesa (en fichas): {{value}}",
+      "tableHeight": "Alto de la mesa: {{value}}",
+      "showHands": "mostrar las manos alrededor de la mesa",
+      "showLabels": "mostrar los nombres de los jugadores",
+      "showNumbers": "numerar las fichas en orden de juego",
+      "autoTurns": "doblar la línea automáticamente en el borde (en sentido antihorario)",
+      "bendHelp": "En la pestaña <b>juego</b>, haz clic en una ficha de la mesa para forzar un giro antes de ella; un segundo clic prohíbe el giro; un tercero vuelve al comportamiento automático.",
+      "bends": "Forzados: {{forced}} · prohibidos: {{forbidden}}.",
+      "none": "ninguno",
+      "clear": "quitar",
+      "export": "Exportar",
+      "png": "PNG (3×)",
+      "svg": "SVG",
+      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla."
+    }
+  },
+  "hand": {
+    "playerName": "Nombre del jugador {{seat}}",
+    "opens": "sale",
+    "placeholder": "p. ej. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
+    "clickToGive": "Haz clic en una ficha para dársela a <b>{{name}}</b>; otro clic se la quita.",
+    "deal": "Repartir al azar",
+    "clear": "Vaciar las manos"
+  },
+  "table": {
+    "opens": "sale",
+    "passed_one": "pasó ×{{count}}",
+    "passed_other": "pasó ×{{count}}",
+    "thinkingTime": "tiempo de reflexión",
+    "bendHint": "(haz clic para forzar/quitar un giro aquí)"
+  },
+  "admin": {
+    "title": "Administración · cuentas",
+    "introOwner": "Crea una cuenta con el correo electrónico de la persona. Podrá iniciar sesión con la contraseña que definas, con un nombre de usuario opcional en lugar del correo, o con Google / GitHub usando el mismo correo.",
+    "introAdmin": "Solo el administrador inicial puede añadir, promocionar o eliminar cuentas. Tú puedes restablecer contraseñas, nombres de usuario y nombres, y desactivar usuarios.",
+    "placeholders": {
+      "email": "correo electrónico",
+      "username": "nombre de usuario (opcional)",
+      "name": "nombre",
+      "password": "contraseña (opcional)"
+    },
+    "usernameRule": "de 3 a 50 letras, cifras, puntos, guiones o guiones bajos",
+    "create": "Crear cuenta",
+    "roles": {
+      "user": "usuario",
+      "admin": "administrador"
+    },
+    "columns": {
+      "email": "Correo electrónico",
+      "username": "Nombre de usuario",
+      "name": "Nombre",
+      "role": "Rol",
+      "active": "Activa",
+      "password": "Contraseña"
+    },
+    "owner": "propietario",
+    "ownerHint": "administrador inicial",
+    "set": "definir",
+    "reset": "restablecer",
+    "promptPassword": "Nueva contraseña para {{email}} (mínimo 8 caracteres)",
+    "promptUsername": "Nombre de usuario para {{email}} (de 3 a 50 letras, cifras, . _ -)",
+    "confirmDelete": "¿Eliminar {{email}}? También se eliminarán sus partidas."
+  },
+  "fields": {
+    "email": "correo electrónico",
+    "username": "nombre de usuario",
+    "name": "nombre",
+    "password": "contraseña",
+    "identifier": "correo electrónico o nombre de usuario",
+    "title": "título",
+    "players": "jugadores",
+    "hands": "manos",
+    "tile": "ficha",
+    "language": "idioma"
+  },
+  "errors": {
+    "generic": "Algo ha salido mal. Inténtalo de nuevo.",
+    "network": "No se puede contactar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+    "validation": "Revisa estos campos: {{fields}}.",
+    "login": {
+      "not_invited": "No hay ninguna cuenta con este correo electrónico. Pide a un administrador que la cree.",
+      "inactive": "Esta cuenta está desactivada.",
+      "oauth_failed": "No se ha podido iniciar sesión con {{provider}}. Inténtalo de nuevo."
+    },
+    "hand": {
+      "unreadable": "No se puede leer la ficha «{{token}}».",
+      "invalidTile": "«{{token}}» no es una ficha: los números van del 0 al 6.",
+      "tooMany": "Una mano tiene como máximo 7 fichas.",
+      "full": "{{seat}} ya tiene 7 fichas."
+    },
+    "auth": {
+      "admin_only": "Solo los administradores pueden hacer esto.",
+      "email_not_verified": "Tu correo electrónico de {{provider}} no está verificado.",
+      "invalid_credentials": "Correo electrónico, nombre de usuario o contraseña incorrectos.",
+      "no_verified_email": "Tu cuenta de {{provider}} no tiene ningún correo electrónico verificado.",
+      "not_authenticated": "Inicia sesión.",
+      "owner_only": "Solo el administrador inicial puede hacer esto.",
+      "provider_not_configured": "El inicio de sesión con {{provider}} no está configurado."
+    },
+    "games": {
+      "invalid_setup": "La preparación de la partida no es válida: {{reason}}",
+      "locked": "Borra las jugadas antes de cambiar las manos, el jugador que sale o las reglas.",
+      "move_not_found": "Esta jugada no existe.",
+      "no_move_to_undo": "No hay ninguna jugada que deshacer.",
+      "not_found": "Esta partida no existe o no es tuya."
+    },
+    "users": {
+      "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
+      "cannot_demote_self": "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.",
+      "email_taken": "Ya existe una cuenta con este correo electrónico.",
+      "not_found": "Esta cuenta no existe.",
+      "owner_changes_roles_only": "Solo el administrador inicial puede cambiar los roles.",
+      "owner_edited_by_owner_only": "Solo el administrador inicial puede modificar su propia cuenta.",
+      "username_taken": "Este nombre de usuario ya está en uso."
+    },
+    "domino": {
+      "bad_end": "Elige uno de los dos extremos de la línea.",
+      "bad_thinking": "El tiempo de reflexión debe ser N, S, M o L.",
+      "cannot_pass": "{{seat}} tiene una ficha que jugar y no puede pasar.",
+      "duplicate_tile": "La ficha {{tile}} está en la mano de {{seat}} y en la de {{other_seat}}.",
+      "empty_move": "Una jugada necesita una ficha, o debe ser un paso.",
+      "finished": "La partida ya ha terminado.",
+      "first_seat": "Elige quién sale.",
+      "hand_size": "{{seat}} debe tener {{expected}} fichas y tiene {{actual}}.",
+      "hands_count": "Debe haber {{expected}} manos, no {{actual}}.",
+      "missing_tiles": "Fichas sin repartir: {{tiles}}.",
+      "no_match": "La ficha {{tile}} no casa con el {{pip}} abierto.",
+      "not_held": "{{seat}} no tiene la ficha {{tile}}.",
+      "not_your_turn": "Le toca a {{current}}, no a {{seat}}.",
+      "opener_cannot_pass": "El jugador que sale no puede pasar.",
+      "too_many_tiles": "{{seat}} tiene más de {{expected}} fichas."
+    }
+  }
+}

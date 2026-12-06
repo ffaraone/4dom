@@ -1,0 +1,51 @@
+"""API errors with a stable code the frontend translates.
+
+Every error response has ``{"detail": {"code", "message", "params"}}``: ``code`` is part of the
+API contract (renamed only together with the frontend catalogue), ``message`` is a short
+English sentence for logs and API clients, ``params`` the values the translation needs.
+FastAPI's own 422 validation errors keep their list shape.
+"""
+
+from typing import Any
+
+from fastapi import HTTPException
+
+from app.domino.engine import DOMINO_ERROR_CODES, DominoError
+
+API_ERROR_CODES = frozenset(
+    {
+        "auth.admin_only",
+        "auth.email_not_verified",
+        "auth.invalid_credentials",
+        "auth.no_verified_email",
+        "auth.not_authenticated",
+        "auth.owner_only",
+        "auth.provider_not_configured",
+        "games.invalid_setup",
+        "games.locked",
+        "games.move_not_found",
+        "games.no_move_to_undo",
+        "games.not_found",
+        "users.cannot_delete_self",
+        "users.cannot_demote_self",
+        "users.email_taken",
+        "users.not_found",
+        "users.owner_changes_roles_only",
+        "users.owner_edited_by_owner_only",
+        "users.username_taken",
+    }
+)
+# Codes of the ?error= parameter on the redirect back to /login after a social login.
+LOGIN_REDIRECT_CODES = frozenset({"inactive", "not_invited", "oauth_failed"})
+ERROR_CODES = API_ERROR_CODES | DOMINO_ERROR_CODES
+
+
+class ApiError(HTTPException):
+    def __init__(self, status_code: int, code: str, message: str, **params: Any) -> None:
+        super().__init__(status_code, detail={"code": code, "message": message, "params": params})
+        self.code = code
+
+
+def domino_error(status_code: int, exc: DominoError) -> ApiError:
+    """The API error for a rules violation, keeping the engine's code and params."""
+    return ApiError(status_code, exc.code, str(exc), **exc.params)

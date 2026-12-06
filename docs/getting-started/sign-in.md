@@ -27,7 +27,20 @@ then click **Sign in**.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | *No account exists for this e-mail…*                      | Nobody created an account for that Google e-mail. Ask an administrator.       |
 | *This account is disabled.*                               | An administrator deactivated your account.                                    |
-| *invalid credentials*                                     | Wrong e-mail/username or password, or the account has no password: use Google. |
+| *Wrong e-mail, username or password.*                     | Wrong e-mail/username or password, or the account has no password: use Google. |
+
+## Choosing the language
+
+4dom speaks **English** and **Spanish (Spain)**. Pick the language from the selector at the top
+of the sign-in card, or from the one in the top bar once you are signed in.
+
+- The first time, 4dom follows your browser's language, and falls back to English.
+- Once signed in, your choice is **saved with your account**, so it follows you to any device.
+- Before signing in, the choice is remembered by this browser only.
+
+The language changes the whole interface, error messages included. It does not change your
+games: titles, player names and tiles stay as you wrote them, and the thinking-time letters
+(**N**, **S**, **M**, **L**) are the same in every language.
 
 ## Signing out
 

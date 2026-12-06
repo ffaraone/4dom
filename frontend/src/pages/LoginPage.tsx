@@ -1,20 +1,21 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { LanguageSelect } from "../components/LanguageSelect";
+import { UiError, errorMessage } from "../i18n/errors";
 
-const ERRORS: Record<string, string> = {
-  not_invited: "No account exists for this e-mail. Ask an administrator to create one.",
-  inactive: "This account is disabled.",
-};
+const capitalize = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function LoginPage() {
+  const { t } = useTranslation();
   const { user, login } = useAuth();
   const [params] = useSearchParams();
   const [providers, setProviders] = useState<string[]>([]);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -25,8 +26,15 @@ export function LoginPage() {
   }, []);
 
   useEffect(() => {
-    const e = params.get("error");
-    if (e) setError(ERRORS[e] ?? `Login failed: ${e}`);
+    // the social login redirects back here with ?error=<code> (backend LOGIN_REDIRECT_CODES)
+    const code = params.get("error");
+    if (code)
+      setError(
+        new UiError(`login.${code}`, {
+          provider: params.get("provider") ?? "",
+          email: params.get("email") ?? "",
+        }),
+      );
   }, [params]);
 
   if (user) return <Navigate to="/" replace />;
@@ -38,7 +46,7 @@ export function LoginPage() {
     try {
       await login(identifier, password);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -47,21 +55,24 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="card">
-        <h1>4dom</h1>
-        <p className="muted">International domino for pairs · game authoring</p>
+        <div className="login-head">
+          <h1>4dom</h1>
+          <LanguageSelect />
+        </div>
+        <p className="muted">{t("login.tagline")}</p>
         {providers.length > 0 && (
           <div className="providers">
             {providers.map((p) => (
               <a key={p} className="button" href={`/api/auth/${p}/login`}>
-                Continue with {p[0].toUpperCase() + p.slice(1)}
+                {t("login.continueWith", { provider: capitalize(p) })}
               </a>
             ))}
-            <div className="divider">or</div>
+            <div className="divider">{t("login.or")}</div>
           </div>
         )}
         <form onSubmit={submit}>
           <label>
-            E-mail or username
+            {t("login.identifier")}
             <input
               type="text"
               autoComplete="username"
@@ -72,7 +83,7 @@ export function LoginPage() {
             />
           </label>
           <label>
-            Password
+            {t("login.password")}
             <input
               type="password"
               autoComplete="current-password"
@@ -81,15 +92,12 @@ export function LoginPage() {
               required
             />
           </label>
-          {error && <p className="error">{error}</p>}
+          {error ? <p className="error">{errorMessage(error)}</p> : null}
           <button type="submit" disabled={busy}>
-            Sign in
+            {t("login.signIn")}
           </button>
         </form>
-        <p className="muted small">
-          Accounts are created by the administrator in the backoffice. Sign in with the password you
-          were given, or with Google / GitHub using the same e-mail.
-        </p>
+        <p className="muted small">{t("login.help")}</p>
       </div>
     </div>
   );

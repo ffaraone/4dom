@@ -1,13 +1,39 @@
-import type { Game, GameSummary, LayoutSettings, Rules, Thinking, Tile, User } from "./types";
+import type {
+  Game,
+  GameSummary,
+  Language,
+  LayoutSettings,
+  Rules,
+  Thinking,
+  Tile,
+  User,
+} from "./types";
 
+/**
+ * An error response. `code` is stable and translated by the UI (`errors.<code>`), `params`
+ * fills the translation, `message` is the server's English text (the fallback).
+ * Request validation errors (HTTP 422 from FastAPI) get the code `validation` and the
+ * invalid field names in `params.fields`.
+ */
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code: string | null = null,
+    public params: Record<string, unknown> = {},
   ) {
     super(message);
   }
 }
+
+interface CodedDetail {
+  code: string;
+  message: string;
+  params?: Record<string, unknown>;
+}
+
+const isCoded = (d: unknown): d is CodedDetail =>
+  typeof d === "object" && d !== null && typeof (d as CodedDetail).code === "string";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -19,13 +45,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const detail = body?.detail;
-    const message =
-      typeof detail === "string"
-        ? detail
-        : Array.isArray(detail)
-          ? detail.map((d: { msg?: string }) => d.msg ?? JSON.stringify(d)).join("; ")
-          : res.statusText;
-    throw new ApiError(res.status, message);
+    if (isCoded(detail))
+      throw new ApiError(res.status, detail.message, detail.code, detail.params ?? {});
+    if (Array.isArray(detail)) {
+      const items = detail as { msg?: string; loc?: (string | number)[] }[];
+      const fields = [...new Set(items.map((d) => String(d.loc?.at(-1) ?? "")).filter(Boolean))];
+      const message = items.map((d) => d.msg ?? JSON.stringify(d)).join("; ");
+      throw new ApiError(res.status, message, "validation", { fields });
+    }
+    throw new ApiError(res.status, typeof detail === "string" ? detail : res.statusText);
   }
   return body as T;
 }
@@ -36,6 +64,8 @@ export const api = {
   auth: {
     providers: () => request<{ providers: string[] }>("/auth/providers"),
     me: () => request<User>("/auth/me"),
+    updateMe: (data: { language: Language | null }) =>
+      request<User>("/auth/me", { method: "PATCH", body: json(data) }),
     login: (identifier: string, password: string) =>
       request<User>("/auth/login", { method: "POST", body: json({ identifier, password }) }),
     logout: () => request<void>("/auth/logout", { method: "POST" }),

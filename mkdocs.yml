@@ -1,4 +1,6 @@
 site_name: 4dom user guide
+# set by the docs workflow to the GitHub Pages address; empty for local builds
+site_url: !ENV [SITE_URL, ""]
 site_description: Author, replay and illustrate games of international domino for pairs.
 repo_url: https://github.com/ffaraone/4dom
 repo_name: ffaraone/4dom
@@ -16,7 +18,6 @@ theme:
     - navigation.sections
     - navigation.top
     - navigation.footer
-    - navigation.instant
     - search.highlight
     - content.action.edit
     - content.code.copy
@@ -40,6 +41,38 @@ theme:
 
 plugins:
   - search
+  # one page per language with the suffix layout (sign-in.md, sign-in.es.md); a page with no
+  # translation falls back to English. Spanish screenshots live in docs/screenshots/es/.
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: es
+          name: Español
+          build: true
+          site_name: Guía de uso de 4dom
+          site_description: Registra, repasa e ilustra partidas de dominó internacional por parejas.
+          nav_translations:
+            Home: Inicio
+            Getting started: Primeros pasos
+            Signing in: Iniciar sesión
+            Concepts: Conceptos
+            Working with games: Trabajar con partidas
+            Managing games: Gestionar partidas
+            Setting up a hand: Preparar una mano
+            Recording the moves: Registrar las jugadas
+            Display and export: Presentación y exportación
+            Administration: Administración
+            Managing accounts: Gestionar cuentas
+            Reference: Referencia
+            Table rules: Reglas de la mesa
+            FAQ: Preguntas frecuentes
 
 markdown_extensions:
   - admonition

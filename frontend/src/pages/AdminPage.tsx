@@ -1,22 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
-import type { User } from "../api/types";
+import type { Role, User } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { errorMessage } from "../i18n/errors";
 
 const EMPTY = { email: "", username: "", name: "", role: "user", password: "" };
+const ROLES: Role[] = ["user", "admin"];
 
 export function AdminPage() {
+  const { t } = useTranslation();
   const { user: me } = useAuth();
   const owner = me?.is_owner ?? false;
   const [users, setUsers] = useState<User[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [form, setForm] = useState(EMPTY);
 
-  const load = () =>
-    api.admin
-      .users()
-      .then(setUsers)
-      .catch((e) => setError(e.message));
+  const load = () => api.admin.users().then(setUsers).catch(setError);
   useEffect(() => {
     void load();
   }, []);
@@ -33,7 +33,7 @@ export function AdminPage() {
       setForm(EMPTY);
       void load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     }
   }
 
@@ -43,90 +43,91 @@ export function AdminPage() {
       await api.admin.updateUser(u.id, data);
       void load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     }
   }
 
   async function setPassword(u: User) {
-    const pw = prompt(`New password for ${u.email} (min 8 characters)`);
+    const pw = prompt(t("admin.promptPassword", { email: u.email }));
     if (pw) await patch(u, { password: pw });
   }
 
   async function setUsername(u: User) {
-    const name = prompt(`Username for ${u.email} (3-50 letters, digits, . _ -)`, u.username ?? "");
+    const name = prompt(t("admin.promptUsername", { email: u.email }), u.username ?? "");
     if (name && name.trim() !== u.username) await patch(u, { username: name.trim() });
   }
 
   async function remove(u: User) {
-    if (!confirm(`Delete ${u.email}? Their games will be deleted too.`)) return;
-    await api.admin.deleteUser(u.id);
-    void load();
+    if (!confirm(t("admin.confirmDelete", { email: u.email }))) return;
+    try {
+      await api.admin.deleteUser(u.id);
+      void load();
+    } catch (e) {
+      setError(e);
+    }
   }
 
   // the owner may edit everybody; other admins may edit themselves and plain users
   const canEdit = (u: User) => owner || u.id === me?.id || !u.is_owner;
+  const roleOptions = ROLES.map((r) => (
+    <option key={r} value={r}>
+      {t(`admin.roles.${r}`)}
+    </option>
+  ));
 
   return (
     <div className="page">
-      <h1>Backoffice · accounts</h1>
+      <h1>{t("admin.title")}</h1>
       {owner ? (
         <>
-          <p className="muted">
-            Create an account with the person&apos;s e-mail. They sign in with the password you set,
-            with an optional username instead of the e-mail, or with Google / GitHub on the same
-            e-mail.
-          </p>
+          <p className="muted">{t("admin.introOwner")}</p>
           <form className="row wrap" onSubmit={create}>
             <input
               type="email"
-              placeholder="e-mail"
+              placeholder={t("admin.placeholders.email")}
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
             <input
-              placeholder="username (optional)"
+              placeholder={t("admin.placeholders.username")}
               pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,49}"
-              title="3-50 letters, digits, dots, dashes or underscores"
+              title={t("admin.usernameRule")}
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
             />
             <input
-              placeholder="name"
+              placeholder={t("admin.placeholders.name")}
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
             <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="user">user</option>
-              <option value="admin">admin</option>
+              {roleOptions}
             </select>
             <input
               type="password"
-              placeholder="password (optional)"
+              placeholder={t("admin.placeholders.password")}
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               minLength={8}
             />
-            <button type="submit">Create account</button>
+            <button type="submit">{t("admin.create")}</button>
           </form>
         </>
       ) : (
-        <p className="muted">
-          Only the initial administrator can add, promote or delete accounts. You can reset
-          passwords, usernames and names, and deactivate users.
-        </p>
+        <p className="muted">{t("admin.introAdmin")}</p>
       )}
-      {error && <p className="error">{error}</p>}
+      {error ? <p className="error">{errorMessage(error)}</p> : null}
       <table className="list">
         <thead>
           <tr>
-            <th>E-mail</th>
-            <th>Username</th>
-            <th>Name</th>
-            <th>Role</th>
-            <th>Active</th>
-            <th>Password</th>
+            <th>{t("admin.columns.email")}</th>
+            <th>{t("admin.columns.username")}</th>
+            <th>{t("admin.columns.name")}</th>
+            <th>{t("admin.columns.role")}</th>
+            <th>{t("admin.columns.active")}</th>
+            <th>{t("admin.columns.password")}</th>
             <th />
           </tr>
         </thead>
@@ -136,14 +137,14 @@ export function AdminPage() {
               <td>
                 {u.email}
                 {u.is_owner && (
-                  <span className="pill" title="initial administrator">
-                    owner
+                  <span className="pill" title={t("admin.ownerHint")}>
+                    {t("admin.owner")}
                   </span>
                 )}
               </td>
               <td>
                 <button className="link" disabled={!canEdit(u)} onClick={() => setUsername(u)}>
-                  {u.username ?? "set"}
+                  {u.username ?? t("admin.set")}
                 </button>
               </td>
               <td>{u.name}</td>
@@ -151,10 +152,9 @@ export function AdminPage() {
                 <select
                   value={u.role}
                   disabled={!owner || u.id === me?.id}
-                  onChange={(e) => patch(u, { role: e.target.value as User["role"] })}
+                  onChange={(e) => patch(u, { role: e.target.value as Role })}
                 >
-                  <option value="user">user</option>
-                  <option value="admin">admin</option>
+                  {roleOptions}
                 </select>
               </td>
               <td>
@@ -167,13 +167,13 @@ export function AdminPage() {
               </td>
               <td>
                 <button className="link" disabled={!canEdit(u)} onClick={() => setPassword(u)}>
-                  {u.has_password ? "reset" : "set"}
+                  {u.has_password ? t("admin.reset") : t("admin.set")}
                 </button>
               </td>
               <td>
                 {owner && u.id !== me?.id && (
                   <button className="link danger" onClick={() => remove(u)}>
-                    delete
+                    {t("common.delete")}
                   </button>
                 )}
               </td>

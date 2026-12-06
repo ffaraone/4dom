@@ -7,11 +7,12 @@ environment on first start.
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from sqlalchemy import select
 
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentAdmin, CurrentOwner
+from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.models.user import User, UserRole
 from app.schemas.user import UserCreate, UserOut, UserUpdate
@@ -23,13 +24,19 @@ async def _check_unique(db: DB, *, email: str | None, username: str | None) -> N
     if email is not None:
         exists = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
         if exists:
-            raise HTTPException(status.HTTP_409_CONFLICT, "a user with this e-mail already exists")
+            raise ApiError(
+                status.HTTP_409_CONFLICT,
+                "users.email_taken",
+                "a user with this e-mail already exists",
+            )
     if username is not None:
         exists = (
             await db.execute(select(User).where(User.username == username))
         ).scalar_one_or_none()
         if exists:
-            raise HTTPException(status.HTTP_409_CONFLICT, "this username is already taken")
+            raise ApiError(
+                status.HTTP_409_CONFLICT, "users.username_taken", "this username is already taken"
+            )
 
 
 @router.get("/users", response_model=list[UserOut])
@@ -48,6 +55,7 @@ async def create_user(payload: UserCreate, db: DB, _: CurrentOwner) -> UserOut:
         name=payload.name,
         role=payload.role,
         password_hash=hash_password(payload.password) if payload.password else None,
+        language=payload.language,
     )
     db.add(user)
     await db.commit()
@@ -61,16 +69,26 @@ async def update_user(
 ) -> UserOut:
     user = await db.get(User, user_id)
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
     is_self = user.id == admin.id
     if user.is_owner and not is_self:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "the initial admin can only be edited by themselves"
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "users.owner_edited_by_owner_only",
+            "the initial admin can only be edited by themselves",
         )
     if is_self and (payload.is_active is False or payload.role == UserRole.user):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "you cannot demote or deactivate yourself")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST,
+            "users.cannot_demote_self",
+            "you cannot demote or deactivate yourself",
+        )
     if payload.role is not None and payload.role != user.role and not admin.is_owner:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the initial admin can change roles")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "users.owner_changes_roles_only",
+            "only the initial admin can change roles",
+        )
     if payload.username is not None and payload.username != user.username:
         await _check_unique(db, email=None, username=payload.username)
         user.username = payload.username
@@ -82,6 +100,8 @@ async def update_user(
         user.is_active = payload.is_active
     if payload.password:
         user.password_hash = hash_password(payload.password)
+    if "language" in payload.model_fields_set:
+        user.language = payload.language
     await db.commit()
     await db.refresh(user)
     return user_out(user)
@@ -90,9 +110,11 @@ async def update_user(
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
     if user_id == owner.id:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "you cannot delete yourself")
+        raise ApiError(
+            status.HTTP_400_BAD_REQUEST, "users.cannot_delete_self", "you cannot delete yourself"
+        )
     user = await db.get(User, user_id)
     if user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "user not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
     await db.delete(user)
     await db.commit()

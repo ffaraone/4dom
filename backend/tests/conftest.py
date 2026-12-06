@@ -4,8 +4,10 @@ import os
 # PostgreSQL (the `app_test` compose service uses the throw-away `test_db`)
 TEST_DATABASE_URL = os.environ.get("FOURDOM_TEST_DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ["FOURDOM_DATABASE_URL"] = TEST_DATABASE_URL
-os.environ.setdefault("FOURDOM_ADMIN_EMAIL", "admin@example.com")
-os.environ.setdefault("FOURDOM_ADMIN_PASSWORD", "admin1234")
+# forced, not defaulted: `make test` loads the real .env, and the fixtures log in with these
+os.environ["FOURDOM_ADMIN_EMAIL"] = "admin@example.com"
+os.environ["FOURDOM_ADMIN_PASSWORD"] = "admin1234"
+os.environ["FOURDOM_COOKIE_SECURE"] = "false"  # the test client talks plain http
 os.environ["FOURDOM_SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
 
 import pytest  # noqa: E402

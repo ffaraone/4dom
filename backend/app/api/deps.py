@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.errors import ApiError
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User, UserRole
@@ -21,10 +22,10 @@ async def get_current_user(request: Request, db: DB) -> User:
             token = auth[7:]
     user_id: uuid.UUID | None = decode_access_token(token) if token else None
     if user_id is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+        raise ApiError(status.HTTP_401_UNAUTHORIZED, "auth.not_authenticated", "not authenticated")
     user = await db.get(User, user_id)
     if user is None or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
+        raise ApiError(status.HTTP_401_UNAUTHORIZED, "auth.not_authenticated", "not authenticated")
     return user
 
 
@@ -33,7 +34,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 async def get_current_admin(user: CurrentUser) -> User:
     if user.role != UserRole.admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin only")
+        raise ApiError(status.HTTP_403_FORBIDDEN, "auth.admin_only", "admin only")
     return user
 
 
@@ -42,7 +43,9 @@ CurrentAdmin = Annotated[User, Depends(get_current_admin)]
 
 async def get_current_owner(user: CurrentAdmin) -> User:
     if not user.is_owner:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "only the initial admin can do this")
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "auth.owner_only", "only the initial admin can do this"
+        )
     return user
 
 

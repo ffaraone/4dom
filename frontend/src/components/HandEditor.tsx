@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import type { Tile } from "../api/types";
-import { ALL_TILES, SEAT_NAMES, pairOf, sameTile, tileKey } from "../api/types";
+import { ALL_TILES, SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
+import { UiError, errorMessage } from "../i18n/errors";
 import { PAIR_COLORS } from "./Table";
 import { DominoTile, TileDefs } from "./Tile";
 
@@ -12,14 +14,15 @@ interface Props {
   disabled?: boolean;
 }
 
+/** Parse "6-4 5|3 21"; throws a UiError (`errors.hand.*`) naming the bad token. */
 export function parseHandText(text: string): Tile[] {
   const tiles: Tile[] = [];
   for (const token of text.split(/[\s,;]+/).filter(Boolean)) {
     const m = token.match(/^(\d)[-|/:]?(\d)$/);
-    if (!m) throw new Error(`cannot read tile "${token}"`);
+    if (!m) throw new UiError("hand.unreadable", { token });
     const a = Number(m[1]);
     const b = Number(m[2]);
-    if (a > 6 || b > 6) throw new Error(`invalid tile "${token}"`);
+    if (a > 6 || b > 6) throw new UiError("hand.invalidTile", { token });
     const t: Tile = a >= b ? [a, b] : [b, a];
     if (!tiles.some((x) => sameTile(x, t))) tiles.push(t);
   }
@@ -40,7 +43,9 @@ const SEAT_TINT = ["#2b4c7e", "#9b2e2e", "#3a6fb5", "#c24b4b"];
 export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Props) {
   const [activeSeat, setActiveSeat] = useState(firstSeat);
   const [texts, setTexts] = useState<Record<number, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const [error, setError] = useState<unknown>(null);
+  const seatName = (seat: number) => t(`seats.${SEAT_KEYS[seat]}`);
 
   const owner = (tile: Tile): number => hands.findIndex((h) => h.some((t) => sameTile(t, tile)));
 
@@ -50,7 +55,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
     const current = owner(tile);
     if (current !== activeSeat) {
       if (next[activeSeat].length >= 7) {
-        setError(`${SEAT_NAMES[activeSeat]} already holds 7 tiles`);
+        setError(new UiError("hand.full", { seat: activeSeat }));
         return;
       }
       next[activeSeat] = [...next[activeSeat], tile].sort((a, b) => b[0] - a[0] || b[1] - a[1]);
@@ -64,7 +69,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
     if (text === undefined) return;
     try {
       const tiles = parseHandText(text);
-      if (tiles.length > 7) throw new Error("a hand holds at most 7 tiles");
+      if (tiles.length > 7) throw new UiError("hand.tooMany");
       const next = hands.map((h, s) =>
         s === seat ? [] : h.filter((t) => !tiles.some((x) => sameTile(x, t))),
       );
@@ -73,7 +78,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
       onChange({ hands: next });
       setTexts((t) => ({ ...t, [seat]: undefined as unknown as string }));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     }
   }
 
@@ -98,9 +103,9 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
                   next[seat] = e.target.value;
                   onChange({ players: next });
                 }}
-                aria-label={`${SEAT_NAMES[seat]} player name`}
+                aria-label={t("hand.playerName", { seat: seatName(seat) })}
               />
-              <span className="muted">{SEAT_NAMES[seat]}</span>
+              <span className="muted">{seatName(seat)}</span>
               <span className={`count ${hands[seat].length === 7 ? "ok" : ""}`}>
                 {hands[seat].length}/7
               </span>
@@ -113,11 +118,11 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
                 disabled={disabled}
                 onChange={() => onChange({ firstSeat: seat })}
               />
-              opens the game
+              {t("hand.opens")}
             </label>
             <input
               className="hand-text"
-              placeholder="e.g. 6-6 6-4 5-3 3-3 2-1 1-0 0-0"
+              placeholder={t("hand.placeholder")}
               disabled={disabled}
               value={texts[seat] ?? hands[seat].map(tileKey).join(" ")}
               onChange={(e) => setTexts((t) => ({ ...t, [seat]: e.target.value }))}
@@ -129,8 +134,11 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
       </div>
 
       <p className="muted small">
-        Click a tile to give it to <b>{players[activeSeat] || SEAT_NAMES[activeSeat]}</b>; click
-        again to take it back.
+        <Trans
+          i18nKey="hand.clickToGive"
+          values={{ name: players[activeSeat] || seatName(activeSeat) }}
+          components={{ b: <b /> }}
+        />
       </p>
       <svg viewBox={`0 0 ${7 * unit * 2.3} ${4 * unit * 1.45}`} className="palette">
         <TileDefs unit={unit} />
@@ -161,13 +169,13 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
                 right={tile[1]}
                 onClick={() => assign(tile)}
                 highlight={o >= 0 && o !== activeSeat ? "dim" : undefined}
-                title={o >= 0 ? `${tileKey(tile)} · ${players[o] || SEAT_NAMES[o]}` : tileKey(tile)}
+                title={o >= 0 ? `${tileKey(tile)} · ${players[o] || seatName(o)}` : tileKey(tile)}
               />
             </g>
           );
         })}
       </svg>
-      {error && <p className="error">{error}</p>}
+      {error ? <p className="error">{errorMessage(error)}</p> : null}
       {!disabled && (
         <div className="row">
           <button
@@ -175,14 +183,14 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
             className="secondary"
             onClick={() => onChange({ hands: shuffleDeal() })}
           >
-            Deal randomly
+            {t("hand.deal")}
           </button>
           <button
             type="button"
             className="secondary"
             onClick={() => onChange({ hands: [[], [], [], []] })}
           >
-            Clear hands
+            {t("hand.clear")}
           </button>
         </div>
       )}

@@ -1,0 +1,30 @@
+# Throw-away stack for `make screenshots` (scripts/screenshots.sh), on top of docker-compose.yaml
+# under its own project name: empty in-memory database, demo admin, nothing published on the host.
+services:
+  db:
+    restart: "no"
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+  app:
+    restart: "no"
+    environment:
+      FOURDOM_ADMIN_EMAIL: admin@example.com
+      FOURDOM_ADMIN_PASSWORD: admin1234
+      FOURDOM_ADMIN_NAME: Admin
+      FOURDOM_COOKIE_SECURE: "false"
+  frontend:
+    restart: "no"
+    ports: !reset []
+  shots:
+    image: mcr.microsoft.com/playwright/python:v1.49.0-noble
+    profiles: ["shots"]
+    # shares the frontend's network namespace: vite answers on localhost:5173
+    network_mode: "service:frontend"
+    working_dir: /app
+    command: >
+      bash -c "apt-get -qq update && apt-get -qq install -y fonts-inter >/dev/null
+      && pip install -q --root-user-action=ignore playwright==1.49.0
+      && python3 backend/scripts/screenshots.py"
+    volumes:
+      - .:/app
