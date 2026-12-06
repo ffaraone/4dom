@@ -8,15 +8,16 @@ provider account to the user.
 from urllib.parse import urlencode
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app.api.deps import DB, CurrentUser
 from app.core.config import get_settings
+from app.core.errors import ApiError
 from app.core.security import create_access_token, verify_password
 from app.models.user import OAuthAccount, User
-from app.schemas.user import LoginRequest, ProvidersOut, UserOut
+from app.schemas.user import LoginRequest, MeUpdate, ProvidersOut, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 settings = get_settings()
@@ -75,7 +76,9 @@ async def login(payload: LoginRequest, response: Response, db: DB) -> UserOut:
         or not user.is_active
         or not verify_password(payload.password, user.password_hash)
     ):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid credentials")
+        raise ApiError(
+            status.HTTP_401_UNAUTHORIZED, "auth.invalid_credentials", "invalid credentials"
+        )
     set_auth_cookie(response, user)
     return user_out(user)
 
@@ -90,7 +93,26 @@ async def me(user: CurrentUser) -> UserOut:
     return user_out(user)
 
 
+@router.patch("/me", response_model=UserOut)
+async def update_me(payload: MeUpdate, db: DB, user: CurrentUser) -> UserOut:
+    if "language" in payload.model_fields_set:
+        user.language = payload.language
+    await db.commit()
+    await db.refresh(user)
+    return user_out(user)
+
+
+def _provider_not_configured(provider: str) -> ApiError:
+    return ApiError(
+        status.HTTP_404_NOT_FOUND,
+        "auth.provider_not_configured",
+        "provider not configured",
+        provider=provider,
+    )
+
+
 def _frontend_redirect(**params: str) -> RedirectResponse:
+    """Back to the login page; ``error`` is one of LOGIN_REDIRECT_CODES."""
     query = f"?{urlencode(params)}" if params else ""
     return RedirectResponse(f"{settings.frontend_url}/login{query}")
 
@@ -98,7 +120,7 @@ def _frontend_redirect(**params: str) -> RedirectResponse:
 @router.get("/{provider}/login")
 async def oauth_login(provider: str, request: Request):
     if provider not in settings.enabled_providers:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "provider not configured")
+        raise _provider_not_configured(provider)
     client = oauth.create_client(provider)
     redirect_uri = f"{settings.backend_url}/api/auth/{provider}/callback"
     return await client.authorize_redirect(request, redirect_uri)
@@ -109,7 +131,12 @@ async def _fetch_identity(provider: str, client, token) -> tuple[str, str, str]:
     if provider == "google":
         info = token.get("userinfo") or await client.userinfo(token=token)
         if not info.get("email_verified", True):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "e-mail not verified")
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "auth.email_not_verified",
+                "e-mail not verified",
+                provider=provider,
+            )
         return str(info["sub"]), info["email"], info.get("name") or info["email"]
     if provider == "github":
         profile = (await client.get("user", token=token)).json()
@@ -119,20 +146,25 @@ async def _fetch_identity(provider: str, client, token) -> tuple[str, str, str]:
             primary = next((e for e in emails if e.get("primary") and e.get("verified")), None)
             email = primary["email"] if primary else None
         if not email:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "no verified e-mail on GitHub account")
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "auth.no_verified_email",
+                "no verified e-mail on GitHub account",
+                provider=provider,
+            )
         return str(profile["id"]), email, profile.get("name") or profile.get("login") or email
-    raise HTTPException(status.HTTP_404_NOT_FOUND, "provider not configured")
+    raise _provider_not_configured(provider)
 
 
 @router.get("/{provider}/callback")
 async def oauth_callback(provider: str, request: Request, db: DB):
     if provider not in settings.enabled_providers:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "provider not configured")
+        raise _provider_not_configured(provider)
     client = oauth.create_client(provider)
     try:
         token = await client.authorize_access_token(request)
     except OAuthError as exc:
-        return _frontend_redirect(error=f"{provider}: {exc.error}")
+        return _frontend_redirect(error="oauth_failed", provider=provider, reason=exc.error)
 
     account_id, email, _name = await _fetch_identity(provider, client, token)
     email = email.lower()

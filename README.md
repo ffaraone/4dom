@@ -26,12 +26,14 @@ You can then use it in a lesson, a book or a discussion.
   ends on a *domino* (a player goes out) or when it is *blocked* (four consecutive passes). The
   result and the points are worked out for you.
 - **Thinking time**: every move records how long the player thought before playing:
-  **N** none, **S** short, **M** mid or **L** large. It is drawn as a small badge on the tile
+  **N** none, **S** short, **M** mid or **L** large. It is drawn as a callout next to the tile
   and can be changed later.
 - **Faithful table rendering**: the opening tile, doubles and the bends at the table edge follow
   the conventions of the game. You can force or forbid a bend on any tile.
 - **Export**: download the current position as **SVG** (vector) or **PNG** (3× resolution).
   There are four themes: green felt, blue, wood and *paper* for print.
+- **English and Spanish (Spain)**: a language selector in the top bar and on the sign-in page.
+  The choice is saved with the account; error messages are translated too.
 - **Accounts and backoffice**: there is no public sign-up. Administrators create accounts. People sign in with
   **Google** (social login), or with GitHub or a password. Administrators manage accounts in the
   backoffice.
@@ -45,7 +47,8 @@ You can then use it in a lesson, a book or a discussion.
 | ![Display](docs/screenshots/05-game-display.png) **Display**: theme, size, export | ![Finished](docs/screenshots/06-game-finished-paper.png) **Result** of a blocked hand, *paper* theme |
 | ![Frozen setup](docs/screenshots/04-game-setup-frozen.png) Setup is locked once moves exist | ![Backoffice](docs/screenshots/08-backoffice.png) **Backoffice**: accounts and roles |
 
-The screenshots use the demo data from `make seed`.
+The screenshots use the demo data from `make seed`. `make screenshots` regenerates them, in
+English (`docs/screenshots/`) and Spanish (`docs/screenshots/es/`), on a throw-away stack.
 
 ## Tech stack
 
@@ -110,11 +113,12 @@ account. GitHub works the same way, with the callback `/api/auth/github/callback
 | Command        | What it does                                                               |
 | -------------- | -------------------------------------------------------------------------- |
 | `make up`      | db + API (`uvicorn --reload`) + frontend (Vite) on <http://localhost:5173> |
-| `make test`    | ruff + pytest against a throw-away Postgres, then prettier + tsc + vitest  |
+| `make test`    | ruff + pytest against a throw-away Postgres, then prettier + eslint + tsc + vitest |
 | `make format`  | `ruff --fix` + `ruff format` (frontend: `npm run format`)                  |
 | `make bandit`  | security lint of the backend                                               |
 | `make seed`    | demo accounts (`maria`, `jose`) and three example games                    |
 | `make bash`    | a shell in the dev image                                                   |
+| `make screenshots` | regenerate the user-guide screenshots (English and Spanish)            |
 | `make docs-serve` | user guide with live reload on <http://localhost:8001>                  |
 | `make docs-build` | build the static user guide into `site/` (strict mode)                  |
 
@@ -163,15 +167,16 @@ backend/
   app/domino/       tiles.py + engine.py: the rules engine (pure Python, no I/O)
   app/models/       SQLAlchemy models: users, oauth_accounts, games
   app/schemas/      Pydantic request/response models
-  app/core/         settings (FOURDOM_*) and security (bcrypt, JWT)
+  app/core/         settings (FOURDOM_*), security (bcrypt, JWT), error codes, languages
   alembic/          migrations
-  scripts/          seed_demo.py
+  scripts/          seed_demo.py, screenshots.py, export_error_codes.py
   tests/            pytest: engine + API
 frontend/
   src/pages/        Login, Games, Game (setup / play / display tabs), Admin
   src/components/   Tile, Table (SVG scene), HandEditor
   src/domino/       layout.ts (table geometry), export.ts (SVG/PNG download)
-docs/               user guide (MkDocs Material) and screenshots
+  src/i18n/         i18next setup, locales/en.json + es-ES.json, error translation
+docs/               user guide (MkDocs Material, *.es.md in Spanish) and screenshots
 mkdocs.yml          documentation site configuration
 dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcontainer/ IDE setup
 ```
@@ -183,6 +188,7 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/auth/login              | e-mail or username + password (sets the cookie) |
 | GET              | /api/auth/{provider}/login   | start a Google/GitHub login                     |
 | GET              | /api/auth/me                 | current user                                    |
+| PATCH            | /api/auth/me                 | change your own settings: `{language}`          |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list / create games                             |
@@ -193,6 +199,18 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/games/{id}/moves/reset  | remove all moves                                |
 
 The full, interactive reference is served at `/api/docs` (OpenAPI).
+
+Errors have a stable code that the frontend translates; `message` is English, for logs and
+clients that do not know the code:
+
+```json
+{"detail": {"code": "domino.not_held", "message": "move 3: west does not hold 6-4",
+            "params": {"seat": 3, "tile": [6, 4], "move": 3}}}
+```
+
+The codes are listed in `backend/app/core/errors.py` (API) and `app/domino/engine.py` (rules).
+Request validation errors (422) keep FastAPI's shape; the frontend shows them as code
+`validation`.
 
 ## Documentation
 

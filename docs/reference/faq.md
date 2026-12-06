@@ -22,6 +22,10 @@
     Undo back to that position, export from **Display**, then replay the moves. The undone
     moves are not kept.
 
+??? question "How do I switch 4dom to Spanish?"
+    Use the language selector in the top bar (or on the sign-in page). The choice is saved with
+    your account. See [Choosing the language](../getting-started/sign-in.md#choosing-the-language).
+
 ??? question "Can other users see my games?"
     Other regular users cannot. Administrators can see and edit every game.
 

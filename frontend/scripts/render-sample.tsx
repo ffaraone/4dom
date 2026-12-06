@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Game, GameState, PlacedTile, Tile } from "../src/api/types";
+import "../src/i18n"; // the table labels are translated (English without a browser)
 import { DominoTable, type ThemeName } from "../src/components/Table";
 
 type MoveSpec = [seat: number, tile: Tile | null, end?: 0 | 1];

@@ -34,8 +34,8 @@ Click **Save setup**. 4dom checks that:
 - no tile appears twice,
 - all **28** tiles are dealt.
 
-If something is wrong, you see the reason, for example *tile 6-4 is both in south's and
-east's hand*. **Discard** throws away unsaved changes.
+If something is wrong, you see the reason, for example *The 6-4 is in both South's and
+East's hands.* **Discard** throws away unsaved changes.
 
 ## When the setup is locked
 

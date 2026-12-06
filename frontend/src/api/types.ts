@@ -2,15 +2,15 @@ export type Tile = [number, number];
 
 export type Role = "admin" | "user";
 
-/** How long the player thought before the move: none, short, mid, large. */
+/**
+ * How long the player thought before the move: none, short, mid, large. The letters are
+ * symbols, the same in every language; their meaning is translated (`thinking.<letter>`).
+ */
 export type Thinking = "N" | "S" | "M" | "L";
 export const THINKING_LEVELS: Thinking[] = ["N", "S", "M", "L"];
-export const THINKING_LABELS: Record<Thinking, string> = {
-  N: "no thinking",
-  S: "short",
-  M: "mid",
-  L: "large",
-};
+
+/** UI languages (BCP 47). Mirrors `SUPPORTED_LANGUAGES` in backend/app/core/i18n.py. */
+export type Language = "en" | "es-ES";
 
 export interface User {
   id: string;
@@ -22,6 +22,8 @@ export interface User {
   is_owner: boolean;
   created_at: string;
   has_password: boolean;
+  /** null: not chosen yet, the UI follows the browser */
+  language: Language | null;
 }
 
 export interface PlacedTile {
@@ -104,6 +106,9 @@ export interface Game {
   updated_at: string;
   state: GameState | null;
   state_error: string | null;
+  /** stable code and params of state_error, translated by the UI */
+  state_error_code: string | null;
+  state_error_params: Record<string, unknown>;
 }
 
 export interface GameSummary {
@@ -116,8 +121,9 @@ export interface GameSummary {
   updated_at: string;
 }
 
-export const SEAT_NAMES = ["South", "East", "North", "West"] as const;
-export const SEAT_SHORT = ["S", "E", "N", "W"] as const;
+/** Seat ids, also the catalogue keys of their names (`seats.<key>`, `seatsShort.<key>`). */
+export const SEAT_KEYS = ["south", "east", "north", "west"] as const;
+export type SeatKey = (typeof SEAT_KEYS)[number];
 export const pairOf = (seat: number) => seat % 2;
 export const partnerOf = (seat: number) => (seat + 2) % 4;
 export const nextSeat = (seat: number) => (seat + 1) % 4;

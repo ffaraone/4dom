@@ -25,6 +25,8 @@ class User(Base):
     # the bootstrap admin; the only account allowed to create, promote and delete accounts
     is_owner: Mapped[bool] = mapped_column(Boolean, default=False)
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # UI language (app.core.i18n.SUPPORTED_LANGUAGES); None until the user picks one
+    language: Mapped[str | None] = mapped_column(String(8), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(

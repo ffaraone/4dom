@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
-import { SEAT_SHORT, THINKING_LABELS, pairOf, sameTile, tileKey } from "../api/types";
+import { SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
 import { CALLOUT, DEFAULT_TABLE, layoutLine, placeCallouts } from "../domino/layout";
 import { DominoTile, Mark, type MarkStyle, TileDefs } from "./Tile";
 
@@ -60,6 +61,23 @@ export interface TableProps {
 }
 
 const HAND_BAND = 3.6; // units reserved on each side for a hand + label
+
+const LEGEND_LEVELS: Thinking[] = ["S", "M", "L"];
+/** Average width of a legend character in units (font size 0.28 units). */
+const LEGEND_CHAR = 0.16;
+
+/**
+ * x of each legend entry (mark centre), in units from the legend start, so that labels of
+ * any length in any language do not overlap.
+ */
+export function legendSlots(title: string, labels: string[]): number[] {
+  let x = (title.length + 1) * LEGEND_CHAR + 0.45;
+  return labels.map((label) => {
+    const at = x;
+    x += 0.3 + label.length * LEGEND_CHAR + 0.65;
+    return at;
+  });
+}
 const PAD = 0.3;
 
 export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function DominoTable(
@@ -76,6 +94,9 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   },
   ref,
 ) {
+  // `t` names tiles below; the translation function is `tx`
+  const { t: tx } = useTranslation();
+  const seatShort = (seat: number) => tx(`seatsShort.${SEAT_KEYS[seat]}`);
   const theme = THEMES[layout.theme ?? "green"];
   const table = layout.table ?? DEFAULT_TABLE;
   const showHands = layout.show_hands ?? true;
@@ -267,8 +288,8 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           onClick={
             interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
           }
-          title={`${t.index + 1}. ${SEAT_SHORT[t.seat]} ${t.left}-${t.right}${
-            interactive && !t.isFirst ? " (click to force/undo a turn here)" : ""
+          title={`${t.index + 1}. ${seatShort(t.seat)} ${t.left}-${t.right}${
+            interactive && !t.isFirst ? ` ${tx("table.bendHint")}` : ""
           }`}
         />
       ))}
@@ -352,8 +373,8 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           const passCount = passes.filter((p) => p.seat === seat).length;
           const sideSeat = seat === 1 || seat === 3;
           const status = [
-            state?.first_seat === seat ? "opens" : null,
-            passCount ? `passed ×${passCount}` : null,
+            state?.first_seat === seat ? tx("table.opens") : null,
+            passCount ? tx("table.passed", { count: passCount }) : null,
           ]
             .filter(Boolean)
             .join(" · ");
@@ -408,7 +429,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                     >
                       {"● "}
                     </tspan>
-                    {game.players[seat] || SEAT_SHORT[seat]}
+                    {game.players[seat] || seatShort(seat)}
                     {!sideSeat && status && (
                       <tspan fill={theme.text} opacity={0.65} fontWeight={400}>
                         {`  ·  ${status}`}
@@ -433,15 +454,18 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           );
         })}
 
-      {/* legend for the thinking marks */}
+      {/* legend for the thinking marks: the letters are the same in every language */}
       {anyThinking && (
         <g transform={`translate(${ox - tw / 2 + unit * 0.5} ${oy + th / 2 + rim + unit * 0.35})`}>
           <text fontSize={unit * 0.28} fill={theme.text} opacity={0.75} dominantBaseline="central">
-            <tspan fontWeight={600}>thinking time </tspan>
+            <tspan fontWeight={600}>{tx("table.thinkingTime")} </tspan>
           </text>
-          {(["S", "M", "L"] as Thinking[]).map((lvl, i) => (
-            <g key={lvl} transform={`translate(${unit * 2.4 + i * unit * 1.75} 0)`}>
-              <Mark {...thinkingMark(lvl)!} unit={unit} r={0.2} />
+          {legendSlots(
+            tx("table.thinkingTime"),
+            LEGEND_LEVELS.map((lvl) => tx(`thinking.${lvl}`)),
+          ).map((x, i) => (
+            <g key={LEGEND_LEVELS[i]} transform={`translate(${x * unit} 0)`}>
+              <Mark {...thinkingMark(LEGEND_LEVELS[i])!} unit={unit} r={0.2} />
               <text
                 x={unit * 0.3}
                 dominantBaseline="central"
@@ -449,7 +473,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                 fill={theme.text}
                 opacity={0.75}
               >
-                {THINKING_LABELS[lvl]}
+                {tx(`thinking.${LEGEND_LEVELS[i]}`)}
               </text>
             </g>
           ))}

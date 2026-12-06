@@ -1,10 +1,11 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import DB, CurrentUser
+from app.core.errors import ApiError, domino_error
 from app.domino.engine import DominoError, Move, Rules, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.game import Game
@@ -33,13 +34,15 @@ def to_out(game: Game) -> GameOut:
     except DominoError as exc:
         # setup is incomplete (e.g. hands not yet entered); still return the record
         out.state_error = str(exc)
+        out.state_error_code = exc.code
+        out.state_error_params = exc.params
     return out
 
 
 async def _get_owned(game_id: uuid.UUID, db: DB, user) -> Game:
     game = await db.get(Game, game_id)
     if game is None or (game.owner_id != user.id and user.role != UserRole.admin):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "game not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "games.not_found", "game not found")
     return game
 
 
@@ -88,8 +91,9 @@ async def update_game(
     setup_fields = {"hands", "first_seat", "rules"}
     changed = payload.model_dump(exclude_unset=True)
     if game.moves and setup_fields & changed.keys():
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_409_CONFLICT,
+            "games.locked",
             "reset the moves before changing hands, first player or rules",
         )
     if payload.title is not None:
@@ -123,14 +127,20 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
     try:
         state = replay(hands, game.first_seat, moves, rules)
     except DominoError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, f"game setup is invalid: {exc}") from exc
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "games.invalid_setup",
+            f"game setup is invalid: {exc}",
+            reason=exc.code,
+            **exc.params,
+        ) from exc
     seat = payload.seat if payload.seat is not None else state.current_seat
     tile = tuple(payload.tile) if payload.tile else None
     move = Move(seat=seat, tile=tile, end=payload.end, thinking=payload.thinking)  # type: ignore[arg-type]
     try:
         replay(hands, game.first_seat, [*moves, move], rules)
     except DominoError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        raise domino_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc) from exc
     game.moves = [*game.moves, move.to_dict()]
     flag_modified(game, "moves")
     await db.commit()
@@ -145,7 +155,7 @@ async def update_move(
     """Change the thinking level recorded for an existing move (1-based index)."""
     game = await _get_owned(game_id, db, user)
     if not 1 <= index <= len(game.moves):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "move not found")
+        raise ApiError(status.HTTP_404_NOT_FOUND, "games.move_not_found", "move not found")
     moves = [dict(m) for m in game.moves]
     moves[index - 1]["thinking"] = payload.thinking
     game.moves = moves
@@ -159,7 +169,7 @@ async def update_move(
 async def undo_move(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
     game = await _get_owned(game_id, db, user)
     if not game.moves:
-        raise HTTPException(status.HTTP_409_CONFLICT, "no move to undo")
+        raise ApiError(status.HTTP_409_CONFLICT, "games.no_move_to_undo", "no move to undo")
     game.moves = game.moves[:-1]
     flag_modified(game, "moves")
     await db.commit()

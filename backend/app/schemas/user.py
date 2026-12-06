@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.i18n import Language
 from app.models.user import UserRole
 
 USERNAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{2,49}$"
@@ -32,6 +33,7 @@ class UserOut(BaseModel):
     is_owner: bool = False
     created_at: datetime
     has_password: bool = False
+    language: Language | None = None
 
 
 class UserCreate(BaseModel):
@@ -40,6 +42,7 @@ class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     role: UserRole = UserRole.user
     password: str | None = Field(default=None, min_length=8, max_length=200)
+    language: Language | None = None
 
     _lower_username = field_validator("username")(_lower)
 
@@ -50,8 +53,15 @@ class UserUpdate(BaseModel):
     role: UserRole | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=200)
+    language: Language | None = None
 
     _lower_username = field_validator("username")(_lower)
+
+
+class MeUpdate(BaseModel):
+    """What users may change on their own account. ``language: null`` follows the browser."""
+
+    language: Language | None = None
 
 
 class LoginRequest(BaseModel):

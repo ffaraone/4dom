@@ -28,8 +28,39 @@ THINKING_LEVELS = ("N", "S", "M", "L")
 Thinking = Literal["N", "S", "M", "L"]
 
 
+# Stable codes of every DominoError; the frontend translates them (see app/core/errors.py).
+DOMINO_ERROR_CODES = frozenset(
+    {
+        "domino.bad_end",
+        "domino.bad_thinking",
+        "domino.cannot_pass",
+        "domino.duplicate_tile",
+        "domino.empty_move",
+        "domino.finished",
+        "domino.first_seat",
+        "domino.hand_size",
+        "domino.hands_count",
+        "domino.missing_tiles",
+        "domino.no_match",
+        "domino.not_held",
+        "domino.not_your_turn",
+        "domino.opener_cannot_pass",
+        "domino.too_many_tiles",
+    }
+)
+
+
 class DominoError(ValueError):
-    """Raised for an invalid setup or an illegal move."""
+    """Raised for an invalid setup or an illegal move.
+
+    ``code`` is stable and translated by the frontend; ``params`` are the values the message
+    needs (seats as numbers, tiles as ``[high, low]``); ``str(exc)`` stays an English message.
+    """
+
+    def __init__(self, code: str, message: str, **params: Any) -> None:
+        super().__init__(message)
+        self.code = code
+        self.params = params
 
 
 def next_seat(seat: int) -> int:
@@ -61,7 +92,9 @@ class Move:
         tile = raw.get("tile")
         thinking = str(raw.get("thinking") or "N").upper()
         if thinking not in THINKING_LEVELS:
-            raise DominoError(f"thinking must be one of {', '.join(THINKING_LEVELS)}")
+            raise DominoError(
+                "domino.bad_thinking", f"thinking must be one of {', '.join(THINKING_LEVELS)}"
+            )
         return cls(
             seat=int(raw["seat"]),
             tile=parse_tile(tile) if tile is not None else None,
@@ -165,28 +198,52 @@ class GameState:
 
 def validate_hands(hands: list[list[Tile]], *, require_full: bool = True) -> None:
     if len(hands) != NUM_SEATS:
-        raise DominoError(f"expected {NUM_SEATS} hands, got {len(hands)}")
+        raise DominoError(
+            "domino.hands_count",
+            f"expected {NUM_SEATS} hands, got {len(hands)}",
+            expected=NUM_SEATS,
+            actual=len(hands),
+        )
     seen: dict[Tile, int] = {}
     for seat, hand in enumerate(hands):
         if require_full and len(hand) != HAND_SIZE:
-            raise DominoError(f"{SEAT_NAMES[seat]} must hold {HAND_SIZE} tiles, has {len(hand)}")
+            raise DominoError(
+                "domino.hand_size",
+                f"{SEAT_NAMES[seat]} must hold {HAND_SIZE} tiles, has {len(hand)}",
+                seat=seat,
+                expected=HAND_SIZE,
+                actual=len(hand),
+            )
         if len(hand) > HAND_SIZE:
-            raise DominoError(f"{SEAT_NAMES[seat]} holds more than {HAND_SIZE} tiles")
+            raise DominoError(
+                "domino.too_many_tiles",
+                f"{SEAT_NAMES[seat]} holds more than {HAND_SIZE} tiles",
+                seat=seat,
+                expected=HAND_SIZE,
+            )
         for tile in hand:
             if tile in seen:
                 raise DominoError(
+                    "domino.duplicate_tile",
                     f"tile {tile[0]}-{tile[1]} is both in {SEAT_NAMES[seen[tile]]}'s "
-                    f"and {SEAT_NAMES[seat]}'s hand"
+                    f"and {SEAT_NAMES[seat]}'s hand",
+                    tile=list(tile),
+                    seat=seen[tile],
+                    other_seat=seat,
                 )
             seen[tile] = seat
     if require_full and len(seen) != SET_SIZE:
         missing = sorted(set(all_tiles()) - set(seen))
-        raise DominoError(f"missing tiles: {', '.join(f'{a}-{b}' for a, b in missing)}")
+        raise DominoError(
+            "domino.missing_tiles",
+            f"missing tiles: {', '.join(f'{a}-{b}' for a, b in missing)}",
+            tiles=[list(t) for t in missing],
+        )
 
 
 def initial_state(hands: list[list[Tile]], first_seat: int, rules: Rules) -> GameState:
     if not 0 <= first_seat < NUM_SEATS:
-        raise DominoError(f"first_seat must be between 0 and {NUM_SEATS - 1}")
+        raise DominoError("domino.first_seat", f"first_seat must be between 0 and {NUM_SEATS - 1}")
     validate_hands(hands, require_full=rules.require_full_hands)
     return GameState(
         hands=[list(h) for h in hands],
@@ -199,19 +256,26 @@ def initial_state(hands: list[list[Tile]], first_seat: int, rules: Rules) -> Gam
 def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameState:
     """Apply ``move`` in place and return the state. Raises DominoError when illegal."""
     if state.status == "finished":
-        raise DominoError("the game is already finished")
+        raise DominoError("domino.finished", "the game is already finished")
     if move.seat != state.current_seat:
         raise DominoError(
-            f"it is {SEAT_NAMES[state.current_seat]}'s turn, not {SEAT_NAMES[move.seat]}'s"
+            "domino.not_your_turn",
+            f"it is {SEAT_NAMES[state.current_seat]}'s turn, not {SEAT_NAMES[move.seat]}'s",
+            seat=move.seat,
+            current=state.current_seat,
         )
 
     hand = state.hands[move.seat]
 
     if move.is_pass:
         if state.ends is None:
-            raise DominoError("the opening player cannot pass")
+            raise DominoError("domino.opener_cannot_pass", "the opening player cannot pass")
         if rules.enforce_pass and state.can_play(move.seat):
-            raise DominoError(f"{SEAT_NAMES[move.seat]} holds a playable tile and cannot pass")
+            raise DominoError(
+                "domino.cannot_pass",
+                f"{SEAT_NAMES[move.seat]} holds a playable tile and cannot pass",
+                seat=move.seat,
+            )
         state.passes.append(move)
         state.consecutive_passes += 1
         state.current_seat = next_seat(move.seat)
@@ -221,9 +285,14 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
 
     tile = move.tile
     if tile is None:  # unreachable: passes return above; keeps the type checker honest
-        raise DominoError("a move needs a tile or must be a pass")
+        raise DominoError("domino.empty_move", "a move needs a tile or must be a pass")
     if tile not in hand:
-        raise DominoError(f"{SEAT_NAMES[move.seat]} does not hold {tile[0]}-{tile[1]}")
+        raise DominoError(
+            "domino.not_held",
+            f"{SEAT_NAMES[move.seat]} does not hold {tile[0]}-{tile[1]}",
+            seat=move.seat,
+            tile=list(tile),
+        )
 
     if state.ends is None:
         # Opening tile: highest number towards the partner (end 0), lowest towards the player.
@@ -241,11 +310,15 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
         state.ends = (high, low)
     else:
         if move.end not in (0, 1):
-            raise DominoError("end must be 0 or 1")
+            raise DominoError("domino.bad_end", "end must be 0 or 1")
         open_pip = state.ends[move.end]
         if open_pip not in tile:
             raise DominoError(
-                f"{tile[0]}-{tile[1]} does not match the open {open_pip} on end {move.end}"
+                "domino.no_match",
+                f"{tile[0]}-{tile[1]} does not match the open {open_pip} on end {move.end}",
+                tile=list(tile),
+                pip=open_pip,
+                end=move.end,
             )
         inner = open_pip
         outer = tile[1] if tile[0] == open_pip else tile[0]
@@ -325,7 +398,9 @@ def replay(
         try:
             apply_move(state, move, rules, index)
         except DominoError as exc:
-            raise DominoError(f"move {index + 1}: {exc}") from exc
+            raise DominoError(
+                exc.code, f"move {index + 1}: {exc}", **{**exc.params, "move": index + 1}
+            ) from exc
     return state
 
 

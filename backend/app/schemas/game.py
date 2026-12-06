@@ -96,3 +96,6 @@ class GameOut(BaseModel):
     updated_at: datetime
     state: dict[str, Any] | None = None
     state_error: str | None = None
+    # stable code + params of state_error, translated by the frontend
+    state_error_code: str | None = None
+    state_error_params: dict[str, Any] = {}

@@ -1,0 +1,43 @@
+{
+  "api": [
+    "auth.admin_only",
+    "auth.email_not_verified",
+    "auth.invalid_credentials",
+    "auth.no_verified_email",
+    "auth.not_authenticated",
+    "auth.owner_only",
+    "auth.provider_not_configured",
+    "domino.bad_end",
+    "domino.bad_thinking",
+    "domino.cannot_pass",
+    "domino.duplicate_tile",
+    "domino.empty_move",
+    "domino.finished",
+    "domino.first_seat",
+    "domino.hand_size",
+    "domino.hands_count",
+    "domino.missing_tiles",
+    "domino.no_match",
+    "domino.not_held",
+    "domino.not_your_turn",
+    "domino.opener_cannot_pass",
+    "domino.too_many_tiles",
+    "games.invalid_setup",
+    "games.locked",
+    "games.move_not_found",
+    "games.no_move_to_undo",
+    "games.not_found",
+    "users.cannot_delete_self",
+    "users.cannot_demote_self",
+    "users.email_taken",
+    "users.not_found",
+    "users.owner_changes_roles_only",
+    "users.owner_edited_by_owner_only",
+    "users.username_taken"
+  ],
+  "login": [
+    "inactive",
+    "not_invited",
+    "oauth_failed"
+  ]
+}

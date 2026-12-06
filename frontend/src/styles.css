@@ -161,6 +161,10 @@ label.radio {
 .topbar a {
   color: var(--text);
 }
+select.language {
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+}
 table.list {
   width: 100%;
   border-collapse: collapse;
@@ -188,6 +192,15 @@ table.list tr.inactive td {
   border-radius: 14px;
   padding: 2rem;
   width: min(420px, 100%);
+}
+.login-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.login-head h1 {
+  margin: 0;
 }
 .card form {
   display: flex;
@@ -226,7 +239,10 @@ table.list tr.inactive td {
   font-weight: 700;
   background: transparent;
   border-color: transparent;
-  min-width: 20rem;
+  /* grow with the header, so long (translated) titles are not cut */
+  flex: 1 1 20rem;
+  min-width: 12rem;
+  max-width: 40rem;
 }
 .game-head .title:hover,
 .game-head .title:focus {

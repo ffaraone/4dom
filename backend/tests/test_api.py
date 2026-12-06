@@ -194,3 +194,65 @@ async def test_username_login_and_owner_only_account_creation(admin_client):
     # but can still fix their own name
     r = await admin_client.patch(f"/api/admin/users/{second_id}", json={"name": "Second A."})
     assert r.status_code == 200
+
+
+async def test_errors_have_code_message_and_params(admin_client):
+    r = await admin_client.get("/api/games/00000000-0000-0000-0000-000000000000")
+    assert r.status_code == 404
+    assert r.json()["detail"] == {
+        "code": "games.not_found",
+        "message": "game not found",
+        "params": {},
+    }
+
+    gid = (await admin_client.post("/api/games", json={"title": "E", "hands": deal()})).json()["id"]
+    await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [3, 0]})
+    # east does not hold the 6-6
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [6, 6], "end": 0})
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert detail["code"] == "domino.not_held"
+    assert detail["params"] == {"seat": 1, "tile": [6, 6], "move": 2}
+    assert detail["message"] == "move 2: east does not hold 6-6"
+
+    r = await admin_client.patch(f"/api/games/{gid}", json={"first_seat": 2})
+    assert r.status_code == 409
+    assert r.json()["detail"]["code"] == "games.locked"
+
+
+async def test_incomplete_setup_reports_error_code(admin_client):
+    r = await admin_client.post("/api/games", json={"title": "Draft"})
+    body = r.json()
+    assert body["state_error_code"] == "domino.hand_size"
+    assert body["state_error_params"] == {"seat": 0, "expected": 7, "actual": 0}
+
+
+async def test_user_language(admin_client):
+    r = await admin_client.get("/api/auth/me")
+    assert r.json()["language"] is None
+
+    r = await admin_client.patch("/api/auth/me", json={"language": "es-ES"})
+    assert r.status_code == 200, r.text
+    assert r.json()["language"] == "es-ES"
+    assert (await admin_client.get("/api/auth/me")).json()["language"] == "es-ES"
+
+    # unsupported languages are refused
+    assert (await admin_client.patch("/api/auth/me", json={"language": "fr"})).status_code == 422
+    # an empty body changes nothing; null goes back to following the browser
+    assert (await admin_client.patch("/api/auth/me", json={})).json()["language"] == "es-ES"
+    r = await admin_client.patch("/api/auth/me", json={"language": None})
+    assert r.json()["language"] is None
+
+    # admins can set it on accounts they create
+    r = await admin_client.post(
+        "/api/admin/users",
+        json={"email": "lang@example.com", "name": "Lang", "language": "es-ES"},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["language"] == "es-ES"
+
+
+async def test_language_requires_login(client):
+    r = await client.patch("/api/auth/me", json={"language": "en"})
+    assert r.status_code == 401
+    assert r.json()["detail"]["code"] == "auth.not_authenticated"
