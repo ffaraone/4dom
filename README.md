@@ -222,3 +222,7 @@ make docs-build    # static site in ./site (fails on broken links)
 ```
 
 Without Docker: `pip install -r docs/requirements.txt && mkdocs serve`.
+
+Publishing a GitHub release builds the guide and deploys it to GitHub Pages
+(`.github/workflows/docs.yml`; it can also be run by hand from the Actions tab). The repository
+needs *Settings → Pages → Source: GitHub Actions*.

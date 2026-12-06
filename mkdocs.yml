@@ -1,4 +1,6 @@
 site_name: 4dom user guide
+# set by the docs workflow to the GitHub Pages address; empty for local builds
+site_url: !ENV [SITE_URL, ""]
 site_description: Author, replay and illustrate games of international domino for pairs.
 repo_url: https://github.com/ffaraone/4dom
 repo_name: ffaraone/4dom
