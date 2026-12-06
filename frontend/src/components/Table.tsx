@@ -1,8 +1,8 @@
 import { forwardRef, useMemo, useState } from "react";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_SHORT, THINKING_LABELS, pairOf, sameTile, tileKey } from "../api/types";
-import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
-import { DominoTile, TileDefs } from "./Tile";
+import { CALLOUT, DEFAULT_TABLE, layoutLine, placeCallouts } from "../domino/layout";
+import { DominoTile, Mark, type MarkStyle, TileDefs } from "./Tile";
 
 export const PAIR_COLORS = ["#2b4c7e", "#9b2e2e"];
 
@@ -13,7 +13,7 @@ export const THINKING_COLORS: Record<Thinking, string> = {
   M: "#f59e3b",
   L: "#d7263d",
 };
-export const thinkingMark = (level: Thinking | undefined) =>
+export const thinkingMark = (level: Thinking | undefined): MarkStyle | undefined =>
   level && level !== "N"
     ? { text: level, fill: THINKING_COLORS[level], color: level === "L" ? "#fff" : "#1b1b1b" }
     : undefined;
@@ -106,6 +106,16 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const thinkingByIndex = new Map((state?.placed ?? []).map((p) => [p.index, p.thinking]));
   const anyThinking =
     showThinking && (state?.placed ?? []).some((p) => p.thinking && p.thinking !== "N");
+  const callouts = useMemo(
+    () =>
+      showThinking
+        ? placeCallouts(
+            line,
+            (state?.placed ?? []).filter((p) => thinkingMark(p.thinking)).map((p) => p.index),
+          )
+        : [],
+    [line, state, showThinking],
+  );
 
   function handTransform(
     seat: number,
@@ -253,7 +263,6 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           right={t.right}
           badge={showNumbers ? String(t.index + 1) : undefined}
           badgeColor={PAIR_COLORS[pairOf(t.seat)]}
-          mark={showThinking ? thinkingMark(thinkingByIndex.get(t.index)) : undefined}
           highlight={interactive && t.index === lastIndex ? "last" : undefined}
           onClick={
             interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
@@ -263,6 +272,39 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           }`}
         />
       ))}
+
+      {/* thinking-time callouts, outside the tiles */}
+      {callouts.map((c) => {
+        const mark = thinkingMark(thinkingByIndex.get(c.index));
+        if (!mark) return null;
+        const x = ox + c.x * unit;
+        const y = oy + c.y * unit;
+        const ax = ox + c.ax * unit;
+        const ay = oy + c.ay * unit;
+        return (
+          <g key={c.index} pointerEvents="none">
+            <line
+              x1={ax}
+              y1={ay}
+              x2={x}
+              y2={y}
+              stroke="#1b1b1b"
+              strokeWidth={unit * 0.09}
+              strokeLinecap="round"
+            />
+            <line
+              x1={ax}
+              y1={ay}
+              x2={x}
+              y2={y}
+              stroke={mark.fill}
+              strokeWidth={unit * 0.04}
+              strokeLinecap="round"
+            />
+            <Mark {...mark} unit={unit} r={CALLOUT.r} cx={x} cy={y} />
+          </g>
+        );
+      })}
 
       {/* open ends */}
       {interactive &&
@@ -399,25 +441,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
           </text>
           {(["S", "M", "L"] as Thinking[]).map((lvl, i) => (
             <g key={lvl} transform={`translate(${unit * 2.4 + i * unit * 1.75} 0)`}>
-              <rect
-                x={-unit * 0.17}
-                y={-unit * 0.17}
-                width={unit * 0.34}
-                height={unit * 0.34}
-                rx={unit * 0.07}
-                fill={THINKING_COLORS[lvl]}
-                stroke="#fff"
-                strokeWidth={unit * 0.02}
-              />
-              <text
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={unit * 0.2}
-                fontWeight={800}
-                fill={lvl === "L" ? "#fff" : "#1b1b1b"}
-              >
-                {lvl}
-              </text>
+              <Mark {...thinkingMark(lvl)!} unit={unit} r={0.2} />
               <text
                 x={unit * 0.3}
                 dominantBaseline="central"

@@ -49,8 +49,6 @@ export interface TileProps {
   /** move number badge; kept upright regardless of the tile rotation */
   badge?: string;
   badgeColor?: string;
-  /** small pill at the opposite corner, e.g. the thinking level; kept upright */
-  mark?: { text: string; fill: string; color?: string };
   /** visual emphasis for the current selection / last move */
   highlight?: "selected" | "last" | "playable" | "dim";
   onClick?: () => void;
@@ -116,6 +114,49 @@ function Pips({ value, cx, unit }: { value: number; cx: number; unit: number }) 
   );
 }
 
+export interface MarkStyle {
+  text: string;
+  fill: string;
+  color?: string;
+}
+
+/**
+ * Round label such as the thinking level, drawn upright. The dark outer ring keeps light fills
+ * readable on any felt; the white inner ring separates it from the fill. `r` is in units.
+ */
+export function Mark({
+  text,
+  fill,
+  color = "#1b1b1b",
+  unit,
+  r,
+  cx = 0,
+  cy = 0,
+}: MarkStyle & { unit: number; r: number; cx?: number; cy?: number }) {
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      <circle r={unit * r} fill={fill} stroke="#1b1b1b" strokeWidth={unit * r * 0.12} />
+      <circle
+        r={unit * r * 0.86}
+        fill="none"
+        stroke="#fff"
+        strokeOpacity={0.85}
+        strokeWidth={unit * r * 0.09}
+      />
+      <text
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={unit * r * 1.15}
+        fontFamily="ui-sans-serif, system-ui, Helvetica, Arial"
+        fontWeight={800}
+        fill={color}
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
+
 export const DominoTile = memo(function DominoTile({
   left,
   right,
@@ -125,7 +166,6 @@ export const DominoTile = memo(function DominoTile({
   angle = 0,
   badge,
   badgeColor = "#2b4c7e",
-  mark,
   highlight,
   onClick,
   title,
@@ -196,30 +236,6 @@ export const DominoTile = memo(function DominoTile({
       />
       <Pips value={left} cx={-unit / 2} unit={unit} />
       <Pips value={right} cx={unit / 2} unit={unit} />
-      {mark && (
-        <g transform={`translate(${w / 2 - unit * 0.16} ${h / 2 - unit * 0.16}) rotate(${-angle})`}>
-          <rect
-            x={-unit * 0.17}
-            y={-unit * 0.17}
-            width={unit * 0.34}
-            height={unit * 0.34}
-            rx={unit * 0.07}
-            fill={mark.fill}
-            stroke="#fff"
-            strokeWidth={unit * 0.025}
-          />
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={unit * 0.2}
-            fontFamily="ui-sans-serif, system-ui, Helvetica, Arial"
-            fontWeight={800}
-            fill={mark.color ?? "#1b1b1b"}
-          >
-            {mark.text}
-          </text>
-        </g>
-      )}
       {badge && (
         <g
           transform={`translate(${-w / 2 + unit * 0.16} ${-h / 2 + unit * 0.16}) rotate(${-angle})`}

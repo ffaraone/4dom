@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlacedTile } from "../api/types";
-import { layoutLine, tileBounds } from "./layout";
+import { CALLOUT, layoutLine, placeCallouts, tileBounds } from "./layout";
 
 const placed = (
   index: number,
@@ -105,5 +105,54 @@ describe("growing the arms", () => {
     expect(forcedLayout.tiles[1].angle).toBe(180); // up -> left
     const straight = layoutLine(moves, { table: { w: 24, h: 3 }, no_turns: [1] });
     expect(straight.tiles[1].turned).toBe(false);
+  });
+});
+
+/** A long synthetic hand: alternating ends, a double every fifth tile. Legality is irrelevant. */
+function longHand(count: number): PlacedTile[] {
+  const out = [placed(0, 0, [6, 3], 0, 3, 6, true)];
+  for (let i = 1; i < count; i++) {
+    const double = i % 5 === 0;
+    const tile: [number, number] = double ? [4, 4] : [5, 2];
+    out.push(placed(i, i % 4, tile, (i % 2) as 0 | 1, tile[1], tile[0]));
+  }
+  return out;
+}
+
+describe("thinking callouts", () => {
+  it("sit beside the tile on the opening line, never on its ends", () => {
+    // south opens vertically at the centre: the callout goes to the right of the tile
+    const line = layoutLine([placed(0, 0, [6, 3], 0, 3, 6, true)]);
+    const [c] = placeCallouts(line, [0]);
+    expect(c.y).toBeCloseTo(0);
+    expect(c.x).toBeCloseTo(0.5 + CALLOUT.gap + CALLOUT.r);
+    expect(c.ax).toBeCloseTo(0.5); // the leader starts on the tile edge
+  });
+
+  it("clear every tile, each other and the edge of the felt in a long hand", () => {
+    const line = layoutLine(longHand(22));
+    const callouts = placeCallouts(
+      line,
+      line.tiles.map((t) => t.index),
+    );
+    expect(callouts).toHaveLength(22);
+    for (const c of callouts) {
+      for (const t of line.tiles) {
+        const b = tileBounds(t);
+        const dx = Math.max(b.minX - c.x, 0, c.x - b.maxX);
+        const dy = Math.max(b.minY - c.y, 0, c.y - b.maxY);
+        expect(Math.hypot(dx, dy)).toBeGreaterThanOrEqual(CALLOUT.r);
+      }
+      for (const o of callouts) {
+        if (o !== c) expect(Math.hypot(o.x - c.x, o.y - c.y)).toBeGreaterThanOrEqual(2 * CALLOUT.r);
+      }
+      expect(Math.abs(c.x) + CALLOUT.r).toBeLessThanOrEqual(line.table.w / 2);
+      expect(Math.abs(c.y) + CALLOUT.r).toBeLessThanOrEqual(line.table.h / 2);
+    }
+  });
+
+  it("are only placed for the requested tiles", () => {
+    const line = layoutLine(longHand(6));
+    expect(placeCallouts(line, [2, 4]).map((c) => c.index)).toEqual([2, 4]);
   });
 });

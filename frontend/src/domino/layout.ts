@@ -231,3 +231,81 @@ export function tileBounds(t: TileGeometry): {
   const hh = horizontal ? 0.5 : 1;
   return { minX: t.cx - hw, maxX: t.cx + hw, minY: t.cy - hh, maxY: t.cy + hh };
 }
+
+/** Size of a callout bubble (e.g. the thinking level) and its distance from the tile, in units. */
+export const CALLOUT = { r: 0.3, gap: 0.3 };
+
+export interface Callout {
+  index: number;
+  /** centre of the bubble */
+  x: number;
+  y: number;
+  /** where the leader touches the tile edge */
+  ax: number;
+  ay: number;
+}
+
+const vecOf = (angle: number): Vec => {
+  const a = (angle * Math.PI) / 180;
+  return { x: Math.round(Math.cos(a)), y: Math.round(Math.sin(a)) };
+};
+const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y;
+
+/** Distance from a point to an axis-aligned box (0 inside). */
+function distToBox(p: Vec, b: { minX: number; maxX: number; minY: number; maxY: number }): number {
+  const dx = Math.max(b.minX - p.x, 0, p.x - b.maxX);
+  const dy = Math.max(b.minY - p.y, 0, p.y - b.maxY);
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * Places a callout bubble outside each of the given tiles, linked to it by a short leader.
+ *
+ * Bubbles go beside the tile, never on the ends where the line of play continues. The side
+ * facing away from the centre of the table is tried first (on the opening line: right, then
+ * down), then the other side, each also slid along the tile. The first spot that clears every
+ * tile, every bubble already placed and the edge of the felt wins; when none does, the spot
+ * with the fewest collisions is used.
+ */
+export function placeCallouts(line: LineLayout, indices: number[]): Callout[] {
+  const { r, gap } = CALLOUT;
+  const clearance = 0.08;
+  const halfW = line.table.w / 2 - r - 0.1;
+  const halfH = line.table.h / 2 - r - 0.1;
+  const boxes = line.tiles.map(tileBounds);
+  const wanted = new Set(indices);
+  const placed: Callout[] = [];
+
+  for (const t of line.tiles) {
+    if (!wanted.has(t.index)) continue;
+    const c = { x: t.cx, y: t.cy };
+    // direction of the line of play through this tile; doubles lie across it
+    const d = t.isDouble ? rotateCW(vecOf(t.angle)) : vecOf(t.angle);
+    const extN = t.isDouble ? 1 : 0.5; // half extent beside the tile
+    const extD = t.isDouble ? 0.5 : 1; // half extent along the line
+    const sides = [rotateCW(d), rotateCCW(d)].sort((a, b) => {
+      const out = dot(b, c) - dot(a, c);
+      return Math.abs(out) > 1e-6 ? out : b.x + b.y - (a.x + a.y);
+    });
+
+    let best: { callout: Callout; hits: number } | null = null;
+    for (const n of sides) {
+      for (const s of [0, 0.5, -0.5, 1, -1]) {
+        const p = add(add(c, n, extN + gap + r), d, s);
+        const along = Math.max(-extD + 0.2, Math.min(extD - 0.2, s));
+        const a = add(add(c, n, extN), d, along);
+        let hits = 0;
+        if (Math.abs(p.x) > halfW || Math.abs(p.y) > halfH) hits++;
+        for (const b of boxes) if (distToBox(p, b) < r + clearance) hits++;
+        for (const o of placed) if (Math.hypot(o.x - p.x, o.y - p.y) < 2 * r + clearance) hits++;
+        if (!best || hits < best.hits) {
+          best = { callout: { index: t.index, x: p.x, y: p.y, ax: a.x, ay: a.y }, hits };
+        }
+        if (hits === 0) break;
+      }
+      if (best?.hits === 0) break;
+    }
+    if (best) placed.push(best.callout);
+  }
+  return placed;
+}
