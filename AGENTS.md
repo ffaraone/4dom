@@ -37,7 +37,7 @@ it as SVG/PNG.
 | `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG)               |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
-| `specs/`                      | product specs: `feature-requirements.md` (planned features F1–F7, IDs used in issues) |
+| `specs/`                      | product specs: `feature-requirements.md` (planned features F1–F7, IDs used in issues), `design/` (one design doc per feature, e.g. `F1-i18n.md`) |
 
 ## Core domain invariants (do not break)
 
