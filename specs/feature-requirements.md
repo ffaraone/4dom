@@ -35,14 +35,14 @@ Every word the app shows comes from a translation catalogue, and Spanish is the 
 | ID | Priority | Requirement |
 | --- | --- | --- |
 | F1.1 | Must | All UI strings (pages, buttons, errors, empty states, table labels drawn in the SVG, legend) come from a catalogue keyed by message ID. No user-visible literal stays in components. |
-| F1.2 | Must | English (`en`) and Spanish (`es`) catalogues ship complete. A missing key falls back to English and is reported by a test. |
-| F1.3 | Must | Language is chosen in a selector on every page and stored on the user (new `language` column). Before login it comes from the browser, then defaults to English. |
+| F1.2 | Must | English (`en`) and Spanish of Spain (`es-ES`) catalogues ship complete. A missing key falls back to English and is reported by a test. |
+| F1.3 | Must | Language is chosen in a selector in the top bar (on the login card before login) and stored on the user (new `language` column). Before login it comes from the browser, then defaults to English. |
 | F1.4 | Must | Dates, numbers and plurals are formatted per locale (`Intl`). |
 | F1.5 | Must | Backend error messages are returned as stable codes (for example `not_invited`, `illegal_move`), and the frontend translates them. |
 | F1.6 | Should | Exported SVG/PNG/video use the language of the user who exports. |
-| F1.7 | Should | Domino vocabulary is reviewed by a native Spanish domino player (for example *tranque*, *capicua*, *pase*, *doble*). |
+| F1.7 | Should | Domino vocabulary is reviewed by a native Spanish domino player from Spain (for example *cierre*, *capicúa*, *paso*, *doble*). |
 | F1.8 | Should | The user guide (MkDocs) is published in Spanish too. |
-| F1.9 | Could | Thinking-time letters (N, S, M, L) are localised in the display (for example R/C/M/L for *rápido, corto, medio, largo*); stored values stay N/S/M/L. |
+| F1.9 | Must | Thinking-time letters (N, S, M, L) are the same in every language; the legend that explains them is translated. |
 
 **Acceptance criteria**
 
