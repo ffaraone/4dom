@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { PlacedTile } from "../api/types";
-import { CALLOUT, layoutLine, placeCallouts, tileBounds } from "./layout";
+import {
+  CALLOUT,
+  type LineLayout,
+  layoutLine,
+  placeCallouts,
+  rotateCCW,
+  tileBounds,
+  towardsPartner,
+} from "./layout";
 
 const placed = (
   index: number,
@@ -154,5 +162,164 @@ describe("thinking callouts", () => {
   it("are only placed for the requested tiles", () => {
     const line = layoutLine(longHand(6));
     expect(placeCallouts(line, [2, 4]).map((c) => c.index)).toEqual([2, 4]);
+  });
+});
+
+/** Small deterministic PRNG so failures can be replayed. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A random but legal hand: deal, then every player plays a random legal tile or passes. */
+function randomHand(seed: number): PlacedTile[] {
+  const rand = rng(seed);
+  const all: [number, number][] = [];
+  for (let a = 0; a <= 6; a++) for (let b = 0; b <= a; b++) all.push([a, b]);
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  const hands = [0, 1, 2, 3].map((s) => all.slice(s * 7, s * 7 + 7));
+  let seat = Math.floor(rand() * 4);
+  const out: PlacedTile[] = [];
+  const first = hands[seat].splice(Math.floor(rand() * 7), 1)[0];
+  out.push(placed(0, seat, first, 0, first[1], first[0], true));
+  const ends = [first[0], first[1]];
+  let passes = 0;
+  while (passes < 4 && hands.every((h) => h.length > 0)) {
+    seat = (seat + 1) % 4;
+    const options: [number, 0 | 1][] = [];
+    hands[seat].forEach((t, i) => {
+      if (t.includes(ends[0])) options.push([i, 0]);
+      if (t.includes(ends[1])) options.push([i, 1]);
+    });
+    if (!options.length) {
+      passes++;
+      continue;
+    }
+    passes = 0;
+    const [i, end] = options[Math.floor(rand() * options.length)];
+    const tile = hands[seat].splice(i, 1)[0];
+    const inner = ends[end];
+    const outer = tile[0] === inner ? tile[1] : tile[0];
+    out.push(placed(out.length, seat, tile, end, inner, outer));
+    ends[end] = outer;
+  }
+  return out;
+}
+
+const vecOfAngle = (angle: number) => {
+  const a = (angle * Math.PI) / 180;
+  return { x: Math.round(Math.cos(a)), y: Math.round(Math.sin(a)) };
+};
+const horizontal = (angle: number) => Math.abs(((angle % 180) + 180) % 180) < 1;
+
+/** Checks every invariant of the table and returns a description of the first broken one. */
+function brokenInvariant(line: LineLayout, hand: PlacedTile[]): string | null {
+  const { w, h } = line.table;
+  const byIndex = new Map(line.tiles.map((t) => [t.index, t]));
+  if (line.tiles.length !== hand.length) return "some tiles were not laid out";
+  for (const t of line.tiles) {
+    const b = tileBounds(t);
+    if (b.minX < -w / 2 - 1e-9 || b.maxX > w / 2 + 1e-9) return `tile ${t.index} leaves the table`;
+    if (b.minY < -h / 2 - 1e-9 || b.maxY > h / 2 + 1e-9) return `tile ${t.index} leaves the table`;
+  }
+  for (const end of [0, 1] as const) {
+    const arm = [byIndex.get(0)!, ...line.tiles.filter((t) => !t.isFirst && t.end === end)];
+    for (let i = 1; i < arm.length; i++) {
+      const [a, b] = [arm[i - 1], arm[i]];
+      if ((a.isDouble || b.isDouble) && horizontal(a.angle) === horizontal(b.angle))
+        return `double next to tile ${b.index} is not crosswise`;
+    }
+    // travel direction of the arm: only ever straight on or a counter-clockwise bend
+    let dir = towardsPartner(hand[0].seat);
+    if (end === 1) dir = { x: -dir.x, y: -dir.y };
+    for (const t of arm.slice(1)) {
+      if (t.isDouble) continue;
+      const d = vecOfAngle(t.angle);
+      const ccw = rotateCCW(dir);
+      if (d.x === dir.x && d.y === dir.y) continue;
+      if (d.x !== ccw.x || d.y !== ccw.y) return `tile ${t.index} bends clockwise`;
+      if (!t.turned) return `tile ${t.index} bends without being marked`;
+      dir = d;
+    }
+  }
+  // no two tiles overlap (neighbours only touch)
+  const boxes = line.tiles.map(tileBounds);
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i], boxes[j]];
+      const ox = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
+      const oy = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY);
+      if (ox > 1e-6 && oy > 1e-6)
+        return `tiles ${line.tiles[i].index} and ${line.tiles[j].index} overlap`;
+    }
+  return null;
+}
+
+describe("whole hands", () => {
+  const tables = [
+    { w: 24, h: 14 },
+    { w: 12, h: 8 },
+    { w: 16, h: 16 },
+    { w: 40, h: 30 },
+    { w: 20, h: 10 },
+  ];
+
+  it("keep every tile on the table, doubles crosswise and bends counter-clockwise", () => {
+    for (let seed = 1; seed <= 120; seed++) {
+      const hand = randomHand(seed);
+      for (const table of tables) {
+        // check every intermediate position too, as the user sees them while recording
+        for (let n = 1; n <= hand.length; n++) {
+          const line = layoutLine(hand.slice(0, n), { table });
+          const broken = brokenInvariant(line, hand.slice(0, n));
+          expect(broken, `seed ${seed}, table ${table.w}x${table.h}, ${n} tiles`).toBeNull();
+        }
+      }
+    }
+  });
+
+  it("uses full-size tiles for most hands on the default table", () => {
+    // tiles shrink only when the rules leave no other way: e.g. double, tile, double, tile...
+    // on a short arm, where no tile may bend
+    let full = 0;
+    for (let seed = 1; seed <= 400; seed++) if (layoutLine(randomHand(seed)).scale === 1) full++;
+    expect(full).toBeGreaterThanOrEqual(360);
+  });
+
+  it("never bends a double or the tile right after it", () => {
+    const hand = [
+      placed(0, 0, [6, 3], 0, 3, 6, true),
+      placed(1, 1, [6, 6], 0, 6, 6),
+      placed(2, 2, [6, 1], 0, 6, 1),
+    ];
+    // a very short table: the line has to bend somewhere, but not on the double or after it
+    const line = layoutLine(hand, { table: { w: 24, h: 7 }, forced_turns: [1, 2] });
+    expect(line.tiles[1].turned).toBe(false);
+    expect(line.tiles[2].turned).toBe(false);
+    expect(brokenInvariant(line, hand)).toBeNull();
+  });
+
+  it("moves the bend back when a double finds no room", () => {
+    // south opens, end 0 grows up; the 6-6 arrives when only one unit is left
+    const hand = [
+      placed(0, 0, [5, 3], 0, 3, 5, true),
+      placed(1, 1, [5, 2], 0, 5, 2),
+      placed(2, 2, [6, 2], 0, 2, 6),
+      placed(3, 3, [6, 6], 0, 6, 6),
+    ];
+    const table = { w: 24, h: 14 };
+    const line = layoutLine(hand, { table });
+    expect(brokenInvariant(line, hand)).toBeNull();
+    expect(line.scale).toBe(1);
+    expect(line.tiles[3].turned).toBe(false);
   });
 });

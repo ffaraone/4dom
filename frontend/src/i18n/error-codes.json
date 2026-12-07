@@ -22,6 +22,7 @@
     "domino.not_your_turn",
     "domino.opener_cannot_pass",
     "domino.too_many_tiles",
+    "games.forced_thinking",
     "games.invalid_setup",
     "games.locked",
     "games.move_not_found",

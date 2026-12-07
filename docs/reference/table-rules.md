@@ -18,12 +18,22 @@ game always produces the same figure.
 
 ## Doubles
 
-Every double after the opening is laid **crosswise** to the line.
+Every double after the opening is laid **crosswise** to the line, so it is always
+perpendicular to the tiles next to it. That is why the line never bends on a double, nor on the
+tile right after one.
 
 ## Bends
 
-When an arm of the line reaches the edge of the table, it **bends counter-clockwise** (seen
-from above). On later bends it spirals inward. You can override this for any tile: see
+When an arm of the line gets near the edge of the table, or near another part of the line, it
+**bends counter-clockwise** (seen from above), so it spirals inward. A tile goes straight as
+long as the arm keeps room for the next tiles. When a double finds no room later, the bend moves
+back to an earlier tile of that arm.
+
+No tile ever leaves the table. When a hand cannot fit at full size (for example a double, a
+tile, a double, a tile… on a short arm, where nothing may bend), all the tiles are drawn a little
+smaller. A larger table in [Display](../games/display.md) avoids it.
+
+You can override the bends for any tile: see
 [Adjusting bends](../games/play.md#adjusting-bends-on-the-table), or turn automatic bends off in
 [Display](../games/display.md).
 

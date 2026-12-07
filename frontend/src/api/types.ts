@@ -60,6 +60,10 @@ export interface GameState {
   placed: PlacedTile[];
   passes: { seat: number; thinking?: Thinking }[];
   consecutive_passes: number;
+  /** indexes of the moves where the player had a single possible move */
+  forced_moves: number[];
+  /** the player to move has a single possible move: no thinking time to record */
+  forced: boolean;
   legal_moves: LegalMove[];
   result: GameResult | null;
 }

@@ -82,10 +82,12 @@
       "thinkingAria": "tiempo de reflexión de la próxima jugada",
       "thinkingTitle": "Tiempo de reflexión de esta jugada",
       "thinkingHint": "reflexión: {{level}} (haz clic para cambiar)",
+      "forced": "Solo hay una jugada posible: no hay tiempo de reflexión que anotar.",
+      "forcedHint": "única jugada posible: sin tiempo de reflexión",
       "pass": "Pasar",
       "passAnyway": "Pasar de todos modos",
       "passed": "paso",
-      "howTo": "Haz clic en una ficha de la mano y luego en uno de los dos extremos resaltados de la mesa. O elige una jugada:",
+      "howTo": "Haz clic en una ficha de la mano: se juega enseguida si solo cabe de una manera. Si cabe en los dos extremos y estos muestran números distintos, haz clic después en el extremo de la mesa. O elige una jugada:",
       "opening": "salida",
       "undo": "Deshacer la última jugada",
       "reset": "Borrar",
@@ -211,6 +213,7 @@
       "provider_not_configured": "El inicio de sesión con {{provider}} no está configurado."
     },
     "games": {
+      "forced_thinking": "La jugada {{move}} era la única posible: no tiene tiempo de reflexión.",
       "invalid_setup": "La preparación de la partida no es válida: {{reason}}",
       "locked": "Borra las jugadas antes de cambiar las manos, el jugador que sale o las reglas.",
       "move_not_found": "Esta jugada no existe.",

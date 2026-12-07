@@ -176,6 +176,8 @@ class GameState:
     status: Status = "setup"
     result: Result | None = None
     last_player: int | None = None
+    # indexes of the moves where the player had no choice (one possible move, or a forced pass)
+    forced_moves: list[int] = field(default_factory=list)
 
     def legal_moves(self, seat: int | None = None) -> list[tuple[Tile, int]]:
         """Every (tile, end) the given seat may play. Opening: every tile at end 0."""
@@ -194,6 +196,26 @@ class GameState:
 
     def can_play(self, seat: int) -> bool:
         return bool(self.legal_moves(seat))
+
+    def choices(self, rules: Rules, seat: int | None = None) -> int:
+        """How many different moves the seat can make.
+
+        Playing a tile on either end counts once when both ends show the same number: the
+        result is the same. A pass counts when it is allowed.
+        """
+        seat = self.current_seat if seat is None else seat
+        if self.status == "finished":
+            return 0
+        plays = {
+            (tile, self.ends[end] if self.ends is not None else None)
+            for tile, end in self.legal_moves(seat)
+        }
+        can_pass = self.ends is not None and (not plays or not rules.enforce_pass)
+        return len(plays) + int(can_pass)
+
+    def is_forced(self, rules: Rules, seat: int | None = None) -> bool:
+        """The seat has exactly one possible move, so there is nothing to think about."""
+        return self.choices(rules, seat) == 1
 
 
 def validate_hands(hands: list[list[Tile]], *, require_full: bool = True) -> None:
@@ -266,6 +288,8 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
         )
 
     hand = state.hands[move.seat]
+    if state.is_forced(rules):
+        state.forced_moves.append(index)
 
     if move.is_pass:
         if state.ends is None:
@@ -404,8 +428,9 @@ def replay(
     return state
 
 
-def state_to_dict(state: GameState) -> dict[str, Any]:
+def state_to_dict(state: GameState, rules: Rules | None = None) -> dict[str, Any]:
     """JSON friendly view of the state for the API and the renderer."""
+    rules = rules or Rules()
     return {
         "status": state.status,
         "first_seat": state.first_seat,
@@ -428,6 +453,9 @@ def state_to_dict(state: GameState) -> dict[str, Any]:
         ],
         "passes": [m.to_dict() for m in state.passes],
         "consecutive_passes": state.consecutive_passes,
+        "forced_moves": state.forced_moves,
+        # the player to move has a single possible move (no thinking time to record)
+        "forced": state.status == "playing" and state.is_forced(rules),
         "legal_moves": [{"tile": list(t), "end": e} for t, e in state.legal_moves()]
         if state.status != "finished"
         else [],

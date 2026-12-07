@@ -9,8 +9,15 @@
  *  - opening double: parallel to the player who opens (crosswise to the line of play);
  *  - opening non-double: perpendicular to the player, highest number towards the partner;
  *  - the two arms grow away from the opening tile; end 0 towards the partner, end 1 towards
- *    the opener; doubles are always laid crosswise;
- *  - when an arm reaches the edge of the table it turns counter-clockwise, as seen from above.
+ *    the opener;
+ *  - doubles are always laid crosswise, so they are perpendicular to their neighbours: a
+ *    double never bends the line, and neither does the tile placed right after it;
+ *  - an arm bends only counter-clockwise (seen from above), before it would leave the table or
+ *    run into another part of the line, so the line spirals inwards;
+ *  - no tile ever leaves the table: a tile goes straight while the arm keeps room for the next
+ *    ones, otherwise it bends. When a double later finds no room (it cannot bend), the bend
+ *    moves back to an earlier tile of that arm (a small search). If the line still cannot
+ *    fit, every tile is drawn smaller.
  */
 import type { LayoutSettings, PlacedTile } from "../api/types";
 
@@ -34,6 +41,8 @@ export interface TileGeometry {
   end: 0 | 1;
   /** true when this tile is the one that bends the arm */
   turned: boolean;
+  /** size of the tile relative to a table unit (1 unless the line had to shrink to fit) */
+  scale: number;
 }
 
 export interface EndGeometry {
@@ -49,13 +58,34 @@ export interface LineLayout {
   tiles: TileGeometry[];
   ends: EndGeometry[];
   table: { w: number; h: number };
+  /** size of the tiles relative to a table unit, see TileGeometry.scale */
+  scale: number;
 }
 
 export const DEFAULT_TABLE = { w: 24, h: 14 };
-/** Space kept free between the chain and the rim of the table, in units. */
-const RIM_MARGIN = 0.75;
-/** Each turn moves the next turning point this much further inwards (spiral). */
-const LANE_STEP = 1.5;
+/** Space kept free between the chain and the rim of the table, in (tile) units. */
+const RIM_MARGIN = 0.6;
+/** The rim margin used when the line does not fit otherwise. */
+const THIN_MARGIN = 0.1;
+/** [keep room for the next moves, rim margin] of each layout pass at one tile size */
+const PASSES: [boolean, number][] = [
+  [true, RIM_MARGIN],
+  [false, RIM_MARGIN],
+  [true, THIN_MARGIN],
+  [false, THIN_MARGIN],
+];
+/** Minimum free space between two tiles that are not neighbours in the line. */
+const LANE_GAP = 0.3;
+/** How many non-double tiles ahead the layout makes sure an arm can still go. */
+const LOOKAHEAD = 2;
+/** A tile with room for this many non-doubles straight ahead does not try to bend. */
+const OPEN_AHEAD = 6;
+/** Shrink factor applied to the tiles on each attempt when the line does not fit. */
+const SHRINK = 0.92;
+const MIN_SCALE = 0.2;
+/** Most tiles the layout search may try at one size before drawing the tiles smaller. */
+const SEARCH_BUDGET = 20000;
+const EPS = 1e-6;
 
 /** Direction from a seat towards its partner, i.e. the direction end 0 grows. */
 export function towardsPartner(seat: number): Vec {
@@ -79,144 +109,318 @@ export const angleOf = (d: Vec): number => {
 };
 const add = (a: Vec, b: Vec, k = 1): Vec => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 
+interface Box {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+/** Box of a tile centred on `c` whose long axis follows `axis`. */
+function boxOf(c: Vec, axis: Vec, long = 2): Box {
+  const hx = axis.x !== 0 ? long / 2 : 0.5;
+  const hy = axis.y !== 0 ? long / 2 : 0.5;
+  return { minX: c.x - hx, maxX: c.x + hx, minY: c.y - hy, maxY: c.y + hy };
+}
+
+/** The state of one arm: where and in which direction the next tile attaches. */
 interface Arm {
-  end: 0 | 1;
   pos: Vec;
   dir: Vec;
-  pip: number;
-  turns: number;
+  /** id (position in `boxes`) of the tile at the end of the arm: the next tile may touch it */
+  last: number;
+  /** the tile at the end of the arm is a double: the next one must go straight */
+  lastDouble: boolean;
 }
 
-/** Distance from `pos` to the table limit along `dir`, after the rim margin and spiral inset. */
-function roomAhead(pos: Vec, dir: Vec, table: { w: number; h: number }, turns: number): number {
-  const inset = RIM_MARGIN + turns * LANE_STEP;
-  const halfW = table.w / 2 - inset;
-  const halfH = table.h / 2 - inset;
-  if (dir.x > 0) return halfW - pos.x;
-  if (dir.x < 0) return halfW + pos.x;
-  if (dir.y > 0) return halfH - pos.y;
-  return halfH + pos.y;
+interface Placement {
+  box: Box;
+  centre: Vec;
+  /** long axis of the tile */
+  axis: Vec;
+  next: Arm;
+  turned: boolean;
+  /** room a double may need later in a new lane: must stay on the table (bends only) */
+  lane?: Box;
 }
 
-function turnArm(arm: Arm): void {
-  const newDir = rotateCCW(arm.dir);
-  // shift the axis so the turning tile sits beside the end of the previous one
-  arm.pos = add(add(arm.pos, arm.dir, 0.5), newDir, -0.5);
-  arm.dir = newDir;
-  arm.turns += 1;
+type Kind = "double" | "single";
+type Option = "straight" | "turn";
+
+/** Where a tile of the given kind would go on `arm`, straight on or bending CCW. */
+function place(arm: Arm, kind: Kind, option: Option, id: number): Placement | null {
+  if (kind === "double") {
+    if (option === "turn") return null; // a double never bends the line
+    const centre = add(arm.pos, arm.dir, 0.5);
+    const axis = rotateCCW(arm.dir); // crosswise
+    return {
+      box: boxOf(centre, axis),
+      centre,
+      axis,
+      next: { pos: add(arm.pos, arm.dir, 1), dir: arm.dir, last: id, lastDouble: true },
+      turned: false,
+    };
+  }
+  if (option === "straight") {
+    const centre = add(arm.pos, arm.dir, 1);
+    return {
+      box: boxOf(centre, arm.dir),
+      centre,
+      axis: arm.dir,
+      next: { pos: add(arm.pos, arm.dir, 2), dir: arm.dir, last: id, lastDouble: false },
+      turned: false,
+    };
+  }
+  if (arm.lastDouble) return null; // would lie parallel to the double
+  const dir = rotateCCW(arm.dir);
+  // the inner half sits right after the end of the previous tile, the tile runs along `dir`
+  const start = add(add(arm.pos, arm.dir, 0.5), dir, -0.5);
+  const centre = add(start, dir, 1);
+  return {
+    box: boxOf(centre, dir),
+    centre,
+    axis: dir,
+    next: { pos: add(start, dir, 2), dir, last: id, lastDouble: false },
+    turned: true,
+    // a double in this lane lies across it and sticks out half a unit on each side
+    lane: boxOf(centre, arm.dir),
+  };
+}
+
+class Board {
+  readonly boxes: Box[] = [];
+
+  constructor(
+    readonly halfW: number,
+    readonly halfH: number,
+  ) {}
+
+  inside(box: Box): boolean {
+    return (
+      box.minX >= -this.halfW - EPS &&
+      box.maxX <= this.halfW + EPS &&
+      box.minY >= -this.halfH - EPS &&
+      box.maxY <= this.halfH + EPS
+    );
+  }
+
+  /** Inside the table and clear of every tile but `neighbour` (which it touches). */
+  fits(box: Box, neighbour: number, extra: Box[] = []): boolean {
+    if (!this.inside(box)) return false;
+    const all = extra.length ? [...this.boxes, ...extra] : this.boxes;
+    for (let i = 0; i < all.length; i++) {
+      if (i === neighbour) continue;
+      const o = all[i];
+      if (
+        box.minX < o.maxX + LANE_GAP - EPS &&
+        box.maxX > o.minX - LANE_GAP + EPS &&
+        box.minY < o.maxY + LANE_GAP - EPS &&
+        box.maxY > o.minY - LANE_GAP + EPS
+      )
+        return false;
+    }
+    return true;
+  }
+
+  allows(p: Placement, neighbour: number, extra: Box[] = []): boolean {
+    return this.fits(p.box, neighbour, extra) && (!p.lane || this.inside(p.lane));
+  }
+
+  /** True when the arm can take `depth` more non-double tiles, straight on or bending. */
+  canContinue(arm: Arm, depth: number, extra: Box[]): boolean {
+    if (depth === 0) return true;
+    const id = this.boxes.length + extra.length;
+    return (["straight", "turn"] as Option[]).some((option) => {
+      const p = place(arm, "single", option, id);
+      return (
+        !!p &&
+        this.allows(p, arm.last, extra) &&
+        this.canContinue(p.next, depth - 1, [...extra, p.box])
+      );
+    });
+  }
+}
+
+/** Why a search failed: no layout exists this way, or the work budget ran out. */
+type Failure = "stuck" | "budget";
+
+interface Search {
+  board: Board;
+  placed: PlacedTile[];
+  settings: LayoutSettings;
+  /** keep room after each tile for the next ones (first pass) or only fit what is there */
+  strict: boolean;
+  budget: number;
+  chosen: Placement[];
+}
+
+/** A straight run of `count` non-doubles fits from `arm`: the arm is in open space. */
+function openAhead(board: Board, arm: Arm, count: number): boolean {
+  let cur = arm;
+  const boxes: Box[] = [];
+  for (let i = 0; i < count; i++) {
+    const p = place(cur, "single", "straight", board.boxes.length + boxes.length)!;
+    if (!board.fits(p.box, cur.last, boxes)) return false;
+    boxes.push(p.box);
+    cur = p.next;
+  }
+  return true;
+}
+
+/**
+ * Depth-first search over the tiles from `i`: each tile goes straight or, near an obstacle,
+ * bends. Straight comes first, so a bend moves back only when a later tile (a double, which
+ * cannot bend) finds no room. Returns null on success, with the choices in `st.chosen`.
+ */
+function search(st: Search, i: number, arms: Record<0 | 1, Arm>): Failure | null {
+  const { board, placed, settings } = st;
+  if (i === placed.length) {
+    if (!st.strict) return null;
+    // leave room for the next moves on both ends
+    for (const e of [0, 1] as const) if (!board.canContinue(arms[e], LOOKAHEAD, [])) return "stuck";
+    return null;
+  }
+  const p = placed[i];
+  const arm = arms[p.end];
+  const kind: Kind = p.is_double ? "double" : "single";
+  const id = board.boxes.length;
+  const autoTurns = settings.auto_turns ?? true;
+
+  let options: Option[];
+  if (settings.forced_turns?.includes(p.index)) options = ["turn", "straight"];
+  else if (settings.no_turns?.includes(p.index) || !autoTurns) options = ["straight"];
+  // in open space a tile just goes straight; bends are only tried near an obstacle
+  else if (openAhead(board, arm, OPEN_AHEAD)) options = ["straight"];
+  else options = ["straight", "turn"];
+
+  for (const option of options) {
+    const c = place(arm, kind, option, id);
+    if (!c || !board.fits(c.box, arm.last)) continue;
+    // keeping room for a double in a new lane is a preference, like the look-ahead
+    if (st.strict && c.lane && !board.inside(c.lane)) continue;
+    if (st.strict && !board.canContinue(c.next, LOOKAHEAD, [c.box])) continue;
+    if (--st.budget < 0) return "budget";
+    board.boxes.push(c.box);
+    st.chosen.push(c);
+    const failure = search(st, i + 1, { ...arms, [p.end]: c.next });
+    if (failure === null) return null;
+    board.boxes.pop();
+    st.chosen.pop();
+    if (failure === "budget") return failure;
+  }
+  return "stuck";
+}
+
+/** The open pip of an end after all of `placed`. */
+function endPip(placed: PlacedTile[], end: 0 | 1): number {
+  for (let i = placed.length - 1; i > 0; i--) if (placed[i].end === end) return placed[i].outer;
+  return end === 0 ? placed[0].outer : placed[0].inner;
+}
+
+/** Lays out the whole line at the given tile scale; null when it does not fit. */
+function attempt(
+  placed: PlacedTile[],
+  table: { w: number; h: number },
+  scale: number,
+  settings: LayoutSettings,
+  strict: boolean,
+  margin: number,
+): { tiles: TileGeometry[]; arms: Record<0 | 1, Arm> } | null {
+  const board = new Board(table.w / 2 / scale - margin, table.h / 2 / scale - margin);
+  const first = placed[0];
+  const dir0 = towardsPartner(first.seat);
+  const back = { x: -dir0.x, y: -dir0.y };
+  const firstAxis = first.is_double ? rotateCCW(dir0) : dir0;
+  const firstBox = boxOf({ x: 0, y: 0 }, firstAxis);
+  if (!board.fits(firstBox, -1)) return null;
+  board.boxes.push(firstBox);
+  const half = first.is_double ? 0.5 : 1;
+  const arms: Record<0 | 1, Arm> = {
+    0: { pos: add({ x: 0, y: 0 }, dir0, half), dir: dir0, last: 0, lastDouble: first.is_double },
+    1: { pos: add({ x: 0, y: 0 }, back, half), dir: back, last: 0, lastDouble: first.is_double },
+  };
+
+  const st: Search = {
+    board,
+    placed,
+    settings,
+    strict,
+    budget: SEARCH_BUDGET,
+    chosen: [],
+  };
+  if (search(st, 1, arms) !== null) return null;
+
+  const tiles: TileGeometry[] = [
+    {
+      index: first.index,
+      seat: first.seat,
+      cx: 0,
+      cy: 0,
+      angle: angleOf(firstAxis),
+      // a double is drawn across; a non-double has its highest number (outer) towards end 0
+      left: first.is_double ? first.tile[0] : first.inner,
+      right: first.is_double ? first.tile[1] : first.outer,
+      isDouble: first.is_double,
+      isFirst: true,
+      end: 0,
+      turned: false,
+      scale,
+    },
+  ];
+  const finalArms = { ...arms };
+  st.chosen.forEach((c, k) => {
+    const p = placed[k + 1];
+    finalArms[p.end] = c.next;
+    tiles.push({
+      index: p.index,
+      seat: p.seat,
+      cx: c.centre.x,
+      cy: c.centre.y,
+      angle: angleOf(c.axis),
+      left: p.is_double ? p.tile[0] : p.inner,
+      right: p.is_double ? p.tile[1] : p.outer,
+      isDouble: p.is_double,
+      isFirst: false,
+      end: p.end,
+      turned: c.turned,
+      scale,
+    });
+  });
+  return { tiles, arms: finalArms };
 }
 
 export function layoutLine(placed: PlacedTile[], settings: LayoutSettings = {}): LineLayout {
   const table = settings.table ?? DEFAULT_TABLE;
-  const autoTurns = settings.auto_turns ?? true;
-  const forced = new Set(settings.forced_turns ?? []);
-  const noTurn = new Set(settings.no_turns ?? []);
-  const tiles: TileGeometry[] = [];
-  if (placed.length === 0) return { tiles, ends: [], table };
+  if (placed.length === 0) return { tiles: [], ends: [], table, scale: 1 };
 
-  const first = placed[0];
-  const dir0 = towardsPartner(first.seat);
-  const arms: Record<0 | 1, Arm> = {
-    0: { end: 0, pos: { x: 0, y: 0 }, dir: dir0, pip: first.outer, turns: 0 },
-    1: { end: 1, pos: { x: 0, y: 0 }, dir: { x: -dir0.x, y: -dir0.y }, pip: first.inner, turns: 0 },
-  };
-
-  if (first.is_double) {
-    // parallel to the opener: crosswise to the line of play
-    tiles.push({
-      index: first.index,
-      seat: first.seat,
-      cx: 0,
-      cy: 0,
-      angle: angleOf(rotateCCW(dir0)),
-      left: first.tile[0],
-      right: first.tile[1],
-      isDouble: true,
-      isFirst: true,
-      end: 0,
-      turned: false,
-    });
-    arms[0].pos = add({ x: 0, y: 0 }, dir0, 0.5);
-    arms[1].pos = add({ x: 0, y: 0 }, dir0, -0.5);
-  } else {
-    // perpendicular to the opener, highest number (outer) towards the partner
-    tiles.push({
-      index: first.index,
-      seat: first.seat,
-      cx: 0,
-      cy: 0,
-      angle: angleOf(dir0),
-      left: first.inner,
-      right: first.outer,
-      isDouble: false,
-      isFirst: true,
-      end: 0,
-      turned: false,
-    });
-    arms[0].pos = add({ x: 0, y: 0 }, dir0, 1);
-    arms[1].pos = add({ x: 0, y: 0 }, dir0, -1);
+  // largest tiles first; at each size, try to keep room for the next moves and a margin
+  // along the rim, then give those up one at a time
+  let scale = 1;
+  let result: ReturnType<typeof attempt> = null;
+  for (; scale >= MIN_SCALE; scale *= SHRINK) {
+    for (const [strict, margin] of PASSES) {
+      result = attempt(placed, table, scale, settings, strict, margin);
+      if (result) break;
+    }
+    if (result) break;
+  }
+  if (!result) {
+    // cannot happen for a real hand (at most 28 tiles); keep the renderer alive anyway
+    scale = MIN_SCALE;
+    result = attempt(placed, table, scale, { table }, false, 0);
+    if (!result) return { tiles: [], ends: [], table, scale };
   }
 
-  for (const p of placed.slice(1)) {
-    const arm = arms[p.end];
-    const length = p.is_double ? 1 : 2;
-    let turned = false;
-    if (forced.has(p.index)) {
-      turnArm(arm);
-      turned = true;
-    } else if (autoTurns && !noTurn.has(p.index)) {
-      // a non-double needs its own length plus room for the next tile to attach sensibly
-      const needed = length + 0.5;
-      if (roomAhead(arm.pos, arm.dir, table, arm.turns) < needed) {
-        turnArm(arm);
-        turned = true;
-      }
-    }
-
-    if (p.is_double) {
-      const c = add(arm.pos, arm.dir, 0.5);
-      tiles.push({
-        index: p.index,
-        seat: p.seat,
-        cx: c.x,
-        cy: c.y,
-        angle: angleOf(rotateCCW(arm.dir)),
-        left: p.tile[0],
-        right: p.tile[1],
-        isDouble: true,
-        isFirst: false,
-        end: p.end,
-        turned,
-      });
-      arm.pos = add(arm.pos, arm.dir, 1);
-    } else {
-      const c = add(arm.pos, arm.dir, 1);
-      tiles.push({
-        index: p.index,
-        seat: p.seat,
-        cx: c.x,
-        cy: c.y,
-        angle: angleOf(arm.dir),
-        left: p.inner,
-        right: p.outer,
-        isDouble: false,
-        isFirst: false,
-        end: p.end,
-        turned,
-      });
-      arm.pos = add(arm.pos, arm.dir, 2);
-    }
-    arm.pip = p.outer;
-  }
-
+  const { arms } = result;
+  const tiles = result.tiles.map((t) => ({ ...t, cx: t.cx * scale, cy: t.cy * scale }));
   const ends: EndGeometry[] = ([0, 1] as const).map((e) => ({
     end: e,
-    pip: arms[e].pip,
-    x: arms[e].pos.x,
-    y: arms[e].pos.y,
+    pip: endPip(placed, e),
+    x: arms[e].pos.x * scale,
+    y: arms[e].pos.y * scale,
     dir: arms[e].dir,
   }));
-  return { tiles, ends, table };
+  return { tiles, ends, table, scale };
 }
 
 /** Axis-aligned bounding box of a tile, used by tests and by the auto-fit. */
@@ -227,8 +431,9 @@ export function tileBounds(t: TileGeometry): {
   maxY: number;
 } {
   const horizontal = Math.abs(((t.angle % 180) + 180) % 180) < 1;
-  const hw = horizontal ? 1 : 0.5;
-  const hh = horizontal ? 0.5 : 1;
+  const k = t.scale ?? 1;
+  const hw = (horizontal ? 1 : 0.5) * k;
+  const hh = (horizontal ? 0.5 : 1) * k;
   return { minX: t.cx - hw, maxX: t.cx + hw, minY: t.cy - hh, maxY: t.cy + hh };
 }
 
@@ -281,8 +486,9 @@ export function placeCallouts(line: LineLayout, indices: number[]): Callout[] {
     const c = { x: t.cx, y: t.cy };
     // direction of the line of play through this tile; doubles lie across it
     const d = t.isDouble ? rotateCW(vecOf(t.angle)) : vecOf(t.angle);
-    const extN = t.isDouble ? 1 : 0.5; // half extent beside the tile
-    const extD = t.isDouble ? 0.5 : 1; // half extent along the line
+    const k = t.scale ?? 1;
+    const extN = (t.isDouble ? 1 : 0.5) * k; // half extent beside the tile
+    const extD = (t.isDouble ? 0.5 : 1) * k; // half extent along the line
     const sides = [rotateCW(d), rotateCCW(d)].sort((a, b) => {
       const out = dot(b, c) - dot(a, c);
       return Math.abs(out) > 1e-6 ? out : b.x + b.y - (a.x + a.y);
@@ -291,8 +497,8 @@ export function placeCallouts(line: LineLayout, indices: number[]): Callout[] {
     let best: { callout: Callout; hits: number } | null = null;
     for (const n of sides) {
       for (const s of [0, 0.5, -0.5, 1, -1]) {
-        const p = add(add(c, n, extN + gap + r), d, s);
-        const along = Math.max(-extD + 0.2, Math.min(extD - 0.2, s));
+        const p = add(add(c, n, extN + gap + r), d, s * k);
+        const along = Math.max(-extD + 0.2 * k, Math.min(extD - 0.2 * k, s * k));
         const a = add(add(c, n, extN), d, along);
         let hits = 0;
         if (Math.abs(p.x) > halfW || Math.abs(p.y) > halfH) hits++;

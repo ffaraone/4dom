@@ -29,14 +29,24 @@ def _rules(game: Game) -> Rules:
 
 def to_out(game: Game) -> GameOut:
     out = GameOut.model_validate(game)
+    rules = _rules(game)
     try:
-        out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), _rules(game)))
+        out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), rules), rules)
     except DominoError as exc:
         # setup is incomplete (e.g. hands not yet entered); still return the record
         out.state_error = str(exc)
         out.state_error_code = exc.code
         out.state_error_params = exc.params
     return out
+
+
+def _forced_thinking(move: int) -> ApiError:
+    return ApiError(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "games.forced_thinking",
+        "the player had a single possible move: there is no thinking time to record",
+        move=move,
+    )
 
 
 async def _get_owned(game_id: uuid.UUID, db: DB, user) -> Game:
@@ -134,6 +144,8 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
             reason=exc.code,
             **exc.params,
         ) from exc
+    if payload.thinking != "N" and state.is_forced(rules):
+        raise _forced_thinking(len(moves) + 1)
     seat = payload.seat if payload.seat is not None else state.current_seat
     tile = tuple(payload.tile) if payload.tile else None
     move = Move(seat=seat, tile=tile, end=payload.end, thinking=payload.thinking)  # type: ignore[arg-type]
@@ -156,6 +168,13 @@ async def update_move(
     game = await _get_owned(game_id, db, user)
     if not 1 <= index <= len(game.moves):
         raise ApiError(status.HTTP_404_NOT_FOUND, "games.move_not_found", "move not found")
+    if payload.thinking != "N":
+        try:
+            state = replay(_hands(game), game.first_seat, _moves(game), _rules(game))
+        except DominoError:
+            state = None  # an invalid game: nothing to check against
+        if state is not None and index - 1 in state.forced_moves:
+            raise _forced_thinking(index)
     moves = [dict(m) for m in game.moves]
     moves[index - 1]["thinking"] = payload.thinking
     game.moves = moves

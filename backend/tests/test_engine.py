@@ -1,6 +1,6 @@
 import pytest
 
-from app.domino.engine import DominoError, Move, Rules, replay, state_to_dict
+from app.domino.engine import DominoError, GameState, Move, Rules, replay, state_to_dict
 from app.domino.tiles import all_tiles, parse_tile
 
 
@@ -142,3 +142,44 @@ def test_errors_carry_code_and_params():
     assert info.value.code == "domino.not_held"
     assert info.value.params == {"seat": 1, "tile": [6, 6], "move": 2}
     assert str(info.value) == "move 2: east does not hold 6-6"
+
+
+def _playing(hand, ends):
+    return GameState(
+        hands=[hand, [], [], []], first_seat=0, ends=ends, current_seat=0, status="playing"
+    )
+
+
+def test_choices_count_one_per_outcome():
+    rules = Rules()
+    # one tile on one end: the only possible move
+    assert _playing([(5, 1), (2, 2)], (5, 3)).choices(rules) == 1
+    # one tile that fits both ends, which show the same number: still one move
+    state = _playing([(5, 1), (2, 2)], (5, 5))
+    assert len(state.legal_moves()) == 2
+    assert state.is_forced(rules)
+    # one tile that fits both ends with different numbers: two different moves
+    assert _playing([(5, 3), (2, 2)], (5, 3)).choices(rules) == 2
+    # nothing fits: the pass is forced
+    assert _playing([(2, 2)], (5, 3)).is_forced(rules)
+    # without enforced passes, passing is a second option
+    assert not _playing([(5, 1)], (5, 3)).is_forced(Rules(enforce_pass=False))
+
+
+# south opens 3-0; east 3-1, north 5-0, west 6-1; south and east must pass, ...
+FORCED_LINE = [
+    Move(0, (3, 0)),
+    Move(1, (3, 1), 0),
+    Move(2, (5, 0), 1),
+    Move(3, (6, 1), 0),
+    Move(0),
+    Move(1),
+]
+
+
+def test_forced_moves_are_reported():
+    state = replay(deal(), 0, FORCED_LINE)
+    assert state.forced_moves == [4, 5]
+    data = state_to_dict(state)
+    assert data["forced_moves"] == [4, 5]
+    assert data["forced"] is False  # north holds five tiles that fit

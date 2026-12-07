@@ -12,7 +12,8 @@ import {
   THINKING_COLORS,
   type ThemeName,
 } from "../components/Table";
-import { DEFAULT_TABLE } from "../domino/layout";
+import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
+import { distinctMoves, endForTile, nearestEnd } from "../domino/play";
 import { downloadPng, downloadSvg } from "../domino/export";
 import { errorMessage, translateCode } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
@@ -71,7 +72,9 @@ export function GamePage() {
   /** Play a tile or pass with the thinking level currently selected, then reset it to N. */
   const playWith = (move: { tile?: Tile | null; end?: 0 | 1 | null }) =>
     run(async () => {
-      const g = await api.games.play(game!.id, { ...move, thinking });
+      // a forced move has no thinking time
+      const level = game?.state?.forced ? "N" : thinking;
+      const g = await api.games.play(game!.id, { ...move, thinking: level });
       setThinking("N");
       return g;
     });
@@ -91,6 +94,7 @@ export function GamePage() {
   };
 
   const layout: LayoutSettings = useMemo(() => game?.layout ?? {}, [game]);
+  const line = useMemo(() => layoutLine(game?.state?.placed ?? [], layout), [game, layout]);
   const setLayout = (patch: Partial<LayoutSettings>) => {
     if (!game) return;
     const next = { ...layout, ...patch };
@@ -142,6 +146,20 @@ export function GamePage() {
   const state = game.state;
   const current = state?.current_seat ?? null;
   const legal = state?.legal_moves ?? [];
+  const forced = state?.forced ?? false;
+  const forcedMoves = new Set(state?.forced_moves ?? []);
+  // the end a tile goes to when it fits both ends and they show the same number
+  const preferredEnd = current === null ? 0 : nearestEnd(line, current);
+  const options = distinctMoves(legal, state?.ends ?? null, preferredEnd);
+
+  /** A tile clicked in the hand: play it at once unless the user has to pick the end. */
+  const pickTile = (tile: Tile | null) => {
+    if (!tile) return setSelected(null);
+    const end = endForTile(tile, legal, state?.ends ?? null, preferredEnd);
+    if (end === undefined) return;
+    if (end === null) setSelected(tile);
+    else void playWith({ tile, end });
+  };
   const table = layout.table ?? DEFAULT_TABLE;
   const slug = game.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   const moveNo = game.moves.length;
@@ -189,7 +207,7 @@ export function GamePage() {
             layout={layout}
             interactive={tab === "play" && state?.status === "playing"}
             selected={selected}
-            onSelectTile={setSelected}
+            onSelectTile={pickTile}
             onPlay={(tile, end) => playWith({ tile, end })}
             onToggleTurn={toggleTurn}
           />
@@ -326,25 +344,28 @@ export function GamePage() {
                   >
                     <span className="muted small">{t("game.play.thinkingTitle")}</span>
                     <div className="seg">
-                      {THINKING_LEVELS.map((lvl) => (
-                        <button
-                          key={lvl}
-                          type="button"
-                          role="radio"
-                          aria-checked={thinking === lvl}
-                          className={thinking === lvl ? "on" : ""}
-                          style={
-                            thinking === lvl && lvl !== "N"
-                              ? { background: THINKING_COLORS[lvl] }
-                              : undefined
-                          }
-                          onClick={() => setThinking(lvl)}
-                          title={t(`thinking.${lvl}`)}
-                        >
-                          <b>{lvl}</b> <span>{t(`thinking.${lvl}`)}</span>
-                        </button>
-                      ))}
+                      {THINKING_LEVELS.map((lvl) => {
+                        const on = (forced ? "N" : thinking) === lvl;
+                        return (
+                          <button
+                            key={lvl}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className={on ? "on" : ""}
+                            disabled={forced}
+                            style={
+                              on && lvl !== "N" ? { background: THINKING_COLORS[lvl] } : undefined
+                            }
+                            onClick={() => setThinking(lvl)}
+                            title={t(`thinking.${lvl}`)}
+                          >
+                            <b>{lvl}</b> <span>{t(`thinking.${lvl}`)}</span>
+                          </button>
+                        );
+                      })}
                     </div>
+                    {forced && <p className="muted small">{t("game.play.forced")}</p>}
                   </div>
                   {legal.length === 0 ? (
                     <button onClick={() => playWith({ tile: null })}>{t("game.play.pass")}</button>
@@ -352,7 +373,7 @@ export function GamePage() {
                     <>
                       <p className="muted small">{t("game.play.howTo")}</p>
                       <div className="chips">
-                        {legal.map((m) => (
+                        {options.map((m) => (
                           <button
                             key={`${tileKey(m.tile)}-${m.end}`}
                             className={`chip ${selected && sameTile(selected, m.tile) ? "sel" : ""}`}
@@ -410,9 +431,14 @@ export function GamePage() {
                           ? { background: THINKING_COLORS[m.thinking] }
                           : undefined
                       }
-                      title={t("game.play.thinkingHint", {
-                        level: t(`thinking.${m.thinking ?? "N"}`),
-                      })}
+                      disabled={forcedMoves.has(i)}
+                      title={
+                        forcedMoves.has(i)
+                          ? t("game.play.forcedHint")
+                          : t("game.play.thinkingHint", {
+                              level: t(`thinking.${m.thinking ?? "N"}`),
+                            })
+                      }
                       onClick={() => cycleThinking(i, m.thinking)}
                     >
                       {m.thinking ?? "N"}

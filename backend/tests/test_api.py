@@ -138,6 +138,29 @@ async def test_thinking_level_recorded_and_editable(admin_client):
     ).status_code == 404
 
 
+async def test_no_thinking_time_on_a_forced_move(admin_client):
+    r = await admin_client.post("/api/games", json={"title": "F", "hands": deal()})
+    gid = r.json()["id"]
+    for move in ({"tile": [3, 0]}, {"tile": [3, 1], "end": 0}, {"tile": [5, 0], "end": 1}):
+        assert (await admin_client.post(f"/api/games/{gid}/moves", json=move)).status_code == 200
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [6, 1], "end": 0})
+    # south has nothing that fits: the pass is the only move
+    assert r.json()["state"]["forced"] is True
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"thinking": "M"})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "games.forced_thinking"
+    assert r.json()["detail"]["params"] == {"move": 5}
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={})
+    assert r.status_code == 200
+    assert r.json()["state"]["forced_moves"] == [4]
+    # nor afterwards; a move with a choice still takes one
+    r = await admin_client.patch(f"/api/games/{gid}/moves/5", json={"thinking": "S"})
+    assert r.status_code == 422
+    assert (
+        await admin_client.patch(f"/api/games/{gid}/moves/2", json={"thinking": "S"})
+    ).status_code == 200
+
+
 async def test_username_login_and_owner_only_account_creation(admin_client):
     # the bootstrap admin is the owner and creates an admin with a username
     r = await admin_client.post(
