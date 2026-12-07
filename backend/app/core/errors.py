@@ -21,6 +21,7 @@ API_ERROR_CODES = frozenset(
         "auth.not_authenticated",
         "auth.owner_only",
         "auth.provider_not_configured",
+        "games.forced_thinking",
         "games.invalid_setup",
         "games.locked",
         "games.move_not_found",

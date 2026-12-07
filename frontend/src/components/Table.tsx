@@ -276,7 +276,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       {line.tiles.map((t) => (
         <DominoTile
           key={t.index}
-          unit={unit}
+          unit={unit * t.scale}
           cx={ox + t.cx * unit}
           cy={oy + t.cy * unit}
           angle={t.angle}
@@ -332,8 +332,8 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
         selected &&
         line.ends.map((e) => {
           const ok = legalEndsForSelected.includes(e.end);
-          const x = ox + (e.x + e.dir.x * 0.9) * unit;
-          const y = oy + (e.y + e.dir.y * 0.9) * unit;
+          const x = ox + (e.x + e.dir.x * 0.9 * line.scale) * unit;
+          const y = oy + (e.y + e.dir.y * 0.9 * line.scale) * unit;
           return (
             <g
               key={e.end}

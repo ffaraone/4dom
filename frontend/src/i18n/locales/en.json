@@ -82,10 +82,12 @@
       "thinkingAria": "thinking time of the next move",
       "thinkingTitle": "Thinking time of this move",
       "thinkingHint": "thinking: {{level}} (click to change)",
+      "forced": "Only one possible move: there is no thinking time to record.",
+      "forcedHint": "only possible move: no thinking time",
       "pass": "Pass",
       "passAnyway": "Pass anyway",
       "passed": "pass",
-      "howTo": "Click a tile in the hand, then one of the two highlighted ends on the table. Or pick a move:",
+      "howTo": "Click a tile in the hand: it is played at once when it fits in only one way. When it fits both ends and they show different numbers, then click the end on the table. Or pick a move:",
       "opening": "open",
       "undo": "Undo last move",
       "reset": "Reset",
@@ -211,6 +213,7 @@
       "provider_not_configured": "Signing in with {{provider}} is not set up."
     },
     "games": {
+      "forced_thinking": "Move {{move}} was the only possible move: it has no thinking time.",
       "invalid_setup": "The game setup is invalid: {{reason}}",
       "locked": "Reset the moves before changing the hands, the opening player or the rules.",
       "move_not_found": "This move does not exist.",

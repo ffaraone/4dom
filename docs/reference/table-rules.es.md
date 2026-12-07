@@ -19,14 +19,25 @@ La misma partida produce siempre la misma figura.
 
 ## Dobles
 
-Todos los dobles después de la salida se colocan **atravesados** en la línea.
+Todos los dobles después de la salida se colocan **atravesados** en la línea, así que siempre
+quedan perpendiculares a las fichas vecinas. Por eso la línea nunca gira en un doble ni en la
+ficha que lo sigue.
 
 ## Giros
 
-Cuando un brazo de la línea llega al borde de la mesa, **gira en sentido antihorario** (visto
-desde arriba). En los giros siguientes forma una espiral hacia dentro. Puedes cambiarlo en
-cualquier ficha: consulta [Ajustar los giros](../games/play.md#ajustar-los-giros), o desactiva
-los giros automáticos en [Presentación](../games/display.md).
+Cuando un brazo de la línea se acerca al borde de la mesa, o a otra parte de la línea, **gira en
+sentido antihorario** (visto desde arriba) y forma una espiral hacia dentro. Una ficha sigue
+recta mientras el brazo conserve sitio para las fichas siguientes. Si más tarde un doble no
+cabe, el giro se adelanta a una ficha anterior de ese brazo.
+
+Ninguna ficha sale nunca de la mesa. Cuando una mano no cabe a tamaño completo (por ejemplo un
+doble, una ficha, un doble, una ficha… en un brazo corto, donde nada puede girar), todas las
+fichas se dibujan algo más pequeñas. Una mesa más grande en [Presentación](../games/display.md)
+lo evita.
+
+Puedes cambiar los giros en cualquier ficha: consulta
+[Ajustar los giros](../games/play.md#ajustar-los-giros), o desactiva los giros automáticos en
+[Presentación](../games/display.md).
 
 ## Legalidad y puntuación
 

@@ -13,11 +13,21 @@ the open ends are highlighted.
 1. **Pick the thinking time** for this move: **N** no thinking, **S** short, **M** mid,
    **L** large. See [Thinking time](../getting-started/concepts.md#thinking-time).
 2. **Choose the tile**, in one of two ways:
-    - click a tile in the current player's hand, then click one of the highlighted ends on the
-      table, **or**
+    - click a tile in the current player's hand. When it fits in only one way it is played at
+      once. When it fits both ends and they show different numbers, click the end you want on
+      the table, **or**
     - click one of the **move chips** under the thinking-time buttons. `5-1 → 5` means "play
       the 5-1 on the end showing 5".
 3. The move is saved and the turn passes to the next player, counter-clockwise.
+
+When both ends show the same number, a tile that fits goes to the end **nearest the player**:
+the result is the same on either end, so there is nothing to choose.
+
+### Moves without a choice
+
+When the player has **a single possible move** (one tile that fits in one way only, or a pass
+because nothing fits), there is nothing to think about: the thinking-time buttons are disabled
+and the move is recorded with **N**.
 
 Only legal moves are offered. You cannot play a tile the player does not hold, or a tile that
 does not match an end.
@@ -29,8 +39,10 @@ The first player may play any tile. The opening tile is placed on the table auto
 
 ### Passing
 
-When the current player has no tile that fits, the panel offers **Pass**. Pick the thinking
-time first: a long hesitation before a pass is worth recording too.
+When the current player has no tile that fits, the panel offers **Pass**. A forced pass has no
+thinking time (see [Moves without a choice](#moves-without-a-choice)). When the rules allow
+passing with a playable tile, pick the thinking time first: a long hesitation before a pass is
+worth recording too.
 
 ## The move list
 
@@ -38,7 +50,8 @@ Under the buttons, **Moves** lists every move in order: number, pair colour, thi
 seat and tile, and the player towards whom the tile was played.
 
 To **change the thinking time** of a past move, click its badge (N/S/M/L) in the list. Each click
-moves to the next level. Nothing else about the game changes.
+moves to the next level. Nothing else about the game changes. Moves without a choice have no
+thinking time, so their badge cannot be changed.
 
 ## Undo and reset
 

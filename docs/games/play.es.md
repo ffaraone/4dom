@@ -13,11 +13,21 @@ tiene el turno y los extremos abiertos aparecen resaltados.
 1. **Elige el tiempo de reflexión** de la jugada: **N** sin pensar, **S** corto, **M** medio,
    **L** largo. Consulta [Tiempo de reflexión](../getting-started/concepts.md#tiempo-de-reflexion).
 2. **Elige la ficha**, de una de estas dos maneras:
-    - haz clic en una ficha de la mano del jugador que tiene el turno y luego en uno de los
-      extremos resaltados de la mesa, **o**
+    - haz clic en una ficha de la mano del jugador que tiene el turno. Si solo cabe de una
+      manera, se juega enseguida. Si cabe en los dos extremos y estos muestran números
+      distintos, haz clic en la mesa en el extremo que quieras, **o**
     - haz clic en uno de los **botones de jugada** que hay bajo los botones del tiempo de
       reflexión. `5-1 → 5` significa «jugar la 5-1 en el extremo que muestra el 5».
 3. La jugada se guarda y el turno pasa al jugador siguiente, en sentido antihorario.
+
+Cuando los dos extremos muestran el mismo número, la ficha va al extremo **más cercano al
+jugador**: el resultado es el mismo en cualquiera de los dos, así que no hay nada que elegir.
+
+### Jugadas sin elección
+
+Cuando el jugador tiene **una sola jugada posible** (una ficha que solo cabe de una manera, o
+pasar porque no le cabe nada), no hay nada que pensar: los botones del tiempo de reflexión se
+desactivan y la jugada se registra con **N**.
 
 Solo se ofrecen jugadas legales. No se puede jugar una ficha que el jugador no tiene, ni una
 ficha que no casa con ningún extremo.
@@ -31,8 +41,10 @@ coloca.
 ### Pasar
 
 Cuando el jugador que tiene el turno no tiene ninguna ficha que case, el panel ofrece
-**Pasar**. Elige antes el tiempo de reflexión: una larga duda antes de pasar también merece
-quedar registrada.
+**Pasar**. Un paso obligado no tiene tiempo de reflexión (consulta
+[Jugadas sin elección](#jugadas-sin-eleccion)). Si las reglas permiten pasar con una ficha que
+cabe, elige antes el tiempo de reflexión: una larga duda antes de pasar también merece quedar
+registrada.
 
 ## La lista de jugadas
 
@@ -40,7 +52,8 @@ Bajo los botones, **Jugadas** muestra todas las jugadas en orden: número, color
 tiempo de reflexión, asiento y ficha, y el jugador hacia el que se jugó la ficha.
 
 Para **cambiar el tiempo de reflexión** de una jugada anterior, haz clic en su marca (N/S/M/L) en
-la lista. Cada clic pasa al nivel siguiente. No cambia nada más de la partida.
+la lista. Cada clic pasa al nivel siguiente. No cambia nada más de la partida. Las jugadas sin
+elección no tienen tiempo de reflexión, así que su marca no se puede cambiar.
 
 ## Deshacer y borrar {#deshacer-y-borrar}
 

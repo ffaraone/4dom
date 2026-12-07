@@ -62,17 +62,16 @@ def autoplay(gid, n, seed=1):
         if st["status"] != "playing":
             break
         lm = st["legal_moves"]
+        # a move without a choice has no thinking time
+        think = "N" if st["forced"] else random.choices("NSML", weights=[5, 3, 2, 1])[0]  # nosec B311
         if not lm:
-            c.post(
-                f"/games/{gid}/moves",
-                json={"tile": None, "thinking": random.choice("NSML")},  # nosec B311
-            ).raise_for_status()
+            c.post(f"/games/{gid}/moves", json={"tile": None, "thinking": think}).raise_for_status()
             continue
         # prefer doubles and high tiles for a lively table
         lm.sort(key=lambda m: (m["tile"][0] == m["tile"][1], sum(m["tile"])), reverse=True)
         m = lm[0] if random.random() < 0.7 else random.choice(lm)  # nosec B311: demo data
         # mostly quick moves, sometimes a long think
-        m["thinking"] = random.choices("NSML", weights=[5, 3, 2, 1])[0]  # nosec B311
+        m["thinking"] = think
         c.post(f"/games/{gid}/moves", json=m).raise_for_status()
 
 
