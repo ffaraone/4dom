@@ -52,4 +52,6 @@ todos los idiomas:
 | **L** | largo       | una pequeña marca **L**          |
 
 El tiempo de reflexión es una ayuda didáctica. Muestra dónde dudó un jugador, o dónde una
-decisión era difícil. Nunca cambia qué jugadas son legales.
+decisión era difícil. Nunca cambia qué jugadas son legales. En la
+[repetición](../games/replay.md#velocidad-y-tiempos), fija cuánto se para cada jugador antes de
+su jugada.

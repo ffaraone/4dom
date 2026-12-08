@@ -33,7 +33,9 @@ it as SVG/PNG.
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`                    |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx` |
+| `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
+| `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
 | `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
 | `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
@@ -71,6 +73,7 @@ run the tools directly.
 ```bash
 # from the host
 make up            # db + api + frontend on http://localhost:5173
+make start / stop  # the same stack in the background / stop it
 make test          # backend: ruff check, ruff format --check, pytest (Postgres) · frontend: prettier + eslint, tsc, vitest
 make format        # ruff --fix + ruff format
 make bandit        # security lint
@@ -98,8 +101,24 @@ hygiene).
   `uv run python scripts/export_error_codes.py` and add `errors.<code>` to **every** locale
   (`test_errors.py` and `catalogue.test.ts` fail otherwise). Params carry data (seat numbers,
   tiles as lists), never English words.
-- **TypeScript**: strict `tsc`, prettier (`frontend/.prettierrc`), function components and
-  hooks, no UI library. Styles in `src/styles.css`.
+- **TypeScript**: strict `tsc`, prettier (`frontend/.prettierrc`, with the Tailwind class
+  sorter), function components and hooks.
+- **UI kit**: [Untitled UI React](https://www.untitledui.com/react) (MIT, built on React Aria
+  and Tailwind CSS v4). Its components are *copied* into `src/components/{base,application,
+  foundations}/` and are ours to edit; they import each other as `@/…`. Add one with
+  `npx untitledui@latest add <name>` (or copy it from the starter kit), then point its icons at
+  `lucide-react`, run `npm run format`, and pass every visible label from `t()`.
+  Icons: **Lucide** (`lucide-react`, ISC) only. Do not use `@untitledui/icons`: its licence is
+  not open source. Style with Tailwind classes and the theme's semantic tokens
+  (`bg-primary`, `text-tertiary`, `ring-secondary`, `bg-brand-solid`…, see `src/styles/theme.css`;
+  the brand scale is the table's felt green), never raw colours, so light and dark mode both
+  work. The few app-specific CSS classes (hand editor, thinking picker, replay timeline) live
+  in `src/styles.css` and use the same tokens. The SVG table keeps its own colours.
+- **Dark mode**: `.dark-mode` on `<html>`, set by `ThemeProvider` from the user's choice
+  (light, dark or system, in `localStorage`, following the OS live) and before the first paint
+  by the inline script in `index.html`. Keep both in step.
+- **Creating things** (games, accounts) and confirmations happen in small modals
+  (`AppModal`, `ConfirmDialog`), not inline forms, `prompt()` or `confirm()`.
 - **UI text**: every visible string comes from `t()` (react-i18next), with the key in
   `en.json` **and** `es-ES.json` (same keys, placeholders and `<tags>`, checked by
   `catalogue.test.ts`). ESLint (`eslint-plugin-i18next`) rejects literal text in JSX and in

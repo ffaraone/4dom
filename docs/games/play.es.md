@@ -1,6 +1,6 @@
 # Registrar las jugadas
 
-La pestaña **juego** registra la mano jugada a jugada, desde la salida hasta el final.
+La pestaña **Juego** registra la mano jugada a jugada, desde la salida hasta el final.
 
 ![La pestaña de juego](../screenshots/es/03-game-play.png)
 

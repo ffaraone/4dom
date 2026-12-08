@@ -1,5 +1,20 @@
 /** The Replay tab's panel (F3): transport, scrubber, what is happening, speed and timing. */
+import {
+  Check,
+  ChevronDown,
+  Eye,
+  EyeOff,
+  Link,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  StepBack,
+  StepForward,
+} from "lucide-react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { useTranslation } from "react-i18next";
 import type { Game, ReplaySettings, Thinking } from "../api/types";
 import { SEAT_KEYS, SPEEDS, THINKING_LEVELS, pairOf, tileKey } from "../api/types";
@@ -39,20 +54,15 @@ function ownsKey(target: EventTarget | null, key: string): boolean {
   return key === " " && (tag === "BUTTON" || tag === "SUMMARY" || tag === "A");
 }
 
-type IconName = "start" | "back" | "play" | "pause" | "forward" | "end";
-const ICONS: Record<IconName, string> = {
-  start: "M5 4h2v12H5zM16 4v12L8 10z",
-  back: "M14 4v12L6 10z",
-  play: "M6 4v12l10-6z",
-  pause: "M5 4h4v12H5zM11 4h4v12h-4z",
-  forward: "M6 4v12l8-6z",
-  end: "M13 4h2v12h-2zM4 4v12l8-6z",
+const ICONS = {
+  start: SkipBack,
+  back: StepBack,
+  play: Play,
+  pause: Pause,
+  forward: StepForward,
+  end: SkipForward,
 };
-const Icon = ({ name }: { name: IconName }) => (
-  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-    <path d={ICONS[name]} fill="currentColor" />
-  </svg>
-);
+type IconName = keyof typeof ICONS;
 
 export function ReplayPanel({ game, clock, settings, onSettings, reveal, onReveal }: Props) {
   const { t } = useTranslation();
@@ -138,21 +148,27 @@ export function ReplayPanel({ game, clock, settings, onSettings, reveal, onRevea
   ];
 
   return (
-    <div className="tab-body replay">
-      <div className="transport" role="group" aria-label={t("game.replay.controls")}>
-        {transport.map((b) => (
-          <button
-            key={b.icon}
-            type="button"
-            className={b.icon === "play" || b.icon === "pause" ? "" : "secondary"}
-            aria-label={b.label}
-            title={b.label}
-            disabled={b.disabled}
-            onClick={b.run}
-          >
-            <Icon name={b.icon} />
-          </button>
-        ))}
+    <div className="tab-body replay flex flex-col gap-4">
+      <div
+        className="transport flex justify-center gap-2"
+        role="group"
+        aria-label={t("game.replay.controls")}
+      >
+        {transport.map((b) => {
+          const main = b.icon === "play" || b.icon === "pause";
+          return (
+            <Button
+              key={b.icon}
+              color={main ? "primary" : "secondary"}
+              size={main ? "md" : "sm"}
+              className={main ? "px-5" : undefined}
+              iconLeading={ICONS[b.icon]}
+              aria-label={b.label}
+              isDisabled={b.disabled}
+              onPress={b.run}
+            />
+          );
+        })}
       </div>
 
       <div className="scrubber">
@@ -184,7 +200,7 @@ export function ReplayPanel({ game, clock, settings, onSettings, reveal, onRevea
             </button>
           ))}
         </div>
-        <p className="muted small">{t("game.replay.position", { position, total: n })}</p>
+        <p className="text-xs text-tertiary">{t("game.replay.position", { position, total: n })}</p>
       </div>
 
       <Now
@@ -200,82 +216,96 @@ export function ReplayPanel({ game, clock, settings, onSettings, reveal, onRevea
         <ResultSummary result={final.result} players={game.players} />
       )}
 
-      <div className="row wrap">
+      <div className="flex flex-wrap gap-2">
         {reveal !== null && (
-          <button className="secondary" aria-pressed={reveal} onClick={onReveal}>
-            {reveal ? t("game.display.hide") : t("game.display.reveal")}
-          </button>
-        )}
-        <button className="secondary" onClick={copyLink}>
-          {copied ? t("game.replay.linkCopied") : t("game.replay.copyLink")}
-        </button>
-      </div>
-
-      <h4>{t("game.replay.speed")}</h4>
-      <div className="seg" role="radiogroup" aria-label={t("game.replay.speed")}>
-        {SPEEDS.map((speed) => (
-          <button
-            key={speed}
-            type="button"
-            role="radio"
-            aria-checked={settings.speed === speed}
-            className={settings.speed === speed ? "on" : ""}
-            onClick={() => set({ speed })}
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={reveal ? EyeOff : Eye}
+            aria-pressed={reveal}
+            onPress={onReveal}
           >
-            {t("game.replay.speedValue", { speed: fmt.number(speed) })}
-          </button>
-        ))}
+            {reveal ? t("game.display.hide") : t("game.display.reveal")}
+          </Button>
+        )}
+        <Button color="secondary" size="sm" iconLeading={copied ? Check : Link} onPress={copyLink}>
+          {copied ? t("game.replay.linkCopied") : t("game.replay.copyLink")}
+        </Button>
       </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={settings.uniform}
-          onChange={(e) => set({ uniform: e.target.checked })}
-        />
-        {t("game.replay.uniform")}
-      </label>
 
-      <details className="timing">
-        <summary>{t("game.replay.timing")}</summary>
-        <p className="muted small">{t("game.replay.durationsHelp")}</p>
-        <div className="durations">
-          {THINKING_LEVELS.map((lvl) => (
-            <label key={lvl}>
-              <span>
-                <b>{lvl}</b> {t(`thinking.${lvl}`)}
-              </span>
+      <div className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold text-primary">{t("game.replay.speed")}</h4>
+        <div className="seg" role="radiogroup" aria-label={t("game.replay.speed")}>
+          {SPEEDS.map((speed) => (
+            <button
+              key={speed}
+              type="button"
+              role="radio"
+              aria-checked={settings.speed === speed}
+              className={settings.speed === speed ? "on" : ""}
+              onClick={() => set({ speed })}
+            >
+              {t("game.replay.speedValue", { speed: fmt.number(speed) })}
+            </button>
+          ))}
+        </div>
+        <Checkbox
+          label={t("game.replay.uniform")}
+          isSelected={settings.uniform}
+          onChange={(uniform) => set({ uniform })}
+        />
+      </div>
+
+      <details className="timing group rounded-lg ring-1 ring-secondary ring-inset">
+        <summary className="flex cursor-pointer items-center justify-between px-3 py-2 text-sm font-semibold text-secondary">
+          {t("game.replay.timing")}
+          <ChevronDown className="size-4 text-fg-quaternary transition group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-3 px-3 pb-3">
+          <p className="text-xs text-tertiary">{t("game.replay.durationsHelp")}</p>
+          <div className="durations grid grid-cols-2 gap-x-3 gap-y-2">
+            {THINKING_LEVELS.map((lvl) => (
+              <label key={lvl} className="flex flex-col gap-1 text-xs text-secondary">
+                <span>
+                  <b>{lvl}</b> {t(`thinking.${lvl}`)}
+                </span>
+                <input
+                  className="field"
+                  type="number"
+                  min={0}
+                  max={MAX_DURATION}
+                  step={0.5}
+                  value={settings.durations[lvl]}
+                  disabled={settings.uniform && lvl !== "N"}
+                  onChange={(e) => setDuration(lvl, Number(e.target.value))}
+                />
+              </label>
+            ))}
+            <label className="flex flex-col gap-1 text-xs text-secondary">
+              <span>{t("game.replay.moveTime")}</span>
               <input
+                className="field"
                 type="number"
-                min={0}
-                max={MAX_DURATION}
-                step={0.5}
-                value={settings.durations[lvl]}
-                disabled={settings.uniform && lvl !== "N"}
-                onChange={(e) => setDuration(lvl, Number(e.target.value))}
+                min={MOVE_TIME_RANGE[0]}
+                max={MOVE_TIME_RANGE[1]}
+                step={0.1}
+                value={settings.move_time}
+                onChange={(e) => set({ move_time: Number(e.target.value) })}
               />
             </label>
-          ))}
-          <label>
-            <span>{t("game.replay.moveTime")}</span>
-            <input
-              type="number"
-              min={MOVE_TIME_RANGE[0]}
-              max={MOVE_TIME_RANGE[1]}
-              step={0.1}
-              value={settings.move_time}
-              onChange={(e) => set({ move_time: Number(e.target.value) })}
-            />
-          </label>
+          </div>
+          <Button
+            color="link-color"
+            size="sm"
+            className="self-start"
+            onPress={() => onSettings({ ...DEFAULT_REPLAY, speed: settings.speed })}
+          >
+            {t("game.replay.resetTiming")}
+          </Button>
         </div>
-        <button
-          className="link"
-          onClick={() => onSettings({ ...DEFAULT_REPLAY, speed: settings.speed })}
-        >
-          {t("game.replay.resetTiming")}
-        </button>
       </details>
 
-      <p className="muted small">{t("game.replay.keys")}</p>
+      <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>
     </div>
   );
 }
@@ -301,13 +331,13 @@ function Now({
   const seat = game.moves[seg.move].seat;
   if (seg.phase === "move")
     return (
-      <p className="now">
+      <p className="now text-sm text-secondary">
         <span className="pair-dot" style={{ background: PAIR_COLORS[pairOf(seat)] }} />{" "}
         {describe(seg.move)}
       </p>
     );
   return (
-    <div className="now">
+    <div className="now flex flex-col gap-2 text-sm text-secondary">
       <p>
         <span className="pair-dot" style={{ background: PAIR_COLORS[pairOf(seat)] }} />{" "}
         {t("game.replay.thinking", { name: name(seat) })}{" "}
@@ -317,7 +347,7 @@ function Now({
         >
           {seg.level}
         </span>{" "}
-        <span className="muted">{t(`thinking.${seg.level}`)}</span>
+        <span className="text-tertiary">{t(`thinking.${seg.level}`)}</span>
       </p>
       <Countdown seg={seg} clock={clock} seconds={seconds} />
     </div>
@@ -351,7 +381,7 @@ function Countdown({
   }, [seg, playing, version]);
   if (len <= 0) return null;
   return (
-    <div className="countdown">
+    <div className="countdown flex items-center gap-2">
       <div className="bar">
         <div
           key={`${version}-${frame.index}`}
@@ -363,7 +393,7 @@ function Countdown({
           }}
         />
       </div>
-      <span className="muted small">{seconds(shown)}</span>
+      <span className="text-xs text-tertiary tabular-nums">{seconds(shown)}</span>
     </div>
   );
 }

@@ -1,4 +1,6 @@
+import { Eraser, Shuffle } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/base/buttons/button";
 import { Trans, useTranslation } from "react-i18next";
 import type { Tile } from "../api/types";
 import { ALL_TILES, SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
@@ -84,18 +86,18 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
 
   const unit = 22;
   return (
-    <div className="hand-editor">
-      <div className="seat-grid">
+    <div className="hand-editor flex flex-col gap-3">
+      <div className="seat-grid grid grid-cols-1 gap-2">
         {[0, 1, 2, 3].map((seat) => (
           <div
             key={seat}
-            className={`seat-card ${activeSeat === seat ? "active" : ""}`}
+            className={`seat-card flex flex-col gap-2 ${activeSeat === seat ? "active" : ""}`}
             onClick={() => setActiveSeat(seat)}
           >
-            <div className="seat-head">
+            <div className="seat-head flex items-center gap-2 text-sm">
               <span className="pair-dot" style={{ background: PAIR_COLORS[pairOf(seat)] }} />
               <input
-                className="seat-name"
+                className="seat-name field flex-1 font-semibold"
                 value={players[seat] ?? ""}
                 disabled={disabled}
                 onChange={(e) => {
@@ -105,15 +107,16 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
                 }}
                 aria-label={t("hand.playerName", { seat: seatName(seat) })}
               />
-              <span className="muted">{seatName(seat)}</span>
+              <span className="text-tertiary">{seatName(seat)}</span>
               <span className={`count ${hands[seat].length === 7 ? "ok" : ""}`}>
                 {hands[seat].length}/7
               </span>
             </div>
-            <label className="radio">
+            <label className="radio flex items-center gap-2 text-xs text-secondary">
               <input
                 type="radio"
                 name="first"
+                className="accent-brand-600"
                 checked={firstSeat === seat}
                 disabled={disabled}
                 onChange={() => onChange({ firstSeat: seat })}
@@ -121,7 +124,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
               {t("hand.opens")}
             </label>
             <input
-              className="hand-text"
+              className="hand-text field"
               placeholder={t("hand.placeholder")}
               disabled={disabled}
               value={texts[seat] ?? hands[seat].map(tileKey).join(" ")}
@@ -133,7 +136,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
         ))}
       </div>
 
-      <p className="muted small">
+      <p className="text-xs text-tertiary">
         <Trans
           i18nKey="hand.clickToGive"
           values={{ name: players[activeSeat] || seatName(activeSeat) }}
@@ -175,23 +178,25 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
           );
         })}
       </svg>
-      {error ? <p className="error">{errorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-error-primary">{errorMessage(error)}</p> : null}
       {!disabled && (
-        <div className="row">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => onChange({ hands: shuffleDeal() })}
+        <div className="flex gap-3">
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={Shuffle}
+            onPress={() => onChange({ hands: shuffleDeal() })}
           >
             {t("hand.deal")}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => onChange({ hands: [[], [], [], []] })}
+          </Button>
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={Eraser}
+            onPress={() => onChange({ hands: [[], [], [], []] })}
           >
             {t("hand.clear")}
-          </button>
+          </Button>
         </div>
       )}
     </div>

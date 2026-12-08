@@ -11,24 +11,36 @@ partidas, empezando por la última modificada.
 
 ## Crear una partida
 
-1. Escribe un título en **Título de la nueva partida**, por ejemplo *Capítulo 3 · El doble de
-   salida*.
-2. Elige cómo empezar:
-    - **Nueva partida vacía**: tú introduces todas las manos.
-    - **Nueva con reparto aleatorio**: se barajan y reparten las 28 fichas. Es práctico para un
-      ejemplo rápido.
-3. La partida se abre en la pestaña **preparación**. Sigue con
+1. Haz clic en **Nueva partida**, arriba a la derecha de la página. Se abre una ventana
+   pequeña.
+2. Escribe un **Título**, por ejemplo *Capítulo 3 · El doble de salida*. Si lo dejas vacío, se
+   usa la fecha (*Partida 8 dic 2026*).
+3. Elige cómo repartir las fichas:
+    - **Manos vacías**: tú introduces todas las manos.
+    - **Reparto aleatorio**: se barajan las 28 fichas y se reparten siete a cada jugador. Es
+      práctico para un ejemplo rápido.
+4. Haz clic en **Crear partida**. Se abre en la pestaña **Preparación**. Sigue con
    [Preparar una mano](setup.md).
+
+![La ventana Nueva partida](../screenshots/es/10-new-game.png)
+
+**Cancelar**, el botón :material-close: o la tecla ++esc++ cierran la ventana sin crear nada.
 
 ## Abrir y modificar una partida
 
-Haz clic en un título de la lista. Una partida tiene tres pestañas:
+Haz clic en una partida de la lista (o en **Abrir**, en su menú :material-dots-vertical:). Una
+partida tiene cuatro pestañas:
 
 | Pestaña                            | Sirve para                                                          |
 | ---------------------------------- | ------------------------------------------------------------------- |
-| [**preparación**](setup.md)        | poner nombre a los jugadores, introducir las manos, elegir quién sale |
-| [**juego**](play.md)               | registrar jugadas, pasos y tiempo de reflexión; deshacer o borrar   |
-| [**presentación**](display.md)     | elegir el aspecto de la mesa y exportarla                           |
+| [**Preparación**](setup.md)        | poner nombre a los jugadores, introducir las manos, elegir quién sale |
+| [**Juego**](play.md)               | registrar jugadas, pasos y tiempo de reflexión; deshacer o borrar   |
+| [**Presentación**](display.md)     | elegir el aspecto de la mesa y exportarla                           |
+| [**Repetición**](replay.md)        | volver a ver la mano, jugada a jugada, al ritmo registrado          |
+
+El título, arriba de la página, se modifica ahí mismo: haz clic en él, escribe y haz clic
+fuera para guardarlo. A su lado, una etiqueta muestra el estado de la partida y el número de
+jugadas. El botón :material-arrow-left: vuelve a la lista.
 
 Puedes cambiar la presentación en cualquier momento. Los nombres de los jugadores, las manos y
 el jugador que sale **se bloquean en cuanto hay jugadas**. Para cambiarlos,
@@ -36,5 +48,5 @@ el jugador que sale **se bloquean en cuanto hay jugadas**. Para cambiarlos,
 
 ## Eliminar una partida
 
-Haz clic en **eliminar** junto a la partida y confirma. Eliminar una partida no se puede
-deshacer.
+Abre el menú :material-dots-vertical: al final de la fila de la partida, elige **Eliminar** y
+confirma con **Eliminar** en la ventana que se abre. Eliminar una partida no se puede deshacer.

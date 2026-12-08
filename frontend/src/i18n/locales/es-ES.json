@@ -1,13 +1,26 @@
 {
   "common": {
     "loading": "Cargando…",
-    "delete": "eliminar"
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar",
+    "open": "Abrir",
+    "actions": "Acciones",
+    "showPassword": "Mostrar u ocultar la contraseña"
   },
   "nav": {
     "games": "Partidas",
     "backoffice": "Administración",
-    "signOut": "cerrar sesión",
-    "language": "Idioma"
+    "signOut": "Cerrar sesión",
+    "language": "Idioma",
+    "account": "Cuenta",
+    "appearance": "Apariencia",
+    "modes": {
+      "light": "Claro",
+      "dark": "Oscuro",
+      "system": "Sistema"
+    }
   },
   "seats": {
     "south": "Sur",
@@ -34,38 +47,51 @@
     "identifier": "Correo electrónico o nombre de usuario",
     "password": "Contraseña",
     "signIn": "Iniciar sesión",
-    "help": "El administrador crea las cuentas en la administración. Inicia sesión con la contraseña que te han dado, o con Google / GitHub usando el mismo correo electrónico."
+    "help": "El administrador crea las cuentas en la administración. Inicia sesión con la contraseña que te han dado, o con Google / GitHub usando el mismo correo electrónico.",
+    "heading": "Inicia sesión en tu cuenta"
   },
   "games": {
     "title": "Partidas",
-    "newTitlePlaceholder": "Título de la nueva partida",
-    "newEmpty": "Nueva partida vacía",
-    "newDealt": "Nueva con reparto aleatorio",
     "empty": "Todavía no hay partidas.",
     "defaultTitle": "Partida {{date}}",
-    "confirmDelete": "¿Eliminar «{{title}}»?",
+    "confirmDelete": "Se eliminarán «{{title}}» y todas sus jugadas. No se puede deshacer.",
     "columns": {
       "title": "Título",
       "players": "Jugadores",
       "opens": "Sale",
       "moves": "Jugadas",
       "updated": "Actualizada"
-    }
+    },
+    "subtitle": "Las manos que has registrado. Abre una para prepararla, jugarla jugada a jugada o repetirla.",
+    "new": "Nueva partida",
+    "newTitle": "Nueva partida",
+    "newDescription": "Ponle un título a la mano y elige cómo repartir las fichas. Podrás cambiar las manos en la pestaña Preparación.",
+    "titleLabel": "Título",
+    "dealLabel": "Fichas",
+    "dealEmpty": "Manos vacías",
+    "dealEmptyHint": "Introduces tú las fichas de cada jugador.",
+    "dealRandom": "Reparto aleatorio",
+    "dealRandomHint": "Se barajan y se reparten 7 fichas a cada jugador.",
+    "create": "Crear partida",
+    "emptyHint": "Crea tu primera partida para empezar a registrar una mano.",
+    "deleteTitle": "Eliminar partida",
+    "count_one": "{{count}} partida",
+    "count_other": "{{count}} partidas"
   },
   "game": {
-    "back": "← partidas",
+    "back": "Volver a las partidas",
     "statusLine": "{{status}} · jugada {{move}}",
-    "setupIncomplete": "preparación incompleta",
+    "setupIncomplete": "Preparación incompleta",
     "status": {
-      "setup": "preparación",
-      "playing": "en juego",
-      "finished": "terminada"
+      "setup": "Preparación",
+      "playing": "En juego",
+      "finished": "Terminada"
     },
     "tabs": {
-      "setup": "preparación",
-      "play": "juego",
-      "display": "presentación",
-      "replay": "repetición"
+      "setup": "Preparación",
+      "play": "Juego",
+      "display": "Presentación",
+      "replay": "Repetición"
     },
     "pair": "{{a}} y {{b}}",
     "towards": "hacia {{name}}",
@@ -93,7 +119,8 @@
       "undo": "Deshacer la última jugada",
       "reset": "Borrar",
       "confirmReset": "¿Borrar todas las jugadas?",
-      "moves": "Jugadas"
+      "moves": "Jugadas",
+      "resetTitle": "Reiniciar las jugadas"
     },
     "result": {
       "domino": "¡Dominó!",
@@ -109,29 +136,29 @@
     "display": {
       "theme": "Tema",
       "themes": {
-        "green": "verde",
-        "blue": "azul",
-        "wood": "madera",
-        "paper": "papel"
+        "green": "Verde",
+        "blue": "Azul",
+        "wood": "Madera",
+        "paper": "Papel"
       },
       "tableWidth": "Ancho de la mesa (en fichas): {{value}}",
       "tableHeight": "Alto de la mesa: {{value}}",
-      "showHands": "mostrar las manos alrededor de la mesa",
+      "showHands": "Mostrar las manos alrededor de la mesa",
       "visibleHands": "Manos visibles",
       "presets": {
-        "all": "todas",
-        "none": "ninguna",
-        "view": "vista de…",
-        "pair": "pareja…"
+        "all": "Todas",
+        "none": "Ninguna",
+        "view": "Vista de…",
+        "pair": "Pareja…"
       },
       "seatHand": "{{seat}} ({{name}})",
       "visibleHelp": "Las manos ocultas se dibujan boca abajo, aquí y en las exportaciones. Las pestañas de preparación y juego muestran siempre todas las manos.",
       "reveal": "Mostrar todas las manos",
       "hide": "Volver a ocultarlas",
       "revealHelp": "No se guarda. Mientras las manos estén a la vista, las exportaciones también las muestran.",
-      "showLabels": "mostrar los nombres de los jugadores",
-      "showNumbers": "numerar las fichas en orden de juego",
-      "autoTurns": "doblar la línea automáticamente en el borde (en sentido antihorario)",
+      "showLabels": "Mostrar los nombres de los jugadores",
+      "showNumbers": "Numerar las fichas en orden de juego",
+      "autoTurns": "Doblar la línea automáticamente en el borde (en sentido antihorario)",
       "bendHelp": "En la pestaña <b>juego</b>, haz clic en una ficha de la mesa para forzar un giro antes de ella; un segundo clic prohíbe el giro; un tercero vuelve al comportamiento automático.",
       "bends": "Forzados: {{forced}} · prohibidos: {{forbidden}}.",
       "none": "ninguno",
@@ -159,7 +186,7 @@
       "passes": "{{name}} pasa",
       "speed": "Velocidad",
       "speedValue": "{{speed}}×",
-      "uniform": "ritmo uniforme (sin tener en cuenta el tiempo de reflexión)",
+      "uniform": "Ritmo uniforme (sin tener en cuenta el tiempo de reflexión)",
       "timing": "Tiempos",
       "durationsHelp": "Pausa antes de cada jugada a 1×, en segundos, según el tiempo de reflexión. Con ritmo uniforme todas las jugadas esperan el tiempo de N.",
       "moveTime": "Tiempo de la jugada (s)",
@@ -167,11 +194,13 @@
       "copyLink": "Copiar el enlace a esta jugada",
       "linkCopied": "Enlace copiado",
       "keys": "Teclas: espacio reproducir/pausa · ←/→ jugada · Inicio/Fin principio/final · R mostrar todas las manos"
-    }
+    },
+    "titleLabel": "Título de la partida",
+    "tabsLabel": "Panel de la partida"
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
-    "opens": "sale",
+    "opens": "Sale",
     "placeholder": "p. ej. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
     "clickToGive": "Haz clic en una ficha para dársela a <b>{{name}}</b>; otro clic se la quita.",
     "deal": "Repartir al azar",
@@ -189,33 +218,47 @@
     "title": "Administración · cuentas",
     "introOwner": "Crea una cuenta con el correo electrónico de la persona. Podrá iniciar sesión con la contraseña que definas, con un nombre de usuario opcional en lugar del correo, o con Google / GitHub usando el mismo correo.",
     "introAdmin": "Solo el administrador inicial puede añadir, promocionar o eliminar cuentas. Tú puedes restablecer contraseñas, nombres de usuario y nombres, y desactivar usuarios.",
-    "placeholders": {
-      "email": "correo electrónico",
-      "username": "nombre de usuario (opcional)",
-      "name": "nombre",
-      "password": "contraseña (opcional)"
-    },
     "usernameRule": "de 3 a 50 letras, cifras, puntos, guiones o guiones bajos",
     "create": "Crear cuenta",
     "roles": {
-      "user": "usuario",
-      "admin": "administrador"
+      "user": "Usuario",
+      "admin": "Administrador"
     },
     "columns": {
-      "email": "Correo electrónico",
       "username": "Nombre de usuario",
-      "name": "Nombre",
       "role": "Rol",
       "active": "Activa",
-      "password": "Contraseña"
+      "password": "Contraseña",
+      "user": "Usuario"
     },
-    "owner": "propietario",
+    "owner": "Propietario",
     "ownerHint": "administrador inicial",
-    "set": "definir",
-    "reset": "restablecer",
     "promptPassword": "Nueva contraseña para {{email}} (mínimo 8 caracteres)",
     "promptUsername": "Nombre de usuario para {{email}} (de 3 a 50 letras, cifras, . _ -)",
-    "confirmDelete": "¿Eliminar {{email}}? También se eliminarán sus partidas."
+    "confirmDelete": "¿Eliminar {{email}}? También se eliminarán sus partidas.",
+    "accounts": "Cuentas",
+    "count_one": "{{count}} cuenta",
+    "count_other": "{{count}} cuentas",
+    "newUser": "Nuevo usuario",
+    "newUserHelp": "Podrá iniciar sesión con la contraseña que definas, con el nombre de usuario en lugar del correo, o con Google / GitHub usando el mismo correo.",
+    "labels": {
+      "email": "Correo electrónico",
+      "name": "Nombre",
+      "username": "Nombre de usuario",
+      "role": "Rol",
+      "password": "Contraseña"
+    },
+    "passwordHint": "Opcional, mínimo 8 caracteres. Sin contraseña, la persona inicia sesión con Google / GitHub.",
+    "you": "tú",
+    "setUsername": "Definir nombre de usuario",
+    "changeUsername": "Cambiar nombre de usuario",
+    "setPassword": "Definir contraseña",
+    "resetPassword": "Restablecer contraseña",
+    "usernameTitle": "Nombre de usuario",
+    "passwordTitle": "Nueva contraseña",
+    "deleteTitle": "Eliminar cuenta",
+    "passwordSet": "Definida",
+    "passwordNone": "Sin contraseña"
   },
   "fields": {
     "email": "correo electrónico",

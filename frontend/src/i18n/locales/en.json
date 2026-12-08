@@ -1,13 +1,26 @@
 {
   "common": {
     "loading": "Loading…",
-    "delete": "delete"
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "open": "Open",
+    "actions": "Actions",
+    "showPassword": "Show or hide the password"
   },
   "nav": {
     "games": "Games",
     "backoffice": "Backoffice",
-    "signOut": "sign out",
-    "language": "Language"
+    "signOut": "Sign out",
+    "language": "Language",
+    "account": "Account",
+    "appearance": "Appearance",
+    "modes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    }
   },
   "seats": {
     "south": "South",
@@ -34,38 +47,51 @@
     "identifier": "E-mail or username",
     "password": "Password",
     "signIn": "Sign in",
-    "help": "Accounts are created by the administrator in the backoffice. Sign in with the password you were given, or with Google / GitHub using the same e-mail."
+    "help": "Accounts are created by the administrator in the backoffice. Sign in with the password you were given, or with Google / GitHub using the same e-mail.",
+    "heading": "Sign in to your account"
   },
   "games": {
     "title": "Games",
-    "newTitlePlaceholder": "Title of the new game",
-    "newEmpty": "New empty game",
-    "newDealt": "New with random deal",
     "empty": "No games yet.",
     "defaultTitle": "Game {{date}}",
-    "confirmDelete": "Delete \"{{title}}\"?",
+    "confirmDelete": "\"{{title}}\" and all its moves will be deleted. This cannot be undone.",
     "columns": {
       "title": "Title",
       "players": "Players",
       "opens": "Opens",
       "moves": "Moves",
       "updated": "Updated"
-    }
+    },
+    "subtitle": "The hands you have recorded. Open one to set it up, play it move by move, or replay it.",
+    "new": "New game",
+    "newTitle": "New game",
+    "newDescription": "Give the hand a title and choose how to deal the tiles. You can change the hands later in the Setup tab.",
+    "titleLabel": "Title",
+    "dealLabel": "Tiles",
+    "dealEmpty": "Empty hands",
+    "dealEmptyHint": "Enter each player's tiles yourself.",
+    "dealRandom": "Random deal",
+    "dealRandomHint": "Shuffle and deal 7 tiles to each player.",
+    "create": "Create game",
+    "emptyHint": "Create your first game to start recording a hand.",
+    "deleteTitle": "Delete game",
+    "count_one": "{{count}} game",
+    "count_other": "{{count}} games"
   },
   "game": {
-    "back": "← games",
+    "back": "Back to games",
     "statusLine": "{{status}} · move {{move}}",
-    "setupIncomplete": "setup incomplete",
+    "setupIncomplete": "Setup incomplete",
     "status": {
-      "setup": "setup",
-      "playing": "playing",
-      "finished": "finished"
+      "setup": "Setup",
+      "playing": "Playing",
+      "finished": "Finished"
     },
     "tabs": {
-      "setup": "setup",
-      "play": "play",
-      "display": "display",
-      "replay": "replay"
+      "setup": "Setup",
+      "play": "Play",
+      "display": "Display",
+      "replay": "Replay"
     },
     "pair": "{{a}} & {{b}}",
     "towards": "towards {{name}}",
@@ -93,7 +119,8 @@
       "undo": "Undo last move",
       "reset": "Reset",
       "confirmReset": "Remove all moves?",
-      "moves": "Moves"
+      "moves": "Moves",
+      "resetTitle": "Reset the moves"
     },
     "result": {
       "domino": "Domino!",
@@ -109,29 +136,29 @@
     "display": {
       "theme": "Theme",
       "themes": {
-        "green": "green",
-        "blue": "blue",
-        "wood": "wood",
-        "paper": "paper"
+        "green": "Green",
+        "blue": "Blue",
+        "wood": "Wood",
+        "paper": "Paper"
       },
       "tableWidth": "Table width (tile widths): {{value}}",
       "tableHeight": "Table height: {{value}}",
-      "showHands": "show hands around the table",
+      "showHands": "Show hands around the table",
       "visibleHands": "Visible hands",
       "presets": {
-        "all": "all",
-        "none": "none",
-        "view": "view of…",
-        "pair": "pair…"
+        "all": "All",
+        "none": "None",
+        "view": "View of…",
+        "pair": "Pair…"
       },
       "seatHand": "{{seat}} ({{name}})",
       "visibleHelp": "Hidden hands are drawn face down, here and in the exports. The setup and play tabs always show every hand.",
       "reveal": "Reveal all hands",
       "hide": "Hide them again",
       "revealHelp": "Not saved. While the hands are revealed, the exports show them too.",
-      "showLabels": "show player names",
-      "showNumbers": "number the tiles in order of play",
-      "autoTurns": "bend the line automatically at the edge (counter-clockwise)",
+      "showLabels": "Show player names",
+      "showNumbers": "Number the tiles in order of play",
+      "autoTurns": "Bend the line automatically at the edge (counter-clockwise)",
       "bendHelp": "In the <b>play</b> tab, click a tile on the table to force a bend before it; click again to forbid a bend; a third click restores the automatic behaviour.",
       "bends": "Forced: {{forced}} · forbidden: {{forbidden}}.",
       "none": "none",
@@ -159,7 +186,7 @@
       "passes": "{{name}} passes",
       "speed": "Speed",
       "speedValue": "{{speed}}×",
-      "uniform": "uniform pace (ignore the thinking time)",
+      "uniform": "Uniform pace (ignore the thinking time)",
       "timing": "Timing",
       "durationsHelp": "Pause before a move at 1×, in seconds, per thinking level. With uniform pace every move waits the N time.",
       "moveTime": "Move time (s)",
@@ -167,11 +194,13 @@
       "copyLink": "Copy link to this move",
       "linkCopied": "Link copied",
       "keys": "Keys: space play/pause · ←/→ step · Home/End start/end · R show all hands"
-    }
+    },
+    "titleLabel": "Game title",
+    "tabsLabel": "Game panel"
   },
   "hand": {
     "playerName": "{{seat}} player name",
-    "opens": "opens the game",
+    "opens": "Opens the game",
     "placeholder": "e.g. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
     "clickToGive": "Click a tile to give it to <b>{{name}}</b>; click again to take it back.",
     "deal": "Deal randomly",
@@ -189,33 +218,47 @@
     "title": "Backoffice · accounts",
     "introOwner": "Create an account with the person's e-mail. They sign in with the password you set, with an optional username instead of the e-mail, or with Google / GitHub on the same e-mail.",
     "introAdmin": "Only the initial administrator can add, promote or delete accounts. You can reset passwords, usernames and names, and deactivate users.",
-    "placeholders": {
-      "email": "e-mail",
-      "username": "username (optional)",
-      "name": "name",
-      "password": "password (optional)"
-    },
     "usernameRule": "3-50 letters, digits, dots, dashes or underscores",
     "create": "Create account",
     "roles": {
-      "user": "user",
-      "admin": "admin"
+      "user": "User",
+      "admin": "Admin"
     },
     "columns": {
-      "email": "E-mail",
       "username": "Username",
-      "name": "Name",
       "role": "Role",
       "active": "Active",
-      "password": "Password"
+      "password": "Password",
+      "user": "User"
     },
-    "owner": "owner",
+    "owner": "Owner",
     "ownerHint": "initial administrator",
-    "set": "set",
-    "reset": "reset",
     "promptPassword": "New password for {{email}} (min 8 characters)",
     "promptUsername": "Username for {{email}} (3-50 letters, digits, . _ -)",
-    "confirmDelete": "Delete {{email}}? Their games will be deleted too."
+    "confirmDelete": "Delete {{email}}? Their games will be deleted too.",
+    "accounts": "Accounts",
+    "count_one": "{{count}} account",
+    "count_other": "{{count}} accounts",
+    "newUser": "New user",
+    "newUserHelp": "They sign in with the password you set, with the username instead of the e-mail, or with Google / GitHub on the same e-mail.",
+    "labels": {
+      "email": "E-mail",
+      "name": "Name",
+      "username": "Username",
+      "role": "Role",
+      "password": "Password"
+    },
+    "passwordHint": "Optional, at least 8 characters. Without one, the person signs in with Google / GitHub.",
+    "you": "you",
+    "setUsername": "Set username",
+    "changeUsername": "Change username",
+    "setPassword": "Set password",
+    "resetPassword": "Reset password",
+    "usernameTitle": "Username",
+    "passwordTitle": "New password",
+    "deleteTitle": "Delete account",
+    "passwordSet": "Set",
+    "passwordNone": "Not set"
   },
   "fields": {
     "email": "e-mail",

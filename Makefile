@@ -1,10 +1,17 @@
-.PHONY: up down logs build test format bandit bash backend frontend migrate revision seed screenshots docs-serve docs-build
+.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed screenshots docs-serve docs-build
 
 # --- host side: everything runs in the dev image ---------------------------------------
 up:            ## start db + api + frontend (http://localhost:5173)
 	docker compose up --build app frontend
 
-down:
+start:         ## same stack in the background: it keeps running after you log out
+	docker compose up --build --detach app frontend
+	@echo "4dom is running on http://localhost:5173 (make logs to follow, make stop to stop)"
+
+stop:          ## stop the background stack (containers and data are kept)
+	docker compose stop
+
+down:          ## stop and remove the containers (the database in ./pg_data is kept)
 	docker compose down
 
 logs:

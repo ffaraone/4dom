@@ -32,7 +32,19 @@ def shot(page: Page, name: str) -> None:
 
 
 def tab(page: Page, index: int) -> None:
-    page.locator(".tabs button").nth(index).click()  # setup, play, display
+    page.locator(".tabs [role=tab]").nth(index).click()  # setup, play, display
+
+
+def modal(page: Page, name: str, title: str | None = None) -> None:
+    """Open the page's main "New …" window (the first button of the page), shoot it, close it."""
+    page.locator("main button").first.click()
+    dialog = page.get_by_role("dialog")
+    dialog.wait_for()
+    if title:
+        dialog.get_by_role("textbox").first.fill(title)
+    shot(page, name)
+    page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
 
 
 # the Playwright image's default sans-serif is a CJK font with no bold: use Inter, close to the
@@ -67,6 +79,7 @@ def main() -> None:
         page.click("form button[type=submit]")
         page.wait_for_selector("table.list")
         shot(page, "02-games-list")
+        modal(page, "10-new-game", title="Capítulo 6" if LANG.startswith("es") else "Chapter 6")
 
         games = sorted(page.request.get(f"{BASE}/api/games").json(), key=lambda g: g["created_at"])
         chapter3, chapter5, draft = (g["id"] for g in games[:3])
@@ -80,6 +93,11 @@ def main() -> None:
         settle(page)
         page.locator("section.board svg").first.screenshot(path=OUT / "09-table-export-like.png")
         print("wrote", OUT / "09-table-export-like.png")
+
+        # paused at move 7: the next player is thinking, with the countdown
+        page.goto(f"{BASE}/games/{chapter3}/replay?move=7")
+        page.mouse.move(0, 0)  # no hover left on the Display tab
+        shot(page, "13-game-replay")
 
         page.goto(f"{BASE}/games/{chapter5}")
         shot(page, "06-game-finished-paper")
@@ -95,6 +113,12 @@ def main() -> None:
         page.goto(f"{BASE}/admin")
         page.wait_for_selector("table.list")
         shot(page, "08-backoffice")
+        modal(page, "11-new-user")
+
+        # dark mode: the "System" appearance follows the browser's colour scheme
+        page.emulate_media(color_scheme="dark")
+        page.goto(f"{BASE}/games/{chapter3}/play")
+        shot(page, "12-dark-mode")
         browser.close()
 
     uid = os.environ.get("HOST_UID")

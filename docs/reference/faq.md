@@ -22,9 +22,22 @@
     Undo back to that position, export from **Display**, then replay the moves. The undone
     moves are not kept.
 
+??? question "How do I show a hand from one player's point of view?"
+    In **Display**, under **Visible hands**, choose that player in **View of…**. The other hands
+    are drawn face down, on screen, in the exports and in the replay. See
+    [Visible hands](../games/display.md#visible-hands).
+
+??? question "How do I send someone a link to a move?"
+    In **Replay**, pause on that move and click **Copy link to this move**. See
+    [Share a position](../games/replay.md#share-a-position).
+
 ??? question "How do I switch 4dom to Spanish?"
-    Use the language selector in the top bar (or on the sign-in page). The choice is saved with
+    Use the language menu in the top bar (or on the sign-in page). The choice is saved with
     your account. See [Choosing the language](../getting-started/sign-in.md#choosing-the-language).
+
+??? question "How do I use 4dom in dark mode?"
+    Choose **Dark** in the appearance menu (the sun or moon icon) in the top bar, or **System**
+    to follow your device. See [Light and dark mode](../getting-started/sign-in.md#light-and-dark-mode).
 
 ??? question "Can other users see my games?"
     Other regular users cannot. Administrators can see and edit every game.

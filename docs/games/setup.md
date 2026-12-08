@@ -12,7 +12,7 @@ East and West.
 
 ## 2. Choose who opens
 
-Tick **opens the game** on the card of the player who plays the first tile.
+Tick **Opens the game** on the card of the player who plays the first tile.
 
 ## 3. Give every player seven tiles
 

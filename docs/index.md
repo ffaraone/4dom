@@ -21,8 +21,13 @@ Use it to teach the game, study a hand, or prepare figures for a lesson or a boo
 
 - :material-image-outline: **Illustrate any position**
 
-    Pick a theme and a table size, then export the table as SVG or PNG.
-    See [Display and export](games/display.md).
+    Pick a theme and a table size, choose which hands are face up, then export the table as
+    SVG or PNG. See [Display and export](games/display.md).
+
+- :material-replay: **Replay a hand**
+
+    Watch the hand again at the pace it was played, step through it, and share a link to any
+    move. See [Replaying a hand](games/replay.md).
 
 - :material-account-cog-outline: **Manage accounts**
 
@@ -37,5 +42,5 @@ Use it to teach the game, study a hand, or prepare figures for a lesson or a boo
    administrator gave you.
 2. Read the short [concepts](getting-started/concepts.md) page: seats, pairs, ends and
    thinking time.
-3. [Create your first game](games/manage.md) and follow the three tabs: **Setup**, **Play**,
-   **Display**.
+3. [Create your first game](games/manage.md) and follow the tabs: **Setup**, **Play**,
+   **Display** and **Replay**.

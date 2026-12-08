@@ -5,6 +5,8 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   { ignores: ["dist/", "node_modules/", "scripts/"] },
+  // Untitled UI React components (src/components/{base,application,foundations}) are copied
+  // into the project and owned by it: the same rule applies, labels come in through props.
   {
     files: ["src/**/*.{ts,tsx}"],
     languageOptions: { parser: tseslint.parser },
@@ -21,7 +23,7 @@ export default tseslint.config(
           },
           // symbols, tile notation, the thinking letters (never translated) and brand names
           words: {
-            exclude: ["^[\\s\\d·×→←▶●|/&()\\-–—:.,+%]*$", "^[NSML]$", "^4dom$", "^SVG$", "^PNG.*$"],
+            exclude: ["^[\\s\\d·×→←▶●|/&()\\-–—:.,+%*]*$", "^[NSML]$", "^4dom$", "^SVG$", "^PNG.*$"],
           },
         },
       ],

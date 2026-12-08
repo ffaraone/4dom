@@ -1,6 +1,6 @@
 # Preparar una mano
 
-La pestaña **preparación** define la posición inicial: quién juega, qué fichas tiene y quién sale.
+La pestaña **Preparación** define la posición inicial: quién juega, qué fichas tiene y quién sale.
 
 ![La pestaña de preparación](../screenshots/es/07-game-setup-editor.png)
 
@@ -12,7 +12,7 @@ compañeros, igual que Este y Oeste.
 
 ## 2. Elige quién sale
 
-Marca **sale** en la tarjeta del jugador que coloca la primera ficha.
+Marca **Sale** en la tarjeta del jugador que coloca la primera ficha.
 
 ## 3. Da siete fichas a cada jugador
 

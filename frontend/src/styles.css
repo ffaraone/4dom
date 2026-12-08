@@ -1,616 +1,354 @@
-:root {
-  --bg: #15171a;
-  --panel: #1f2328;
-  --panel-2: #272c33;
-  --text: #e8e6e1;
-  --muted: #9a9890;
-  --accent: #f3b53f;
-  --accent-text: #1b1b1b;
-  --danger: #e4572e;
-  --ok: #6fc3a0;
-  --border: #343a42;
-  font-family: ui-sans-serif, system-ui, "Helvetica Neue", Arial, sans-serif;
-  color: var(--text);
-  background: var(--bg);
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--bg);
-}
-a {
-  color: var(--accent);
-  text-decoration: none;
-}
-a:hover {
-  text-decoration: underline;
-}
-h1 {
-  font-size: 1.5rem;
-  margin: 0 0 1rem;
-}
-h3,
-h4 {
-  margin: 1rem 0 0.4rem;
-}
-button,
-.button {
-  font: inherit;
-  padding: 0.5rem 0.9rem;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--accent);
-  color: var(--accent-text);
-  cursor: pointer;
-  font-weight: 600;
-  display: inline-block;
-}
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-button.secondary,
-.button.secondary {
-  background: var(--panel-2);
-  color: var(--text);
-  border-color: var(--border);
-}
-button.danger {
-  color: var(--danger);
-}
-button.link {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  font-weight: 500;
-}
-button.link:disabled {
-  color: var(--muted);
-  cursor: default;
-  text-decoration: none;
-}
-.pill {
-  display: inline-block;
-  margin-left: 0.5rem;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  background: var(--accent);
-  color: var(--accent-text);
-  vertical-align: middle;
-}
-button.link.danger {
-  color: var(--danger);
-}
-input,
-select {
-  font: inherit;
-  padding: 0.45rem 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--panel-2);
-  color: var(--text);
-}
-input[type="range"] {
-  padding: 0;
-  width: 100%;
-}
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  margin: 0.6rem 0;
-  font-size: 0.9rem;
-}
-label.check,
-label.radio {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
-}
-.muted {
-  color: var(--muted);
-}
-.small {
-  font-size: 0.85rem;
-}
-.error {
-  color: var(--danger);
-}
-.warn {
-  color: #f0c674;
-  background: rgba(240, 198, 116, 0.08);
-  border: 1px solid rgba(240, 198, 116, 0.3);
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-}
-.row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin: 0.75rem 0;
-}
-.row.wrap {
-  flex-wrap: wrap;
-}
-.spacer {
-  flex: 1;
-}
-.page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1.5rem;
-}
-.topbar {
-  display: flex;
-  gap: 1.25rem;
-  align-items: center;
-  padding: 0.6rem 1.5rem;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-.topbar .brand {
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--text);
-}
-.topbar a {
-  color: var(--text);
-}
-select.language {
-  padding: 0.25rem 0.4rem;
-  font-size: 0.85rem;
-}
-table.list {
-  width: 100%;
-  border-collapse: collapse;
-}
-table.list th,
-table.list td {
-  text-align: left;
-  padding: 0.5rem 0.6rem;
-  border-bottom: 1px solid var(--border);
-}
-table.list tr.inactive td {
-  opacity: 0.5;
+/*
+ * Tailwind CSS v4 + the Untitled UI React theme (src/styles/theme.css).
+ * The app's own widgets (hand editor, thinking picker, replay timeline) keep small CSS classes
+ * below; they use the theme's colour tokens, so they follow light and dark mode.
+ * The table itself is an SVG scene with its own colours (Table.tsx), in both modes.
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "./styles/theme.css";
+
+@plugin "tailwindcss-react-aria-components";
+@plugin "tailwindcss-animate";
+
+@custom-variant dark (&:where(.dark-mode, .dark-mode *));
+@custom-variant label (& [data-label]);
+@custom-variant focus-input-within (&:has(input:focus));
+
+@utility scrollbar-hide {
+  &::-webkit-scrollbar {
+    display: none;
+    -webkit-appearance: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-/* login */
-.login {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-}
-.card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 2rem;
-  width: min(420px, 100%);
-}
-.login-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.login-head h1 {
-  margin: 0;
-}
-.card form {
-  display: flex;
-  flex-direction: column;
-}
-.providers {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 1rem 0;
-}
-.providers .button {
-  text-align: center;
-  background: var(--panel-2);
-  color: var(--text);
-  border-color: var(--border);
-}
-.divider {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.85rem;
+@utility transition-inherit-all {
+  transition-property: inherit;
+  transition-duration: inherit;
+  transition-timing-function: inherit;
 }
 
-/* game page */
-.game-page {
-  padding: 1rem 1.5rem 2rem;
-}
-.game-head {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-.game-head .title {
-  font-size: 1.2rem;
-  font-weight: 700;
-  background: transparent;
-  border-color: transparent;
-  /* grow with the header, so long (translated) titles are not cut */
-  flex: 1 1 20rem;
-  min-width: 12rem;
-  max-width: 40rem;
-}
-.game-head .title:hover,
-.game-head .title:focus {
-  border-color: var(--border);
-  background: var(--panel-2);
-}
-.game-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px;
-  gap: 1.25rem;
-  align-items: start;
-}
-/* narrow screens: the table above the panel (the panel no longer sticks over it) */
-@media (max-width: 1100px) {
-  .game-body {
-    grid-template-columns: minmax(0, 1fr);
+@layer base {
+  html {
+    color-scheme: light;
+    --pair-0: #2b4c7e;
+    --pair-1: #9b2e2e;
   }
-  .game-body .panel {
-    position: static;
+  html.dark-mode {
+    color-scheme: dark;
+    --pair-0: #7fa6dc;
+    --pair-1: #e07a7a;
   }
-}
-@media (max-width: 600px) {
-  .tabs button {
-    padding: 0.6rem 0.25rem;
-    font-size: 0.85rem;
+  html,
+  body {
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-kerning: normal;
   }
-}
-.board {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 0.75rem;
-}
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-  position: sticky;
-  top: 1rem;
-}
-.tabs {
-  display: flex;
-  border-bottom: 1px solid var(--border);
-}
-.tabs button {
-  flex: 1;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 0;
-  padding: 0.7rem;
-  text-transform: capitalize;
-}
-.tabs button.active {
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-fieldset.visibility {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin: 0.6rem 0;
-  padding: 0.25rem 0.75rem 0.5rem;
-}
-fieldset.visibility legend {
-  font-size: 0.9rem;
-  padding: 0 0.3rem;
-}
-fieldset.visibility:disabled {
-  opacity: 0.5;
-}
-fieldset.visibility .row {
-  margin: 0.5rem 0;
-}
-fieldset.visibility label.check {
-  margin: 0.3rem 0;
-}
-button.secondary.active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.tab-body {
-  padding: 1rem;
-  max-height: calc(100vh - 8rem);
-  overflow: auto;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.chip {
-  background: var(--panel-2);
-  color: var(--text);
-  border-color: var(--border);
-  padding: 0.35rem 0.6rem;
-  font-weight: 600;
-}
-.chip.sel {
-  border-color: var(--accent);
-}
-.moves {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: 0.75rem;
-  font-size: 0.85rem;
-  padding: 0;
-  margin: 0;
-  list-style-position: inside;
-}
-.moves li {
-  min-width: 0;
-  padding: 0.1rem 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pair-dot {
-  display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  margin-right: 0.4rem;
-  vertical-align: middle;
-}
-.result h3 {
-  margin-top: 0;
-  color: var(--accent);
-}
-
-/* hand editor */
-.seat-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.5rem;
-}
-.seat-card {
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.5rem 0.6rem;
-  background: var(--panel-2);
-  cursor: pointer;
-}
-.seat-card.active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.seat-head {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.85rem;
-}
-.seat-name {
-  flex: 1;
-  min-width: 0;
-  padding: 0.25rem 0.4rem;
-  font-weight: 600;
-}
-.seat-card .count {
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.seat-card .count.ok {
-  color: var(--ok);
-}
-.seat-card label {
-  margin: 0.3rem 0;
-  font-size: 0.8rem;
-}
-.hand-text {
-  width: 100%;
-  font-size: 0.8rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.palette {
-  width: 100%;
-  height: auto;
-  display: block;
-  background: #0f1113;
-  border-radius: 10px;
-  padding: 4px;
-}
-
-/* thinking level */
-.thinking-picker {
-  margin: 0.5rem 0 0.75rem;
-}
-.seg {
-  display: flex;
-  gap: 0;
-  margin-top: 0.3rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.seg button {
-  flex: 1;
-  border-radius: 0;
-  background: var(--panel-2);
-  color: var(--muted);
-  padding: 0.4rem 0.3rem;
-  border-right: 1px solid var(--border);
-  font-weight: 500;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
-  font-size: 0.75rem;
-}
-.seg button:last-child {
-  border-right: none;
-}
-.seg button b {
-  font-size: 1rem;
-}
-.seg button.on {
-  color: var(--accent-text);
-  background: #d9d6cf;
-}
-.tlevel {
-  margin-right: 0.4rem;
-  padding: 0 0.35rem;
-  min-width: 1.4rem;
-  font-size: 0.7rem;
-  line-height: 1.2rem;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  vertical-align: middle;
-}
-.tlevel.on {
-  color: #1b1b1b;
-  border-color: transparent;
-}
-
-/* replay (F3) */
-.replay .transport {
-  display: flex;
-  gap: 0.35rem;
-  justify-content: center;
-  margin-bottom: 0.75rem;
-}
-.replay .transport button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.4rem;
-  padding: 0.4rem 0.5rem;
-}
-.replay .scrubber input[type="range"] {
-  width: 100%;
-  accent-color: var(--accent);
-}
-.replay .ticks {
-  display: flex;
-  gap: 1px;
-  margin: 0.15rem 0 0.25rem;
-}
-.replay .tick {
-  flex: 1;
-  min-width: 0;
-  height: 0.9rem;
-  padding: 0;
-  border: 1px solid var(--pair);
-  border-radius: 2px;
-  background: transparent;
-  opacity: 0.55;
-  position: relative;
-}
-.replay .tick.done {
-  background: var(--pair);
-  opacity: 1;
-}
-.replay .tick.pass {
-  border-style: dashed;
-  background: transparent;
-}
-.replay .tick .dot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  border: 1px solid #1b1b1b;
-}
-.replay .now {
-  min-height: 3.4rem;
-  margin: 0.5rem 0;
-}
-.replay .now p {
-  margin: 0.2rem 0;
-}
-.replay .tlevel.on {
-  color: #1b1b1b;
-}
-.replay .countdown {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.replay .countdown .bar {
-  flex: 1;
-  height: 0.4rem;
-  border-radius: 0.2rem;
-  background: var(--panel-2);
-  overflow: hidden;
-}
-.replay .countdown .fill {
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left center;
-  animation-name: replay-countdown;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-}
-@keyframes replay-countdown {
-  from {
-    transform: scaleX(1);
+  body {
+    min-height: 100vh;
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
   }
-  to {
-    transform: scaleX(0);
-  }
-}
-.replay .seg button {
-  font-size: 0.85rem;
-}
-.replay details.timing {
-  margin: 0.6rem 0;
-}
-.replay details.timing summary {
-  cursor: pointer;
-}
-.replay .durations {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem 0.75rem;
-  margin: 0.4rem 0;
-}
-.replay .durations label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  font-size: 0.85rem;
-}
-.replay .durations input {
-  width: 100%;
-}
-/* the label of the player who is thinking, on the table */
-.replay-thinking {
-  animation: replay-pulse 1.2s ease-in-out infinite alternate;
-}
-@keyframes replay-pulse {
-  from {
-    fill-opacity: 0.15;
-  }
-  to {
-    fill-opacity: 0.45;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .replay .countdown .bar {
+  details summary::-webkit-details-marker {
     display: none;
   }
+}
+
+@layer components {
+  /* a plain native field (number boxes, the hand text, player names), styled like Untitled UI */
+  .field {
+    font: inherit;
+    font-size: 0.875rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    box-shadow: inset 0 0 0 1px var(--color-border-primary);
+    outline: none;
+    transition: box-shadow 0.1s linear;
+  }
+  .field:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-border-brand);
+  }
+  .field:disabled {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-tertiary);
+    cursor: not-allowed;
+  }
+  .field::placeholder {
+    color: var(--color-text-placeholder);
+  }
+
+  .card {
+    background: var(--color-bg-primary);
+    border-radius: 0.75rem;
+    box-shadow:
+      0 1px 2px rgb(10 13 18 / 0.05),
+      inset 0 0 0 1px var(--color-border-secondary);
+  }
+
+  /* game page: the table and the panel side by side, the panel under it on narrow screens */
+  .game-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    gap: 1.25rem;
+    align-items: start;
+  }
+  .game-body .panel {
+    position: sticky;
+    top: 5rem;
+  }
+  @media (max-width: 1100px) {
+    .game-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .game-body .panel {
+      position: static;
+    }
+  }
+  .tab-body {
+    padding: 1rem;
+    max-height: calc(100vh - 11rem);
+    overflow: auto;
+  }
+  @media (max-width: 1100px) {
+    .tab-body {
+      max-height: none;
+    }
+  }
+
+  .pair-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+
+  /* moves of the hand, in two columns */
+  .moves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 0.75rem;
+    font-size: 0.8125rem;
+    padding: 0;
+    margin: 0;
+    list-style: decimal inside;
+    color: var(--color-text-secondary);
+  }
+  .moves li {
+    min-width: 0;
+    padding: 0.15rem 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .moves li::marker {
+    color: var(--color-text-quaternary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* hand editor */
+  .seat-card {
+    min-width: 0;
+    border-radius: 0.625rem;
+    padding: 0.5rem 0.625rem;
+    background: var(--color-bg-primary);
+    box-shadow: inset 0 0 0 1px var(--color-border-secondary);
+    cursor: pointer;
+    transition: box-shadow 0.1s linear;
+  }
+  .seat-card.active {
+    box-shadow: inset 0 0 0 2px var(--color-border-brand);
+    background: var(--color-bg-brand-primary);
+  }
+  .seat-card .count {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-tertiary);
+  }
+  .seat-card .count.ok {
+    color: var(--color-text-success-primary);
+  }
+  .hand-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8rem;
+  }
+  .palette {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #1d2329;
+    border-radius: 0.625rem;
+    padding: 4px;
+  }
+
+  /* segmented control (thinking level, replay speed) */
+  .seg {
+    display: flex;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--color-border-primary);
+  }
+  .seg button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.4rem 0.3rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-text-tertiary);
+    background: transparent;
+    border-right: 1px solid var(--color-border-primary);
+    cursor: pointer;
+    transition: background 0.1s linear;
+  }
+  .seg button:last-child {
+    border-right: none;
+  }
+  .seg button:hover:not(:disabled) {
+    background: var(--color-bg-primary_hover);
+  }
+  .seg button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .seg button:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+  }
+  .seg button b {
+    font-size: 1rem;
+    color: var(--color-text-secondary);
+  }
+  .seg button.on {
+    color: #1b1b1b;
+    background: #d9d6cf;
+  }
+  .seg button.on b {
+    color: #1b1b1b;
+  }
+
+  /* thinking level letter (moves list, replay) */
+  .tlevel {
+    display: inline-block;
+    margin-right: 0.4rem;
+    padding: 0 0.35rem;
+    min-width: 1.4rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2rem;
+    text-align: center;
+    border-radius: 5px;
+    color: var(--color-text-tertiary);
+    box-shadow: inset 0 0 0 1px var(--color-border-primary);
+    vertical-align: middle;
+  }
+  button.tlevel {
+    cursor: pointer;
+  }
+  button.tlevel:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .tlevel.on {
+    color: #1b1b1b;
+    box-shadow: none;
+  }
+
+  /* replay (F3) */
+  .replay .scrubber input[type="range"] {
+    width: 100%;
+    accent-color: var(--color-bg-brand-solid);
+  }
+  .replay .ticks {
+    display: flex;
+    gap: 1px;
+    margin: 0.15rem 0 0.25rem;
+  }
+  .replay .tick {
+    flex: 1;
+    min-width: 0;
+    height: 0.9rem;
+    padding: 0;
+    border: 1px solid var(--pair);
+    border-radius: 2px;
+    background: transparent;
+    opacity: 0.55;
+    position: relative;
+    cursor: pointer;
+  }
+  .replay .tick.done {
+    background: var(--pair);
+    opacity: 1;
+  }
+  .replay .tick.pass {
+    border-style: dashed;
+    background: transparent;
+  }
+  .replay .tick .dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1px solid #1b1b1b;
+  }
+  .replay .now {
+    min-height: 3.4rem;
+  }
+  .replay .countdown .bar {
+    flex: 1;
+    height: 0.4rem;
+    border-radius: 0.2rem;
+    background: var(--color-bg-tertiary);
+    overflow: hidden;
+  }
+  .replay .countdown .fill {
+    height: 100%;
+    background: var(--color-bg-brand-solid);
+    transform-origin: left center;
+    animation-name: replay-countdown;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+  }
+  @keyframes replay-countdown {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+  /* the label of the player who is thinking, on the table */
   .replay-thinking {
-    animation: none;
+    animation: replay-pulse 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes replay-pulse {
+    from {
+      fill-opacity: 0.15;
+    }
+    to {
+      fill-opacity: 0.45;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .replay .countdown .bar {
+      display: none;
+    }
+    .replay-thinking {
+      animation: none;
+    }
   }
 }

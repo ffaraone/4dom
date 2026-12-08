@@ -1,32 +1,106 @@
+import { LayoutGrid, LogOut, ShieldCheck } from "lucide-react";
+import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { BrowserRouter, Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Button as AriaButton } from "react-aria-components";
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
+import { Avatar } from "@/components/base/avatar/avatar";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
+import { RouteProvider } from "@/providers/router-provider";
+import { ThemeProvider } from "@/providers/theme-provider";
+import { cx } from "@/utils/cx";
+import { initials } from "@/utils/initials";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
-import { LanguageSelect } from "./components/LanguageSelect";
+import { LanguageSelect, ThemeSelect } from "./components/LanguageSelect";
+import { Logo } from "./components/Logo";
 import { AdminPage } from "./pages/AdminPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { LoginPage } from "./pages/LoginPage";
 
+function NavItem({
+  to,
+  icon: Icon,
+  label,
+}: {
+  to: string;
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={to === "/"}
+      className={({ isActive }) =>
+        cx(
+          "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2",
+          isActive
+            ? "bg-secondary text-primary"
+            : "text-secondary hover:bg-primary_hover hover:text-secondary_hover",
+        )
+      }
+    >
+      <Icon className="size-5 text-fg-quaternary" />
+      <span className="max-sm:hidden">{label}</span>
+    </NavLink>
+  );
+}
+
+function AccountMenu() {
+  const { t } = useTranslation();
+  const { user, logout } = useAuth();
+  if (!user) return null;
+  return (
+    <Dropdown.Root>
+      <AriaButton
+        aria-label={t("nav.account")}
+        className="flex cursor-pointer items-center gap-2 rounded-full outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <Avatar size="sm" initials={initials(user.name)} />
+      </AriaButton>
+      <Dropdown.Popover className="w-64">
+        <div className="flex items-center gap-3 border-b border-secondary px-4 py-3">
+          <Avatar size="md" initials={initials(user.name)} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-primary">{user.name}</p>
+            <p className="truncate text-sm text-tertiary">{user.email}</p>
+          </div>
+        </div>
+        <Dropdown.Menu aria-label={t("nav.account")} onAction={() => void logout()}>
+          <Dropdown.Item id="logout" icon={LogOut} label={t("nav.signOut")} />
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown.Root>
+  );
+}
+
 function Shell() {
   const { t } = useTranslation();
-  const { user, loading, logout } = useAuth();
-  if (loading) return <p className="muted page">{t("common.loading")}</p>;
+  const { user, loading } = useAuth();
+  if (loading)
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <LoadingIndicator type="line-spinner" size="md" label={t("common.loading")} />
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace />;
   return (
     <>
-      <nav className="topbar">
-        <Link to="/" className="brand">
-          4dom
-        </Link>
-        <Link to="/">{t("nav.games")}</Link>
-        {user.role === "admin" && <Link to="/admin">{t("nav.backoffice")}</Link>}
-        <span className="spacer" />
-        <LanguageSelect />
-        <span className="muted small">{user.name}</span>
-        <button className="link" onClick={() => void logout()}>
-          {t("nav.signOut")}
-        </button>
-      </nav>
+      <header className="sticky top-0 z-40 border-b border-secondary bg-primary/90 backdrop-blur">
+        <nav className="mx-auto flex h-16 max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
+          <NavLink to="/" className="mr-2 rounded-md outline-focus-ring focus-visible:outline-2">
+            <Logo />
+          </NavLink>
+          <NavItem to="/" icon={LayoutGrid} label={t("nav.games")} />
+          {user.role === "admin" && (
+            <NavItem to="/admin" icon={ShieldCheck} label={t("nav.backoffice")} />
+          )}
+          <span className="flex-1" />
+          <LanguageSelect />
+          <ThemeSelect />
+          <AccountMenu />
+        </nav>
+      </header>
       <Outlet />
     </>
   );
@@ -39,19 +113,23 @@ function AdminOnly() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route element={<Shell />}>
-            <Route path="/" element={<GamesPage />} />
-            <Route path="/games/:id" element={<GamePage />} />
-            <Route path="/games/:id/:tab" element={<GamePage />} />
-            <Route path="/admin" element={<AdminOnly />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <RouteProvider>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<Shell />}>
+                <Route path="/" element={<GamesPage />} />
+                <Route path="/games/:id" element={<GamePage />} />
+                <Route path="/games/:id/:tab" element={<GamePage />} />
+                <Route path="/admin" element={<AdminOnly />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </RouteProvider>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

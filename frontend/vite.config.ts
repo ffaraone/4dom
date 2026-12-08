@@ -1,5 +1,7 @@
 import { type Plugin, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import path from "node:path";
 
 /**
  * Keep the dev server's live-reload WebSocket busy. Vite sends nothing on an idle socket, and
@@ -21,7 +23,9 @@ function hmrKeepalive(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), hmrKeepalive()],
+  plugins: [react(), tailwindcss(), hmrKeepalive()],
+  // Untitled UI components import each other as "@/components/..."
+  resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   server: {
     port: 5173,
     host: true,

@@ -56,7 +56,7 @@ English (`docs/screenshots/`) and Spanish (`docs/screenshots/es/`), on a throw-a
 | -------- | ----------------------------------------------------------------------------- |
 | Backend  | Python 3.12, FastAPI, SQLAlchemy 2 (async) + asyncpg, Alembic, Authlib, Typer |
 | Database | PostgreSQL 17 (SQLite in memory for the unit tests)                           |
-| Frontend | React 18, TypeScript, Vite, React Router. The table is pure SVG               |
+| Frontend | React 19, TypeScript, Vite, React Router, Tailwind CSS v4, Untitled UI React (React Aria), Lucide icons. Light/dark/system mode. The table is pure SVG |
 | Tooling  | uv, ruff, bandit, pytest · prettier, tsc, vitest · prek (pre-commit)          |
 | Dev env  | One Docker image (`dev.Dockerfile`) shared by docker compose and the devcontainer |
 | Docs     | MkDocs + Material for MkDocs                                                  |
@@ -113,6 +113,8 @@ account. GitHub works the same way, with the callback `/api/auth/github/callback
 | Command        | What it does                                                               |
 | -------------- | -------------------------------------------------------------------------- |
 | `make up`      | db + API (`uvicorn --reload`) + frontend (Vite) on <http://localhost:5173> |
+| `make start`   | the same stack in the background, so it survives the end of an SSH session |
+| `make stop`    | stop the background stack (`make logs` follows it while it runs)          |
 | `make test`    | ruff + pytest against a throw-away Postgres, then prettier + eslint + tsc + vitest |
 | `make format`  | `ruff --fix` + `ruff format` (frontend: `npm run format`)                  |
 | `make bandit`  | security lint of the backend                                               |

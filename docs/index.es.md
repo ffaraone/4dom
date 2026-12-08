@@ -22,8 +22,13 @@ libro.
 
 - :material-image-outline: **Ilustrar cualquier posición**
 
-    Elige un tema y un tamaño de mesa y exporta la mesa en SVG o PNG.
-    Consulta [Presentación y exportación](games/display.md).
+    Elige un tema y un tamaño de mesa, decide qué manos se ven boca arriba y exporta la mesa en
+    SVG o PNG. Consulta [Presentación y exportación](games/display.md).
+
+- :material-replay: **Repetir una mano**
+
+    Vuelve a ver la mano al ritmo en que se jugó, recórrela jugada a jugada y comparte un enlace
+    a cualquier jugada. Consulta [Repetir una mano](games/replay.md).
 
 - :material-account-cog-outline: **Gestionar cuentas**
 
@@ -38,5 +43,5 @@ libro.
    te ha dado un administrador.
 2. Lee la breve página de [conceptos](getting-started/concepts.md): asientos, parejas, extremos y
    tiempo de reflexión.
-3. [Crea tu primera partida](games/manage.md) y sigue las tres pestañas: **preparación**,
-   **juego** y **presentación**.
+3. [Crea tu primera partida](games/manage.md) y sigue las pestañas: **Preparación**,
+   **Juego**, **Presentación** y **Repetición**.

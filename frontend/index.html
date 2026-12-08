@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>4dom · Domino for pairs</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // apply the colour mode before the first paint (keep in step with src/providers/theme-provider.tsx)
+      (function () {
+        var mode = localStorage.getItem("4dom-theme");
+        var dark =
+          mode === "dark" ||
+          (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark-mode", dark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

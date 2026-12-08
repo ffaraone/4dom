@@ -51,4 +51,6 @@ Each move records how long the player **thought** before playing:
 | **L** | large       | a small **L** badge        |
 
 Thinking time is a teaching aid. It shows where a player hesitated, or where a decision was
-hard. It never changes which moves are legal.
+hard. It never changes which moves are legal. In the
+[replay](../games/replay.md#speed-and-timing), it sets how long each player pauses before their
+move.

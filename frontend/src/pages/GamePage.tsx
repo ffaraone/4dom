@@ -1,16 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  Check,
+  Eye,
+  EyeOff,
+  FileCode,
+  FileImage,
+  RotateCcw,
+  Save,
+  Undo2,
+} from "lucide-react";
+import { Tabs } from "@/components/application/tabs/tabs";
+import { Badge } from "@/components/base/badges/badges";
+import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { NativeSelect } from "@/components/base/select/select-native";
+import { Slider } from "@/components/base/slider/slider";
+import { cx } from "@/utils/cx";
 import { api } from "../api/client";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, THINKING_LEVELS, pairOf, sameTile, tileKey } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { ConfirmDialog } from "../components/AppModal";
 import { HandEditor } from "../components/HandEditor";
+import { Notice } from "../components/Notice";
 import { ReplayPanel } from "../components/ReplayPanel";
 import { ResultSummary } from "../components/ResultSummary";
 import {
   DominoTable,
   PAIR_COLORS,
+  PAIR_TEXT_COLORS,
   type ReplayOverlay,
   THEMES,
   THINKING_COLORS,
@@ -46,6 +67,31 @@ function stateErrorText(game: Game): string | null {
   );
 }
 
+type LayoutFlag = "show_hands" | "show_labels" | "show_numbers" | "auto_turns";
+
+/** A yes/no setting of the Display tab, saved with the game's layout. */
+function LayoutCheckbox({
+  layout,
+  field,
+  label,
+  fallback,
+  onChange,
+}: {
+  layout: LayoutSettings;
+  field: LayoutFlag;
+  label: string;
+  fallback: boolean;
+  onChange: (patch: Partial<LayoutSettings>) => void;
+}) {
+  return (
+    <Checkbox
+      label={label}
+      isSelected={layout[field] ?? fallback}
+      onChange={(on) => onChange({ [field]: on })}
+    />
+  );
+}
+
 export function GamePage() {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -70,6 +116,7 @@ export function GamePage() {
   const [saving, setSaving] = useState(false);
   /** show every hand on the Display tab for now, without saving (F2.5) */
   const [reveal, setReveal] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const load = useCallback(async () => {
@@ -205,8 +252,14 @@ export function GamePage() {
     });
   }
 
-  if (error && !game) return <p className="error page">{errorMessage(error)}</p>;
-  if (!game || !draft) return <p className="muted page">{t("common.loading")}</p>;
+  if (error && !game)
+    return (
+      <div className="mx-auto max-w-6xl p-6">
+        <Notice tone="error">{errorMessage(error)}</Notice>
+      </div>
+    );
+  if (!game || !draft)
+    return <p className="mx-auto max-w-6xl p-6 text-sm text-tertiary">{t("common.loading")}</p>;
 
   const state = game.state;
   const current = state?.current_seat ?? null;
@@ -275,27 +328,48 @@ export function GamePage() {
   const moveList = (indexes: number[] | undefined) =>
     indexes?.length ? fmt.list(indexes.map((i) => String(i + 1))) : t("game.display.none");
 
+  const sectionTitle = "text-sm font-semibold text-primary";
+
   return (
-    <div className="game-page">
-      <header className="game-head">
-        <Link to="/" className="muted">
-          {t("game.back")}
-        </Link>
+    <main className="game-page mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6">
+      <header className="mb-4 flex flex-wrap items-center gap-3">
+        <Button
+          color="tertiary"
+          size="sm"
+          iconLeading={ArrowLeft}
+          href="/"
+          aria-label={t("game.back")}
+        />
         <input
-          className="title"
+          className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
+          aria-label={t("game.titleLabel")}
           value={game.title}
           onChange={(e) => setGame({ ...game, title: e.target.value })}
           onBlur={() => run(() => api.games.update(game.id, { title: game.title }))}
         />
-        <span className="muted small">
-          {state
-            ? t("game.statusLine", { status: t(`game.status.${state.status}`), move: moveNo })
-            : t("game.setupIncomplete")}
-        </span>
+        {state ? (
+          <Badge
+            type="pill-color"
+            size="md"
+            color={
+              state.status === "finished"
+                ? "success"
+                : state.status === "playing"
+                  ? "brand"
+                  : "gray"
+            }
+          >
+            {t("game.statusLine", { status: t(`game.status.${state.status}`), move: moveNo })}
+          </Badge>
+        ) : (
+          <Badge type="pill-color" size="md" color="warning">
+            {t("game.setupIncomplete")}
+          </Badge>
+        )}
       </header>
 
       <div className="game-body">
-        <section className="board">
+        <section className="board card flex flex-col gap-3 p-3">
           <DominoTable
             ref={svgRef}
             game={
@@ -313,39 +387,40 @@ export function GamePage() {
             onPlay={(tile, end) => playWith({ tile, end })}
             onToggleTurn={toggleTurn}
           />
-          {stateError && <p className="warn">{stateError}</p>}
-          {error ? <p className="error">{errorMessage(error)}</p> : null}
+          {stateError && <Notice>{stateError}</Notice>}
+          {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
         </section>
 
-        <aside className="panel">
-          <nav className="tabs">
-            {TABS.map((name) => (
-              <button
-                key={name}
-                className={tab === name ? "active" : ""}
-                onClick={() => setTab(name)}
-              >
-                {t(`game.tabs.${name}`)}
-              </button>
-            ))}
-          </nav>
+        <aside className="panel card overflow-hidden">
+          <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as Tab)}>
+            <Tabs.List
+              type="underline"
+              size="sm"
+              fullWidth
+              aria-label={t("game.tabsLabel")}
+              className="tabs px-4 pt-3"
+            >
+              {TABS.map((name) => (
+                <Tabs.Item key={name} id={name} label={t(`game.tabs.${name}`)} />
+              ))}
+            </Tabs.List>
 
-          {tab === "setup" && (
-            <div className="tab-body">
+            <Tabs.Panel id="setup" className="tab-body flex flex-col gap-4">
               {moveNo > 0 ? (
-                <p className="warn">
+                <Notice>
                   <Trans
                     i18nKey="game.setup.frozen"
                     components={{
                       reset: (
                         <button
-                          className="link"
+                          type="button"
+                          className="cursor-pointer font-semibold text-brand-secondary underline"
                           onClick={() => run(() => api.games.reset(game.id))}
                         />
                       ),
                     }}
                   />
-                </p>
+                </Notice>
               ) : null}
               <HandEditor
                 hands={draft.hands}
@@ -360,18 +435,24 @@ export function GamePage() {
                   })
                 }
               />
-              <div className="row">
-                <button onClick={saveSetup} disabled={!dirty || saving}>
+              <div className="flex gap-3">
+                <Button
+                  iconLeading={dirty ? Save : Check}
+                  onPress={saveSetup}
+                  isDisabled={!dirty || saving}
+                  isLoading={saving}
+                  showTextWhileLoading
+                >
                   {saving
                     ? t("game.setup.saving")
                     : dirty
                       ? t("game.setup.save")
                       : t("game.setup.saved")}
-                </button>
+                </Button>
                 {dirty && (
-                  <button
-                    className="secondary"
-                    onClick={() =>
+                  <Button
+                    color="secondary"
+                    onPress={() =>
                       setDraft({
                         hands: game.hands,
                         players: game.players,
@@ -380,44 +461,45 @@ export function GamePage() {
                     }
                   >
                     {t("game.setup.discard")}
-                  </button>
+                  </Button>
                 )}
               </div>
-            </div>
-          )}
+            </Tabs.Panel>
 
-          {tab === "play" && (
-            <div className="tab-body">
+            <Tabs.Panel id="play" className="tab-body flex flex-col gap-4">
               {!state ? (
-                <p className="warn">{t("game.play.completeSetup", { reason: stateError })}</p>
+                <Notice>{t("game.play.completeSetup", { reason: stateError })}</Notice>
               ) : state.status === "finished" && state.result ? (
                 <ResultSummary result={state.result} players={game.players} />
               ) : (
                 <>
-                  <p>
-                    <b style={{ color: PAIR_COLORS[pairOf(current ?? 0)] }}>
+                  <p className="text-sm text-secondary">
+                    <b
+                      className="text-md"
+                      style={{ color: PAIR_TEXT_COLORS[pairOf(current ?? 0)] }}
+                    >
                       {game.players[current ?? 0]}
                     </b>{" "}
-                    <span className="muted">
+                    <span className="text-tertiary">
                       {t("game.play.toPlay", { seat: seatName(current ?? 0) })}
                     </span>
                     {state.ends && (
-                      <span className="muted">
+                      <span className="text-tertiary">
                         {" · "}
                         <Trans
                           i18nKey="game.play.openEnds"
                           values={{ a: state.ends[0], b: state.ends[1] }}
-                          components={{ b: <b /> }}
+                          components={{ b: <b className="text-primary" /> }}
                         />
                       </span>
                     )}
                   </p>
                   <div
-                    className="thinking-picker"
+                    className="thinking-picker flex flex-col gap-1.5"
                     role="radiogroup"
                     aria-label={t("game.play.thinkingAria")}
                   >
-                    <span className="muted small">{t("game.play.thinkingTitle")}</span>
+                    <span className={sectionTitle}>{t("game.play.thinkingTitle")}</span>
                     <div className="seg">
                       {THINKING_LEVELS.map((lvl) => {
                         const on = (forced ? "N" : thinking) === lvl;
@@ -440,258 +522,288 @@ export function GamePage() {
                         );
                       })}
                     </div>
-                    {forced && <p className="muted small">{t("game.play.forced")}</p>}
+                    {forced && <p className="text-xs text-tertiary">{t("game.play.forced")}</p>}
                   </div>
                   {legal.length === 0 ? (
-                    <button onClick={() => playWith({ tile: null })}>{t("game.play.pass")}</button>
+                    <Button size="md" onPress={() => playWith({ tile: null })}>
+                      {t("game.play.pass")}
+                    </Button>
                   ) : (
-                    <>
-                      <p className="muted small">{t("game.play.howTo")}</p>
-                      <div className="chips">
+                    <div className="flex flex-col gap-3">
+                      <p className="text-xs text-tertiary">{t("game.play.howTo")}</p>
+                      <div className="chips flex flex-wrap gap-2">
                         {options.map((m) => (
-                          <button
+                          <Button
                             key={`${tileKey(m.tile)}-${m.end}`}
-                            className={`chip ${selected && sameTile(selected, m.tile) ? "sel" : ""}`}
-                            onClick={() => playWith({ tile: m.tile, end: m.end })}
-                            title={endLabel(m.end)}
+                            color="secondary"
+                            size="sm"
+                            className={cx(
+                              "chip",
+                              selected && sameTile(selected, m.tile) && "ring-2 ring-brand",
+                            )}
+                            onPress={() => playWith({ tile: m.tile, end: m.end })}
+                            aria-label={`${tileKey(m.tile)} ${endLabel(m.end)}`}
                           >
                             {tileKey(m.tile)}{" "}
-                            <span className="muted">
+                            <span className="font-normal text-tertiary">
                               {"→ "}
                               {state.ends ? state.ends[m.end] : t("game.play.opening")}
                             </span>
-                          </button>
+                          </Button>
                         ))}
                       </div>
                       {!game.rules.enforce_pass && (
-                        <button className="secondary" onClick={() => playWith({ tile: null })}>
+                        <Button
+                          color="secondary"
+                          size="sm"
+                          className="self-start"
+                          onPress={() => playWith({ tile: null })}
+                        >
                           {t("game.play.passAnyway")}
-                        </button>
+                        </Button>
                       )}
-                    </>
+                    </div>
                   )}
                 </>
               )}
-              <div className="row">
-                <button
-                  className="secondary"
-                  disabled={moveNo === 0}
-                  onClick={() => run(() => api.games.undo(game.id))}
+              <div className="flex gap-3">
+                <Button
+                  color="secondary"
+                  size="sm"
+                  iconLeading={Undo2}
+                  isDisabled={moveNo === 0}
+                  onPress={() => run(() => api.games.undo(game.id))}
                 >
                   {t("game.play.undo")}
-                </button>
-                <button
-                  className="secondary danger"
-                  disabled={moveNo === 0}
-                  onClick={() =>
-                    confirm(t("game.play.confirmReset")) && run(() => api.games.reset(game.id))
-                  }
+                </Button>
+                <Button
+                  color="secondary-destructive"
+                  size="sm"
+                  iconLeading={RotateCcw}
+                  isDisabled={moveNo === 0}
+                  onPress={() => setConfirmReset(true)}
                 >
                   {t("game.play.reset")}
-                </button>
+                </Button>
               </div>
-              <h4>{t("game.play.moves")}</h4>
-              <ol className="moves">
-                {game.moves.map((m, i) => (
-                  <li key={i}>
-                    <span
-                      className="pair-dot"
-                      style={{ background: PAIR_COLORS[pairOf(m.seat)] }}
-                    />
-                    <button
-                      type="button"
-                      className={`tlevel ${m.thinking && m.thinking !== "N" ? "on" : ""}`}
-                      style={
-                        m.thinking && m.thinking !== "N"
-                          ? { background: THINKING_COLORS[m.thinking] }
-                          : undefined
-                      }
-                      disabled={forcedMoves.has(i)}
-                      title={
-                        forcedMoves.has(i)
-                          ? t("game.play.forcedHint")
-                          : t("game.play.thinkingHint", {
-                              level: t(`thinking.${m.thinking ?? "N"}`),
-                            })
-                      }
-                      onClick={() => cycleThinking(i, m.thinking)}
-                    >
-                      {m.thinking ?? "N"}
-                    </button>
-                    {seatShort(m.seat)} {m.tile ? tileKey(m.tile) : <i>{t("game.play.passed")}</i>}
-                    {m.tile && i > 0 && (
-                      <span className="muted" title={endLabel(m.end ?? 0)}>
-                        {" → "}
-                        {game.players[m.end === 0 ? (game.first_seat + 2) % 4 : game.first_seat]}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {tab === "replay" &&
-            (state ? (
-              <ReplayPanel
-                game={game}
-                clock={clock}
-                settings={settings}
-                onSettings={setReplay}
-                reveal={visible.every(Boolean) || !showHands ? null : reveal}
-                onReveal={() => setReveal((r) => !r)}
-              />
-            ) : (
-              <div className="tab-body">
-                <p className="warn">{t("game.play.completeSetup", { reason: stateError })}</p>
-              </div>
-            ))}
-
-          {tab === "display" && (
-            <div className="tab-body">
-              <label>
-                {t("game.display.theme")}
-                <select
-                  value={layout.theme ?? "green"}
-                  onChange={(e) => setLayout({ theme: e.target.value as ThemeName })}
-                >
-                  {(Object.keys(THEMES) as ThemeName[]).map((name) => (
-                    <option key={name} value={name}>
-                      {t(`game.display.themes.${name}`)}
-                    </option>
+              <div className="flex flex-col gap-2">
+                <h4 className={sectionTitle}>{t("game.play.moves")}</h4>
+                <ol className="moves">
+                  {game.moves.map((m, i) => (
+                    <li key={i}>
+                      <span
+                        className="pair-dot"
+                        style={{ background: PAIR_COLORS[pairOf(m.seat)] }}
+                      />
+                      <button
+                        type="button"
+                        className={`tlevel ${m.thinking && m.thinking !== "N" ? "on" : ""}`}
+                        style={
+                          m.thinking && m.thinking !== "N"
+                            ? { background: THINKING_COLORS[m.thinking] }
+                            : undefined
+                        }
+                        disabled={forcedMoves.has(i)}
+                        title={
+                          forcedMoves.has(i)
+                            ? t("game.play.forcedHint")
+                            : t("game.play.thinkingHint", {
+                                level: t(`thinking.${m.thinking ?? "N"}`),
+                              })
+                        }
+                        onClick={() => cycleThinking(i, m.thinking)}
+                      >
+                        {m.thinking ?? "N"}
+                      </button>
+                      {seatShort(m.seat)}{" "}
+                      {m.tile ? (
+                        <span className="font-medium text-primary">{tileKey(m.tile)}</span>
+                      ) : (
+                        <i>{t("game.play.passed")}</i>
+                      )}
+                      {m.tile && i > 0 && (
+                        <span className="text-tertiary" title={endLabel(m.end ?? 0)}>
+                          {" → "}
+                          {game.players[m.end === 0 ? (game.first_seat + 2) % 4 : game.first_seat]}
+                        </span>
+                      )}
+                    </li>
                   ))}
-                </select>
-              </label>
-              <label>
-                {t("game.display.tableWidth", { value: table.w })}
-                <input
-                  type="range"
-                  min={12}
-                  max={40}
+                </ol>
+              </div>
+            </Tabs.Panel>
+
+            <Tabs.Panel id="replay">
+              {state ? (
+                <ReplayPanel
+                  game={game}
+                  clock={clock}
+                  settings={settings}
+                  onSettings={setReplay}
+                  reveal={visible.every(Boolean) || !showHands ? null : reveal}
+                  onReveal={() => setReveal((r) => !r)}
+                />
+              ) : (
+                <div className="tab-body">
+                  <Notice>{t("game.play.completeSetup", { reason: stateError })}</Notice>
+                </div>
+              )}
+            </Tabs.Panel>
+
+            <Tabs.Panel id="display" className="tab-body flex flex-col gap-5">
+              <NativeSelect
+                label={t("game.display.theme")}
+                value={layout.theme ?? "green"}
+                onChange={(e) => setLayout({ theme: e.target.value as ThemeName })}
+                options={(Object.keys(THEMES) as ThemeName[]).map((name) => ({
+                  value: name,
+                  label: t(`game.display.themes.${name}`),
+                }))}
+              />
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-secondary">
+                  {t("game.display.tableWidth", { value: table.w })}
+                </span>
+                <Slider
+                  aria-label={t("game.display.tableWidth", { value: table.w })}
+                  minValue={12}
+                  maxValue={40}
                   value={table.w}
-                  onChange={(e) => setLayout({ table: { ...table, w: Number(e.target.value) } })}
+                  formatOptions={{ style: "decimal" }}
+                  onChange={(v) => setLayout({ table: { ...table, w: v as number } })}
                 />
-              </label>
-              <label>
-                {t("game.display.tableHeight", { value: table.h })}
-                <input
-                  type="range"
-                  min={8}
-                  max={30}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-secondary">
+                  {t("game.display.tableHeight", { value: table.h })}
+                </span>
+                <Slider
+                  aria-label={t("game.display.tableHeight", { value: table.h })}
+                  minValue={8}
+                  maxValue={30}
                   value={table.h}
-                  onChange={(e) => setLayout({ table: { ...table, h: Number(e.target.value) } })}
+                  formatOptions={{ style: "decimal" }}
+                  onChange={(v) => setLayout({ table: { ...table, h: v as number } })}
                 />
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={layout.show_hands ?? true}
-                  onChange={(e) => setLayout({ show_hands: e.target.checked })}
-                />
-                {t("game.display.showHands")}
-              </label>
-              <fieldset className="visibility" disabled={!showHands}>
-                <legend>{t("game.display.visibleHands")}</legend>
-                <div className="row wrap">
-                  <button
-                    className={`secondary ${activePreset?.kind === "all" ? "active" : ""}`}
-                    onClick={() => setVisible(preset("all"))}
+              </div>
+              <LayoutCheckbox
+                layout={layout}
+                field="show_hands"
+                label={t("game.display.showHands")}
+                fallback={true}
+                onChange={setLayout}
+              />
+              <fieldset
+                className="visibility flex flex-col gap-3 rounded-lg p-3 ring-1 ring-secondary ring-inset disabled:opacity-50"
+                disabled={!showHands}
+              >
+                <legend className="px-1 text-sm font-semibold text-primary">
+                  {t("game.display.visibleHands")}
+                </legend>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    color={activePreset?.kind === "all" ? "primary" : "secondary"}
+                    isDisabled={!showHands}
+                    onPress={() => setVisible(preset("all"))}
                   >
                     {t("game.display.presets.all")}
-                  </button>
-                  <button
-                    className={`secondary ${activePreset?.kind === "none" ? "active" : ""}`}
-                    onClick={() => setVisible(preset("none"))}
+                  </Button>
+                  <Button
+                    size="sm"
+                    color={activePreset?.kind === "none" ? "primary" : "secondary"}
+                    isDisabled={!showHands}
+                    onPress={() => setVisible(preset("none"))}
                   >
                     {t("game.display.presets.none")}
-                  </button>
-                  <select
+                  </Button>
+                  <NativeSelect
+                    size="sm"
+                    className="w-auto"
                     aria-label={t("game.display.presets.view")}
                     value={activePreset?.kind === "seat" ? String(activePreset.seat) : ""}
                     onChange={(e) =>
                       e.target.value !== "" && setVisible(preset("seat", Number(e.target.value)))
                     }
-                  >
-                    <option value="">{t("game.display.presets.view")}</option>
-                    {[0, 1, 2, 3].map((seat) => (
-                      <option key={seat} value={seat}>
-                        {t("game.display.seatHand", {
+                    options={[
+                      { value: "", label: t("game.display.presets.view") },
+                      ...[0, 1, 2, 3].map((seat) => ({
+                        value: String(seat),
+                        label: t("game.display.seatHand", {
                           seat: seatName(seat),
                           name: game.players[seat],
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                  <select
+                        }),
+                      })),
+                    ]}
+                  />
+                  <NativeSelect
+                    size="sm"
+                    className="w-auto"
                     aria-label={t("game.display.presets.pair")}
                     value={activePreset?.kind === "pair" ? String(activePreset.seat) : ""}
                     onChange={(e) =>
                       e.target.value !== "" && setVisible(preset("pair", Number(e.target.value)))
                     }
-                  >
-                    <option value="">{t("game.display.presets.pair")}</option>
-                    {[0, 1].map((pair) => (
-                      <option key={pair} value={pair}>
-                        {pairName(pair)}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      { value: "", label: t("game.display.presets.pair") },
+                      ...[0, 1].map((pair) => ({ value: String(pair), label: pairName(pair) })),
+                    ]}
+                  />
                 </div>
-                {[0, 1, 2, 3].map((seat) => (
-                  <label key={seat} className="check">
-                    <input
-                      type="checkbox"
-                      checked={visible[seat]}
-                      onChange={(e) => {
+                <div className="grid grid-cols-2 gap-2">
+                  {[0, 1, 2, 3].map((seat) => (
+                    <Checkbox
+                      key={seat}
+                      isDisabled={!showHands}
+                      isSelected={visible[seat]}
+                      onChange={(on) => {
                         const next: Visibility = [...visible];
-                        next[seat] = e.target.checked;
+                        next[seat] = on;
                         setVisible(next);
                       }}
+                      label={t("game.display.seatHand", {
+                        seat: seatName(seat),
+                        name: game.players[seat],
+                      })}
                     />
-                    {t("game.display.seatHand", {
-                      seat: seatName(seat),
-                      name: game.players[seat],
-                    })}
-                  </label>
-                ))}
-                <p className="muted small">{t("game.display.visibleHelp")}</p>
-                <div className="row">
-                  <button
-                    className="secondary"
-                    aria-pressed={reveal}
-                    disabled={visible.every(Boolean)}
-                    onClick={() => setReveal((r) => !r)}
-                  >
-                    {reveal ? t("game.display.hide") : t("game.display.reveal")}
-                  </button>
+                  ))}
                 </div>
-                {reveal && <p className="muted small">{t("game.display.revealHelp")}</p>}
+                <p className="text-xs text-tertiary">{t("game.display.visibleHelp")}</p>
+                <Button
+                  color="secondary"
+                  size="sm"
+                  className="self-start"
+                  iconLeading={reveal ? EyeOff : Eye}
+                  aria-pressed={reveal}
+                  isDisabled={!showHands || visible.every(Boolean)}
+                  onPress={() => setReveal((r) => !r)}
+                >
+                  {reveal ? t("game.display.hide") : t("game.display.reveal")}
+                </Button>
+                {reveal && <p className="text-xs text-tertiary">{t("game.display.revealHelp")}</p>}
               </fieldset>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={layout.show_labels ?? true}
-                  onChange={(e) => setLayout({ show_labels: e.target.checked })}
-                />
-                {t("game.display.showLabels")}
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={layout.show_numbers ?? false}
-                  onChange={(e) => setLayout({ show_numbers: e.target.checked })}
-                />
-                {t("game.display.showNumbers")}
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={layout.auto_turns ?? true}
-                  onChange={(e) => setLayout({ auto_turns: e.target.checked })}
-                />
-                {t("game.display.autoTurns")}
-              </label>
-              <p className="muted small">
+              <LayoutCheckbox
+                layout={layout}
+                field="show_labels"
+                label={t("game.display.showLabels")}
+                fallback={true}
+                onChange={setLayout}
+              />
+              <LayoutCheckbox
+                layout={layout}
+                field="show_numbers"
+                label={t("game.display.showNumbers")}
+                fallback={false}
+                onChange={setLayout}
+              />
+              <LayoutCheckbox
+                layout={layout}
+                field="auto_turns"
+                label={t("game.display.autoTurns")}
+                fallback={true}
+                onChange={setLayout}
+              />
+              <p className="text-xs text-tertiary">
                 <Trans i18nKey="game.display.bendHelp" components={{ b: <b /> }} />
                 {layout.forced_turns?.length || layout.no_turns?.length ? (
                   <>
@@ -700,38 +812,61 @@ export function GamePage() {
                       forced: moveList(layout.forced_turns),
                       forbidden: moveList(layout.no_turns),
                     })}{" "}
-                    <button
-                      className="link"
-                      onClick={() => setLayout({ forced_turns: [], no_turns: [] })}
+                    <Button
+                      color="link-color"
+                      size="sm"
+                      className="text-xs"
+                      onPress={() => setLayout({ forced_turns: [], no_turns: [] })}
                     >
                       {t("game.display.clear")}
-                    </button>
+                    </Button>
                   </>
                 ) : null}
               </p>
-              <h4>{t("game.display.export")}</h4>
-              <div className="row">
-                <button
-                  onClick={() =>
-                    svgRef.current && downloadPng(svgRef.current, `${slug}-move-${moveNo}.png`, 3)
-                  }
-                >
-                  {t("game.display.png")}
-                </button>
-                <button
-                  className="secondary"
-                  onClick={() =>
-                    svgRef.current && downloadSvg(svgRef.current, `${slug}-move-${moveNo}.svg`)
-                  }
-                >
-                  {t("game.display.svg")}
-                </button>
+              <div className="flex flex-col gap-2 border-t border-secondary pt-4">
+                <h4 className={sectionTitle}>{t("game.display.export")}</h4>
+                <div className="flex gap-3">
+                  <Button
+                    size="sm"
+                    iconLeading={FileImage}
+                    onPress={() =>
+                      svgRef.current && downloadPng(svgRef.current, `${slug}-move-${moveNo}.png`, 3)
+                    }
+                  >
+                    {t("game.display.png")}
+                  </Button>
+                  <Button
+                    color="secondary"
+                    size="sm"
+                    iconLeading={FileCode}
+                    onPress={() =>
+                      svgRef.current && downloadSvg(svgRef.current, `${slug}-move-${moveNo}.svg`)
+                    }
+                  >
+                    {t("game.display.svg")}
+                  </Button>
+                </div>
+                <p className="text-xs text-tertiary">{t("game.display.exportHelp")}</p>
               </div>
-              <p className="muted small">{t("game.display.exportHelp")}</p>
-            </div>
-          )}
+            </Tabs.Panel>
+          </Tabs>
         </aside>
       </div>
-    </div>
+
+      <ConfirmDialog
+        question={
+          confirmReset
+            ? {
+                title: t("game.play.resetTitle"),
+                message: t("game.play.confirmReset"),
+                confirm: t("game.play.reset"),
+                icon: RotateCcw,
+              }
+            : null
+        }
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => run(() => api.games.reset(game.id))}
+      />
+    </main>
   );
 }

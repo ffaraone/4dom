@@ -8,6 +8,8 @@ import { ALL_VISIBLE, type Visibility } from "../domino/visibility";
 import { DominoTile, Mark, type MarkStyle, TileBack, TileDefs } from "./Tile";
 
 export const PAIR_COLORS = ["#2b4c7e", "#9b2e2e"];
+/** The pair colours for text on the page: lighter in dark mode (styles.css `--pair-*`). */
+export const PAIR_TEXT_COLORS = ["var(--pair-0)", "var(--pair-1)"];
 
 /** Fill colour of the thinking mark per level; N shows no mark. */
 export const THINKING_COLORS: Record<Thinking, string> = {
