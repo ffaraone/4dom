@@ -114,6 +114,34 @@ async def test_layout_can_change_after_moves(admin_client):
     assert r.json()["layout"]["table"] == {"w": 20, "h": 12}
 
 
+async def test_visible_hands_saved_and_validated(admin_client):
+    hidden = [True, False, True, False]
+    r = await admin_client.post(
+        "/api/games", json={"title": "V", "hands": deal(), "layout": {"visible_hands": hidden}}
+    )
+    assert r.status_code == 201
+    gid = r.json()["id"]
+    assert r.json()["layout"]["visible_hands"] == hidden
+    # hiding hands is a display setting: the owner still gets every hand
+    assert all(len(h) == 7 for h in r.json()["hands"])
+
+    await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [3, 0]})
+    r = await admin_client.patch(
+        f"/api/games/{gid}", json={"layout": {"visible_hands": [False] * 4}}
+    )
+    assert r.status_code == 200
+    r = await admin_client.get(f"/api/games/{gid}")
+    assert r.json()["layout"]["visible_hands"] == [False] * 4
+
+    for bad in ([True, False], [1, 0, 1, 0], "all", None):
+        r = await admin_client.patch(f"/api/games/{gid}", json={"layout": {"visible_hands": bad}})
+        assert r.status_code == 422, bad
+    r = await admin_client.post(
+        "/api/games", json={"title": "V", "layout": {"visible_hands": [True] * 3}}
+    )
+    assert r.status_code == 422
+
+
 async def test_thinking_level_recorded_and_editable(admin_client):
     r = await admin_client.post("/api/games", json={"title": "T", "hands": deal()})
     gid = r.json()["id"]

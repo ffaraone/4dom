@@ -64,6 +64,11 @@ export function TileDefs({ unit }: { unit: number }) {
         <stop offset="0.55" stopColor="#f5efdf" />
         <stop offset="1" stopColor="#e9dfc8" />
       </linearGradient>
+      <linearGradient id="tile-back" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#3a4a5e" />
+        <stop offset="0.55" stopColor="#2a3747" />
+        <stop offset="1" stopColor="#1c2633" />
+      </linearGradient>
       <linearGradient id="tile-edge" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#c9bda3" />
         <stop offset="1" stopColor="#8d8168" />
@@ -253,6 +258,63 @@ export const DominoTile = memo(function DominoTile({
           </text>
         </g>
       )}
+    </g>
+  );
+});
+
+export interface TileBackProps {
+  unit: number;
+  cx?: number;
+  cy?: number;
+  angle?: number;
+}
+
+/**
+ * A face-down tile. It carries nothing about the tile it hides (no pips, no title), so a
+ * hidden hand cannot be read from the page or from an exported SVG.
+ */
+export const TileBack = memo(function TileBack({ unit, cx = 0, cy = 0, angle = 0 }: TileBackProps) {
+  const w = unit * 2;
+  const h = unit;
+  const rx = unit * 0.12;
+  return (
+    <g transform={`translate(${cx} ${cy}) rotate(${angle})`} data-tile-back="">
+      <g filter="url(#tile-shadow)">
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={rx} fill="url(#tile-back)" />
+      </g>
+      <rect
+        x={-w / 2 + unit * 0.05}
+        y={-h / 2 + unit * 0.05}
+        width={w - unit * 0.1}
+        height={h - unit * 0.1}
+        rx={rx * 0.7}
+        fill="none"
+        stroke="#fff"
+        strokeOpacity="0.2"
+        strokeWidth={unit * 0.03}
+      />
+      <rect
+        x={-w / 2}
+        y={-h / 2}
+        width={w}
+        height={h}
+        rx={rx}
+        fill="none"
+        stroke="#0e141b"
+        strokeWidth={unit * 0.035}
+      />
+      {/* centre mark */}
+      <rect
+        x={-unit * 0.3}
+        y={-unit * 0.18}
+        width={unit * 0.6}
+        height={unit * 0.36}
+        rx={unit * 0.06}
+        fill="none"
+        stroke="#c9b27a"
+        strokeOpacity="0.7"
+        strokeWidth={unit * 0.04}
+      />
     </g>
   );
 });

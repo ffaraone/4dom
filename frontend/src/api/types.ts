@@ -83,6 +83,8 @@ export interface LayoutSettings {
   auto_turns?: boolean;
   show_numbers?: boolean;
   show_hands?: boolean;
+  /** face up (true) or face down (false) per seat; missing = all face up */
+  visible_hands?: [boolean, boolean, boolean, boolean];
   show_labels?: boolean;
   /** show the S/M/L thinking mark on the tiles */
   show_thinking?: boolean;

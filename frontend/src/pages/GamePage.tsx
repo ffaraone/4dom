@@ -15,10 +15,18 @@ import {
 import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
 import { distinctMoves, endForTile, nearestEnd } from "../domino/play";
 import { downloadPng, downloadSvg } from "../domino/export";
+import {
+  type GameTab,
+  type Visibility,
+  effectiveVisibility,
+  matchPreset,
+  preset,
+  visibleHands,
+} from "../domino/visibility";
 import { errorMessage, translateCode } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 
-type Tab = "setup" | "play" | "display";
+type Tab = GameTab;
 const TABS: Tab[] = ["setup", "play", "display"];
 
 /** Why the game has no state yet (incomplete setup), in the current language. */
@@ -45,6 +53,8 @@ export function GamePage() {
     firstSeat: number;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  /** show every hand on the Display tab for now, without saving (F2.5) */
+  const [reveal, setReveal] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const load = useCallback(async () => {
@@ -62,6 +72,9 @@ export function GamePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // reveal is a moment's look: it ends when the tab or the game changes
+  useEffect(() => setReveal(false), [tab, id]);
 
   const apply = (g: Game) => {
     setGame(g);
@@ -172,6 +185,10 @@ export function GamePage() {
       name: game.players[end === 0 ? (game.first_seat + 2) % 4 : game.first_seat],
     });
   const stateError = stateErrorText(game);
+  const visible = visibleHands(layout);
+  const activePreset = matchPreset(visible);
+  const showHands = layout.show_hands ?? true;
+  const setVisible = (v: Visibility) => setLayout({ visible_hands: v });
   const moveList = (indexes: number[] | undefined) =>
     indexes?.length ? fmt.list(indexes.map((i) => String(i + 1))) : t("game.display.none");
 
@@ -205,6 +222,7 @@ export function GamePage() {
             }
             state={tab === "setup" && moveNo === 0 ? null : state}
             layout={layout}
+            visibility={effectiveVisibility(visible, { tab, reveal })}
             interactive={tab === "play" && state?.status === "playing"}
             selected={selected}
             onSelectTile={pickTile}
@@ -499,6 +517,83 @@ export function GamePage() {
                 />
                 {t("game.display.showHands")}
               </label>
+              <fieldset className="visibility" disabled={!showHands}>
+                <legend>{t("game.display.visibleHands")}</legend>
+                <div className="row wrap">
+                  <button
+                    className={`secondary ${activePreset?.kind === "all" ? "active" : ""}`}
+                    onClick={() => setVisible(preset("all"))}
+                  >
+                    {t("game.display.presets.all")}
+                  </button>
+                  <button
+                    className={`secondary ${activePreset?.kind === "none" ? "active" : ""}`}
+                    onClick={() => setVisible(preset("none"))}
+                  >
+                    {t("game.display.presets.none")}
+                  </button>
+                  <select
+                    aria-label={t("game.display.presets.view")}
+                    value={activePreset?.kind === "seat" ? String(activePreset.seat) : ""}
+                    onChange={(e) =>
+                      e.target.value !== "" && setVisible(preset("seat", Number(e.target.value)))
+                    }
+                  >
+                    <option value="">{t("game.display.presets.view")}</option>
+                    {[0, 1, 2, 3].map((seat) => (
+                      <option key={seat} value={seat}>
+                        {t("game.display.seatHand", {
+                          seat: seatName(seat),
+                          name: game.players[seat],
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={t("game.display.presets.pair")}
+                    value={activePreset?.kind === "pair" ? String(activePreset.seat) : ""}
+                    onChange={(e) =>
+                      e.target.value !== "" && setVisible(preset("pair", Number(e.target.value)))
+                    }
+                  >
+                    <option value="">{t("game.display.presets.pair")}</option>
+                    {[0, 1].map((pair) => (
+                      <option key={pair} value={pair}>
+                        {pairName(pair)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {[0, 1, 2, 3].map((seat) => (
+                  <label key={seat} className="check">
+                    <input
+                      type="checkbox"
+                      checked={visible[seat]}
+                      onChange={(e) => {
+                        const next: Visibility = [...visible];
+                        next[seat] = e.target.checked;
+                        setVisible(next);
+                      }}
+                    />
+                    {t("game.display.seatHand", {
+                      seat: seatName(seat),
+                      name: game.players[seat],
+                    })}
+                  </label>
+                ))}
+                <p className="muted small">{t("game.display.visibleHelp")}</p>
+                <div className="row">
+                  <button
+                    className="secondary"
+                    aria-pressed={reveal}
+                    disabled={visible.every(Boolean)}
+                    onClick={() => setReveal((r) => !r)}
+                  >
+                    {reveal ? t("game.display.hide") : t("game.display.reveal")}
+                  </button>
+                </div>
+                {reveal && <p className="muted small">{t("game.display.revealHelp")}</p>}
+              </fieldset>
               <label className="check">
                 <input
                   type="checkbox"

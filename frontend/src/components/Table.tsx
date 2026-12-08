@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
 import { CALLOUT, DEFAULT_TABLE, layoutLine, placeCallouts } from "../domino/layout";
-import { DominoTile, Mark, type MarkStyle, TileDefs } from "./Tile";
+import { ALL_VISIBLE, type Visibility } from "../domino/visibility";
+import { DominoTile, Mark, type MarkStyle, TileBack, TileDefs } from "./Tile";
 
 export const PAIR_COLORS = ["#2b4c7e", "#9b2e2e"];
 
@@ -54,6 +55,8 @@ export interface TableProps {
   /** px per unit */
   unit?: number;
   interactive?: boolean;
+  /** face up per seat (already resolved for the tab and *reveal*); default: all */
+  visibility?: Visibility;
   selected?: Tile | null;
   onSelectTile?: (tile: Tile | null) => void;
   onPlay?: (tile: Tile, end: 0 | 1) => void;
@@ -87,6 +90,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     layout,
     unit = 40,
     interactive = false,
+    visibility = ALL_VISIBLE,
     selected,
     onSelectTile,
     onPlay,
@@ -368,6 +372,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       {showHands &&
         [0, 1, 2, 3].map((seat) => {
           const hand = [...(hands[seat] ?? [])].sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+          const faceUp = visibility[seat] ?? true;
           const isCurrent = current === seat;
           const lp = labelPos(seat);
           const passCount = passes.filter((p) => p.seat === seat).length;
@@ -380,34 +385,45 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
             .join(" · ");
           return (
             <g key={seat}>
-              {hand.map((tile, i) => {
-                const { x, y, angle } = handTransform(seat, i, hand.length);
-                const playable = isCurrent && legal.some((m) => sameTile(m.tile, tile));
-                const isSel = !!selected && sameTile(selected, tile);
-                const lift = isSel ? unit * 0.3 : 0;
-                const dx = seat === 1 ? -lift : seat === 3 ? lift : 0;
-                const dy = seat === 0 ? -lift : seat === 2 ? lift : 0;
-                return (
-                  <DominoTile
-                    key={tileKey(tile)}
-                    unit={unit}
-                    cx={x + dx}
-                    cy={y + dy}
-                    angle={angle}
-                    left={tile[0]}
-                    right={tile[1]}
-                    highlight={
-                      isSel ? "selected" : interactive && isCurrent && !playable ? "dim" : undefined
-                    }
-                    onClick={
-                      interactive && isCurrent && playable
-                        ? () => onSelectTile?.(isSel ? null : tile)
-                        : undefined
-                    }
-                    title={`${tile[0]}-${tile[1]}`}
-                  />
-                );
-              })}
+              {!faceUp &&
+                hand.map((_, i) => {
+                  // keyed by position: nothing about the hidden tile reaches the DOM
+                  const { x, y, angle } = handTransform(seat, i, hand.length);
+                  return <TileBack key={`back-${i}`} unit={unit} cx={x} cy={y} angle={angle} />;
+                })}
+              {faceUp &&
+                hand.map((tile, i) => {
+                  const { x, y, angle } = handTransform(seat, i, hand.length);
+                  const playable = isCurrent && legal.some((m) => sameTile(m.tile, tile));
+                  const isSel = !!selected && sameTile(selected, tile);
+                  const lift = isSel ? unit * 0.3 : 0;
+                  const dx = seat === 1 ? -lift : seat === 3 ? lift : 0;
+                  const dy = seat === 0 ? -lift : seat === 2 ? lift : 0;
+                  return (
+                    <DominoTile
+                      key={tileKey(tile)}
+                      unit={unit}
+                      cx={x + dx}
+                      cy={y + dy}
+                      angle={angle}
+                      left={tile[0]}
+                      right={tile[1]}
+                      highlight={
+                        isSel
+                          ? "selected"
+                          : interactive && isCurrent && !playable
+                            ? "dim"
+                            : undefined
+                      }
+                      onClick={
+                        interactive && isCurrent && playable
+                          ? () => onSelectTile?.(isSel ? null : tile)
+                          : undefined
+                      }
+                      title={`${tile[0]}-${tile[1]}`}
+                    />
+                  );
+                })}
               {showLabels && (
                 <g transform={`translate(${lp.x} ${lp.y}) rotate(${lp.rotate})`}>
                   <text

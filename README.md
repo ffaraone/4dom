@@ -174,7 +174,8 @@ backend/
 frontend/
   src/pages/        Login, Games, Game (setup / play / display tabs), Admin
   src/components/   Tile, Table (SVG scene), HandEditor
-  src/domino/       layout.ts (table geometry), export.ts (SVG/PNG download)
+  src/domino/       layout.ts (table geometry), export.ts (SVG/PNG download),
+                    visibility.ts (which hands are face up)
   src/i18n/         i18next setup, locales/en.json + es-ES.json, error translation
 docs/               user guide (MkDocs Material, *.es.md in Spanish) and screenshots
 mkdocs.yml          documentation site configuration

@@ -290,6 +290,29 @@ table.list tr.inactive td {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--accent);
 }
+fieldset.visibility {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0.6rem 0;
+  padding: 0.25rem 0.75rem 0.5rem;
+}
+fieldset.visibility legend {
+  font-size: 0.9rem;
+  padding: 0 0.3rem;
+}
+fieldset.visibility:disabled {
+  opacity: 0.5;
+}
+fieldset.visibility .row {
+  margin: 0.5rem 0;
+}
+fieldset.visibility label.check {
+  margin: 0.3rem 0;
+}
+button.secondary.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .tab-body {
   padding: 1rem;
   max-height: calc(100vh - 8rem);

@@ -116,6 +116,18 @@
       "tableWidth": "Table width (tile widths): {{value}}",
       "tableHeight": "Table height: {{value}}",
       "showHands": "show hands around the table",
+      "visibleHands": "Visible hands",
+      "presets": {
+        "all": "all",
+        "none": "none",
+        "view": "view of…",
+        "pair": "pair…"
+      },
+      "seatHand": "{{seat}} ({{name}})",
+      "visibleHelp": "Hidden hands are drawn face down, here and in the exports. The setup and play tabs always show every hand.",
+      "reveal": "Reveal all hands",
+      "hide": "Hide them again",
+      "revealHelp": "Not saved. While the hands are revealed, the exports show them too.",
       "showLabels": "show player names",
       "showNumbers": "number the tiles in order of play",
       "autoTurns": "bend the line automatically at the edge (counter-clockwise)",

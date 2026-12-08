@@ -116,6 +116,18 @@
       "tableWidth": "Ancho de la mesa (en fichas): {{value}}",
       "tableHeight": "Alto de la mesa: {{value}}",
       "showHands": "mostrar las manos alrededor de la mesa",
+      "visibleHands": "Manos visibles",
+      "presets": {
+        "all": "todas",
+        "none": "ninguna",
+        "view": "vista de…",
+        "pair": "pareja…"
+      },
+      "seatHand": "{{seat}} ({{name}})",
+      "visibleHelp": "Las manos ocultas se dibujan boca abajo, aquí y en las exportaciones. Las pestañas de preparación y juego muestran siempre todas las manos.",
+      "reveal": "Mostrar todas las manos",
+      "hide": "Volver a ocultarlas",
+      "revealHelp": "No se guarda. Mientras las manos estén a la vista, las exportaciones también las muestran.",
       "showLabels": "mostrar los nombres de los jugadores",
       "showNumbers": "numerar las fichas en orden de juego",
       "autoTurns": "doblar la línea automáticamente en el borde (en sentido antihorario)",

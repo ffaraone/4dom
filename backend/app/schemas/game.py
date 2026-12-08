@@ -13,6 +13,15 @@ def _tiles(values: list[TileIn]) -> list[list[int]]:
     return [list(parse_tile(v)) for v in values]
 
 
+def _check_layout(layout: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Layout keys are free-form, except the few the UI relies on."""
+    if layout is not None and "visible_hands" in layout:
+        v = layout["visible_hands"]
+        if not (isinstance(v, list) and len(v) == 4 and all(type(x) is bool for x in v)):
+            raise ValueError("visible_hands must be a list of four booleans")
+    return layout
+
+
 class RulesIn(BaseModel):
     blocked_tie: Literal["starter_pair", "last_player_pair", "tie"] = "starter_pair"
     enforce_pass: bool = True
@@ -34,6 +43,11 @@ class GameCreate(BaseModel):
     def normalise_hands(cls, hands: list[list[TileIn]]) -> list[list[int]]:
         return [_tiles(h) for h in hands]  # type: ignore[return-value]
 
+    @field_validator("layout")
+    @classmethod
+    def check_layout(cls, layout: dict[str, Any]) -> dict[str, Any]:
+        return _check_layout(layout) or {}
+
 
 class GameUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -47,6 +61,11 @@ class GameUpdate(BaseModel):
     @classmethod
     def normalise_hands(cls, hands: list[list[TileIn]] | None):
         return None if hands is None else [_tiles(h) for h in hands]
+
+    @field_validator("layout")
+    @classmethod
+    def check_layout(cls, layout: dict[str, Any] | None) -> dict[str, Any] | None:
+        return _check_layout(layout)
 
 
 Thinking = Literal["N", "S", "M", "L"]

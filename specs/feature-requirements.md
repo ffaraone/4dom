@@ -76,7 +76,7 @@ The user picks, for each of the four seats, whether that player's hand is shown 
 
 - Hiding east shows seven tile backs at east, and their count drops as east plays.
 - The setting is saved with the game and appears the same after reload and in exports.
-- Recording moves on the Play tab still works when hands are hidden: the current player's legal tiles stay selectable (see open questions).
+- Recording moves on the Play tab still works when hands are hidden: the Play tab always shows every hand.
 
 ## F3 — Replay with playback controls
 
@@ -321,7 +321,7 @@ Arrows point from a feature to the ones that build on it.
 ## Open questions
 
 - [ ] Which scoring and match rules apply (target 100 or 200 points, how blocked hands are counted)? Needed for F3.9 and F5.6.
-- [ ] Can hands be hidden while a hand is being recorded on the Play tab, or only on the Display tab? (F2)
+- [x] Can hands be hidden while a hand is being recorded on the Play tab, or only on the Display tab? (F2) — Only on the Display tab: Setup and Play always show every hand (see [F2 design](design/F2-tile-visibility.md#decisions)).
 - [ ] Video: record in the browser and convert, or render on the server? (F4)
 - [ ] Are videos and session recordings kept on the server, and for how long? (F4.13, F7.14)
 - [ ] Which language model turns coaching words into lessons, and who pays for its use? (F6.2)

@@ -34,7 +34,7 @@ it as SVG/PNG.
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
 | `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`                    |
-| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG)               |
+| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands) |
 | `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
@@ -109,14 +109,17 @@ hygiene).
   file (SQLite tests use `create_all`, Postgres uses Alembic, so both must work). Never edit an
   applied migration.
 - **API changes**: update `schemas/`, `frontend/src/api/types.ts` + `client.ts`, the API table
-  in `README.md`, and the user guide if behaviour visible to users changes.
+  in `README.md`, and the user guide if behaviour visible to users changes (only when requested, see **Docs**).
 - **Tests**: engine rules go in `test_engine.py` (pure, fast). Endpoints go in `test_api.py`
   through the `client` / `admin_client` fixtures. Geometry goes in `frontend/src/domino/layout.test.ts`.
   Add a test with every bug fix.
 - **Settings**: new settings go in `core/config.py` with the `FOURDOM_` prefix and in `.env.example`.
   Never commit `.env` or secrets.
-- **Docs**: user-facing changes need an update in `docs/` (keep `mkdocs build --strict`
-  green). Each page has a Spanish twin (`page.es.md`, mkdocs-static-i18n); update both.
+- **Docs**: change `docs/` (the user guide) and `docs/screenshots/` **only when the user
+  explicitly asks**, normally once a feature is ready. Until then, do not edit the guide, do
+  not run `make screenshots`, and do not change the seed data just for screenshots. Mention
+  in your summary which pages will need an update. When asked, keep `mkdocs build --strict`
+  green. Each page has a Spanish twin (`page.es.md`, mkdocs-static-i18n); update both.
   Screenshots live in `docs/screenshots/` (English) and `docs/screenshots/es/` and are made by
   `make screenshots` from the `make seed` demo data.
 
