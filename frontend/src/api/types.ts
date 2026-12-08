@@ -24,6 +24,23 @@ export interface User {
   has_password: boolean;
   /** null: not chosen yet, the UI follows the browser */
   language: Language | null;
+  /** null: the default replay settings (see domino/playback.ts) */
+  replay: ReplaySettings | null;
+}
+
+/** Replay playback speeds (F3.2). Mirrors `ReplaySettings.speed` in backend/app/schemas/user.py. */
+export const SPEEDS = [0.5, 1, 1.5, 2, 4] as const;
+export type Speed = (typeof SPEEDS)[number];
+
+/** How a replay is paced (F3.3); stored on the user. */
+export interface ReplaySettings {
+  /** pause before a move at 1x, in seconds, per thinking level (0-30) */
+  durations: Record<Thinking, number>;
+  /** every move waits durations.N */
+  uniform: boolean;
+  /** seconds a tile takes to reach its place, or a pass is shown, at 1x (0.2-3) */
+  move_time: number;
+  speed: Speed;
 }
 
 export interface PlacedTile {

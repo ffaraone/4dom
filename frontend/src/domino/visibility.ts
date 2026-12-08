@@ -47,16 +47,17 @@ export function matchPreset(v: Visibility): { kind: Preset; seat?: number } | nu
   return null;
 }
 
-export type GameTab = "setup" | "play" | "display";
+export type GameTab = "setup" | "play" | "display" | "replay";
 
 /**
  * What the table draws. Setup and Play record the hand, so they always show every hand;
- * the Display tab (and so the exports) follows the saved setting unless *reveal* is on.
+ * the Display tab (and so the exports) and the Replay tab follow the saved setting unless
+ * *reveal* is on.
  */
 export function effectiveVisibility(
   v: Visibility,
   opts: { tab: GameTab; reveal: boolean },
 ): Visibility {
-  if (opts.tab !== "display" || opts.reveal) return [...ALL_VISIBLE];
+  if ((opts.tab !== "display" && opts.tab !== "replay") || opts.reveal) return [...ALL_VISIBLE];
   return [...v];
 }

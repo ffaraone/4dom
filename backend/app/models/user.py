@@ -1,8 +1,9 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -27,6 +28,8 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # UI language (app.core.i18n.SUPPORTED_LANGUAGES); None until the user picks one
     language: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # replay settings (schemas.user.ReplaySettings); None = the defaults
+    replay: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(

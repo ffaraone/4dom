@@ -64,7 +64,8 @@
     "tabs": {
       "setup": "preparación",
       "play": "juego",
-      "display": "presentación"
+      "display": "presentación",
+      "replay": "repetición"
     },
     "pair": "{{a}} y {{b}}",
     "towards": "hacia {{name}}",
@@ -139,6 +140,33 @@
       "png": "PNG (3×)",
       "svg": "SVG",
       "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla."
+    },
+    "replay": {
+      "controls": "Controles de la repetición",
+      "start": "Ir al principio",
+      "stepBack": "Jugada anterior",
+      "play": "Reproducir",
+      "pause": "Pausa",
+      "stepForward": "Jugada siguiente",
+      "end": "Ir al final",
+      "scrubber": "Jugada",
+      "position": "Jugada {{position}} de {{total}}",
+      "tick": "{{n}}. {{move}}",
+      "thinking": "{{name}} está pensando",
+      "secondsLeft": "{{seconds}} s",
+      "opens": "{{name}} sale con el {{tile}}",
+      "plays": "{{name}} juega el {{tile}} hacia {{towards}}",
+      "passes": "{{name}} pasa",
+      "speed": "Velocidad",
+      "speedValue": "{{speed}}×",
+      "uniform": "ritmo uniforme (sin tener en cuenta el tiempo de reflexión)",
+      "timing": "Tiempos",
+      "durationsHelp": "Pausa antes de cada jugada a 1×, en segundos, según el tiempo de reflexión. Con ritmo uniforme todas las jugadas esperan el tiempo de N.",
+      "moveTime": "Tiempo de la jugada (s)",
+      "resetTiming": "Volver a los valores por defecto",
+      "copyLink": "Copiar el enlace a esta jugada",
+      "linkCopied": "Enlace copiado",
+      "keys": "Teclas: espacio reproducir/pausa · ←/→ jugada · Inicio/Fin principio/final · R mostrar todas las manos"
     }
   },
   "hand": {
@@ -154,7 +182,8 @@
     "passed_one": "pasó ×{{count}}",
     "passed_other": "pasó ×{{count}}",
     "thinkingTime": "tiempo de reflexión",
-    "bendHint": "(haz clic para forzar/quitar un giro aquí)"
+    "bendHint": "(haz clic para forzar/quitar un giro aquí)",
+    "pass": "paso"
   },
   "admin": {
     "title": "Administración · cuentas",

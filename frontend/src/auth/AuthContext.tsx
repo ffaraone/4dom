@@ -1,6 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { api, ApiError } from "../api/client";
-import type { Language, User } from "../api/types";
+import type { Language, ReplaySettings, User } from "../api/types";
 import { applyLanguage, matchLanguage } from "../i18n";
 
 interface AuthValue {
@@ -11,7 +19,12 @@ interface AuthValue {
   refresh: () => Promise<void>;
   /** Show the UI in `lang`; when signed in, also save it on the account. */
   setLanguage: (lang: Language) => Promise<void>;
+  /** Use `replay` at once and save it on the account shortly after (F3.3). */
+  setReplay: (replay: ReplaySettings) => void;
 }
+
+/** Wait this long after the last change before saving the replay settings. */
+const SAVE_DELAY_MS = 500;
 
 /** The account's language wins over the device's once the user has chosen one. */
 function adopt(user: User): User {
@@ -58,8 +71,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const setReplay = useCallback((replay: ReplaySettings) => {
+    setUser((u) => (u ? { ...u, replay } : u));
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      api.auth.updateMe({ replay }).catch((e) => console.error("saving replay settings", e));
+    }, SAVE_DELAY_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, setLanguage }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh, setLanguage, setReplay }}>
       {children}
     </AuthContext.Provider>
   );

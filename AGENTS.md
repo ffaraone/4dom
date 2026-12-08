@@ -34,7 +34,7 @@ it as SVG/PNG.
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
 | `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`                    |
-| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands) |
+| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
 | `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
@@ -112,6 +112,8 @@ hygiene).
   in `README.md`, and the user guide if behaviour visible to users changes (only when requested, see **Docs**).
 - **Tests**: engine rules go in `test_engine.py` (pure, fast). Endpoints go in `test_api.py`
   through the `client` / `admin_client` fixtures. Geometry goes in `frontend/src/domino/layout.test.ts`.
+  The replay timeline is checked against the engine through `frontend/src/domino/replay-fixture.json`:
+  after an engine or `state_to_dict` change, run `uv run python scripts/export_replay_fixture.py`.
   Add a test with every bug fix.
 - **Settings**: new settings go in `core/config.py` with the `FOURDOM_` prefix and in `.env.example`.
   Never commit `.env` or secrets.

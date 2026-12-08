@@ -515,3 +515,19 @@ export function placeCallouts(line: LineLayout, indices: number[]): Callout[] {
   }
   return placed;
 }
+
+const layoutCache = new WeakMap<PlacedTile[], WeakMap<LayoutSettings, LineLayout>>();
+
+/**
+ * `layoutLine`, remembered per `placed` array and settings object. The replay keeps one
+ * `placed` array per position, so stepping back and forth, and laying out the next position
+ * ahead of time, cost one layout per position.
+ */
+export function cachedLayoutLine(placed: PlacedTile[], settings: LayoutSettings): LineLayout {
+  if (placed.length === 0) return layoutLine(placed, settings);
+  let bySettings = layoutCache.get(placed);
+  if (!bySettings) layoutCache.set(placed, (bySettings = new WeakMap()));
+  let line = bySettings.get(settings);
+  if (!line) bySettings.set(settings, (line = layoutLine(placed, settings)));
+  return line;
+}

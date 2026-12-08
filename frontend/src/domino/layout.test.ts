@@ -3,6 +3,7 @@ import type { PlacedTile } from "../api/types";
 import {
   CALLOUT,
   type LineLayout,
+  cachedLayoutLine,
   layoutLine,
   placeCallouts,
   rotateCCW,
@@ -321,5 +322,18 @@ describe("whole hands", () => {
     expect(brokenInvariant(line, hand)).toBeNull();
     expect(line.scale).toBe(1);
     expect(line.tiles[3].turned).toBe(false);
+  });
+});
+
+describe("cachedLayoutLine", () => {
+  it("lays out once per placed array and settings, like layoutLine", () => {
+    const moves = [placed(0, 0, [6, 3], 0, 3, 6, true), placed(1, 1, [6, 2], 0, 6, 2)];
+    const settings = {};
+    const first = cachedLayoutLine(moves, settings);
+    expect(first).toEqual(layoutLine(moves, settings));
+    expect(cachedLayoutLine(moves, settings)).toBe(first);
+    // another settings object, or another array with the same tiles, is laid out again
+    expect(cachedLayoutLine(moves, { table: { w: 30, h: 14 } })).not.toBe(first);
+    expect(cachedLayoutLine([...moves], settings)).not.toBe(first);
   });
 });

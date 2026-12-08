@@ -97,6 +97,8 @@ async def me(user: CurrentUser) -> UserOut:
 async def update_me(payload: MeUpdate, db: DB, user: CurrentUser) -> UserOut:
     if "language" in payload.model_fields_set:
         user.language = payload.language
+    if "replay" in payload.model_fields_set:
+        user.replay = payload.replay.model_dump() if payload.replay else None
     await db.commit()
     await db.refresh(user)
     return user_out(user)

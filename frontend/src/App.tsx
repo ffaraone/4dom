@@ -46,6 +46,7 @@ export default function App() {
           <Route element={<Shell />}>
             <Route path="/" element={<GamesPage />} />
             <Route path="/games/:id" element={<GamePage />} />
+            <Route path="/games/:id/:tab" element={<GamePage />} />
             <Route path="/admin" element={<AdminOnly />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

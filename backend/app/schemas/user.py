@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -21,6 +22,34 @@ def _lower(value: str | None) -> str | None:
     return value.lower() if value else None
 
 
+def _seconds():  # noqa: ANN201 - pydantic FieldInfo
+    return Field(ge=0, le=30, description="seconds at 1x")
+
+
+class ReplayDurations(BaseModel):
+    """Pause before a move at 1x, per thinking level (see engine.THINKING_LEVELS)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    N: float = _seconds()
+    S: float = _seconds()
+    M: float = _seconds()
+    L: float = _seconds()
+
+
+class ReplaySettings(BaseModel):
+    """How a replay is paced (F3). Mirrored in frontend/src/domino/playback.ts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    durations: ReplayDurations = ReplayDurations(N=1, S=2, M=4, L=8)
+    # every move waits durations.N
+    uniform: bool = False
+    # seconds a tile takes to reach its place (and a pass is shown), at 1x
+    move_time: float = Field(default=0.6, ge=0.2, le=3)
+    speed: Literal[0.5, 1, 1.5, 2, 4] = 1
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -34,6 +63,7 @@ class UserOut(BaseModel):
     created_at: datetime
     has_password: bool = False
     language: Language | None = None
+    replay: ReplaySettings | None = None
 
 
 class UserCreate(BaseModel):
@@ -59,9 +89,13 @@ class UserUpdate(BaseModel):
 
 
 class MeUpdate(BaseModel):
-    """What users may change on their own account. ``language: null`` follows the browser."""
+    """What users may change on their own account.
+
+    ``language: null`` follows the browser; ``replay: null`` goes back to the defaults.
+    """
 
     language: Language | None = None
+    replay: ReplaySettings | None = None
 
 
 class LoginRequest(BaseModel):

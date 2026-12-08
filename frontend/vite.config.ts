@@ -1,8 +1,27 @@
-import { defineConfig } from "vite";
+import { type Plugin, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+/**
+ * Keep the dev server's live-reload WebSocket busy. Vite sends nothing on an idle socket, and
+ * a reverse proxy in front of the dev server (e.g. one with a 30 s idle timeout) closes it.
+ * The Vite client then waits for the server and reloads the page, which throws away
+ * anything not saved yet, such as the hands being entered on the Setup tab.
+ */
+const KEEPALIVE_MS = 20_000;
+function hmrKeepalive(): Plugin {
+  return {
+    name: "fourdom-hmr-keepalive",
+    apply: "serve",
+    configureServer(server) {
+      const timer = setInterval(() => server.ws.send("fourdom:keepalive", {}), KEEPALIVE_MS);
+      timer.unref();
+      server.httpServer?.on("close", () => clearInterval(timer));
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), hmrKeepalive()],
   server: {
     port: 5173,
     host: true,

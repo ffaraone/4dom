@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
-import type { Game, LayoutSettings, Thinking, Tile } from "../api/types";
+import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, THINKING_LEVELS, pairOf, sameTile, tileKey } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { HandEditor } from "../components/HandEditor";
+import { ReplayPanel } from "../components/ReplayPanel";
+import { ResultSummary } from "../components/ResultSummary";
 import {
   DominoTable,
   PAIR_COLORS,
+  type ReplayOverlay,
   THEMES,
   THINKING_COLORS,
   type ThemeName,
 } from "../components/Table";
-import { DEFAULT_TABLE, layoutLine } from "../domino/layout";
+import { DEFAULT_TABLE, cachedLayoutLine, layoutLine } from "../domino/layout";
 import { distinctMoves, endForTile, nearestEnd } from "../domino/play";
 import { downloadPng, downloadSvg } from "../domino/export";
+import { buildTimeline, parsePosition, replaySettings } from "../domino/playback";
+import { flightSlot, snapshots } from "../domino/timeline";
+import { useReplayClock } from "../domino/useReplayClock";
 import {
   type GameTab,
   type Visibility,
@@ -27,7 +34,8 @@ import { errorMessage, translateCode } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 
 type Tab = GameTab;
-const TABS: Tab[] = ["setup", "play", "display"];
+const TABS: Tab[] = ["setup", "play", "display", "replay"];
+const isTab = (name: string | undefined): name is Tab => TABS.includes(name as Tab);
 
 /** Why the game has no state yet (incomplete setup), in the current language. */
 function stateErrorText(game: Game): string | null {
@@ -41,10 +49,17 @@ function stateErrorText(game: Game): string | null {
 export function GamePage() {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const { id = "" } = useParams();
+  const { id = "", tab: tabParam } = useParams();
+  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
+  const { user, setReplay } = useAuth();
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [tab, setTab] = useState<Tab>("setup");
+  /** the tab when the URL names none: Play once the hand has moves */
+  const [defaultTab, setDefaultTab] = useState<Tab>("setup");
+  const tab: Tab = isTab(tabParam) ? tabParam : defaultTab;
+  // the tab is in the URL (/games/:id/replay?move=12); a tab change is not a history step
+  const setTab = (name: Tab) => navigate(`/games/${id}/${name}`, { replace: true });
   const [selected, setSelected] = useState<Tile | null>(null);
   const [thinking, setThinking] = useState<Thinking>("N");
   const [draft, setDraft] = useState<{
@@ -62,8 +77,7 @@ export function GamePage() {
       const g = await api.games.get(id);
       setGame(g);
       setDraft({ hands: g.hands, players: g.players, firstSeat: g.first_seat });
-      if (g.moves.length > 0 || g.state?.status === "playing")
-        setTab((t) => (t === "setup" ? "play" : t));
+      if (g.moves.length > 0 || g.state?.status === "playing") setDefaultTab("play");
     } catch (e) {
       setError(e);
     }
@@ -75,6 +89,44 @@ export function GamePage() {
 
   // reveal is a moment's look: it ends when the tab or the game changes
   useEffect(() => setReveal(false), [tab, id]);
+
+  // replay (F3): one snapshot per position, a timeline and a clock over it
+  const settings = useMemo(() => replaySettings(user?.replay), [user?.replay]);
+  const moves = game?.moves;
+  const timeline = useMemo(() => buildTimeline(moves ?? [], settings), [moves, settings]);
+  const snaps = useMemo(() => (game ? snapshots(game) : []), [game]);
+  const clock = useReplayClock(timeline);
+  const { pause, goTo } = clock;
+  const { position } = clock.frame;
+
+  // the first time the replay is shown for this game, open it at ?move= (F3.8)
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (tab !== "replay" || !game || opened.current === game.id) return;
+    opened.current = game.id;
+    goTo(parsePosition(search.get("move"), game.moves.length));
+  }, [tab, game, search, goTo]);
+
+  // ?move= follows the position while paused, so the address can be shared
+  useEffect(() => {
+    if (tab !== "replay" || clock.playing || opened.current !== id) return;
+    if (search.get("move") !== String(position))
+      setSearch({ move: String(position) }, { replace: true });
+  }, [tab, clock.playing, position, search, setSearch, id]);
+
+  // while a player thinks, lay out the table after their move, so it is ready when it lands
+  const nextPlaced = tab === "replay" ? snaps[position + 1]?.placed : undefined;
+  const gameLayout = game?.layout;
+  useEffect(() => {
+    if (!nextPlaced || !gameLayout) return;
+    const id = setTimeout(() => cachedLayoutLine(nextPlaced, gameLayout), 0);
+    return () => clearTimeout(id);
+  }, [nextPlaced, gameLayout]);
+
+  // playback stops when the replay is not on screen
+  useEffect(() => {
+    if (tab !== "replay") pause();
+  }, [tab, pause]);
 
   const apply = (g: Game) => {
     setGame(g);
@@ -189,6 +241,37 @@ export function GamePage() {
   const activePreset = matchPreset(visible);
   const showHands = layout.show_hands ?? true;
   const setVisible = (v: Visibility) => setLayout({ visible_hands: v });
+  const visibility = effectiveVisibility(visible, { tab, reveal });
+
+  // what the Replay tab draws: the snapshot, and the move being made over it
+  let replayState: GameState | null = null;
+  let overlay: ReplayOverlay | undefined;
+  if (tab === "replay") {
+    const seg = clock.frame.segment;
+    replayState = snaps[position] ?? null;
+    if (seg && replayState) {
+      const m = game.moves[seg.move];
+      if (seg.phase === "think") overlay = { thinking: { seat: m.seat } };
+      else if (snaps[position + 1]) {
+        // the table after the move, with the mover still marked as the one to play
+        replayState = { ...snaps[position + 1]!, current_seat: m.seat };
+        const len = seg.end - seg.start;
+        overlay = m.tile
+          ? {
+              flying: {
+                index: seg.move,
+                seat: m.seat,
+                ...flightSlot(snaps[position]!.hands[m.seat], m.tile, visibility[m.seat]),
+                duration: len,
+                elapsed: clock.frame.progress * len,
+                paused: !clock.playing,
+                id: clock.version,
+              },
+            }
+          : { pass: { seat: m.seat } };
+      }
+    }
+  }
   const moveList = (indexes: number[] | undefined) =>
     indexes?.length ? fmt.list(indexes.map((i) => String(i + 1))) : t("game.display.none");
 
@@ -220,9 +303,10 @@ export function GamePage() {
                 ? { ...game, hands: draft.hands, players: draft.players }
                 : game
             }
-            state={tab === "setup" && moveNo === 0 ? null : state}
+            state={tab === "replay" ? replayState : tab === "setup" && moveNo === 0 ? null : state}
             layout={layout}
-            visibility={effectiveVisibility(visible, { tab, reveal })}
+            visibility={visibility}
+            replay={overlay}
             interactive={tab === "play" && state?.status === "playing"}
             selected={selected}
             onSelectTile={pickTile}
@@ -307,34 +391,7 @@ export function GamePage() {
               {!state ? (
                 <p className="warn">{t("game.play.completeSetup", { reason: stateError })}</p>
               ) : state.status === "finished" && state.result ? (
-                <div className="result">
-                  <h3>
-                    {state.result.kind === "domino"
-                      ? t("game.result.domino")
-                      : t("game.result.blocked")}
-                  </h3>
-                  <p>
-                    {state.result.winner_pair === null
-                      ? t("game.result.tie")
-                      : state.result.winner_seat !== null
-                        ? t("game.result.winWentOut", {
-                            pair: pairName(state.result.winner_pair),
-                            count: state.result.points,
-                            player: game.players[state.result.winner_seat],
-                          })
-                        : t("game.result.win", {
-                            pair: pairName(state.result.winner_pair),
-                            count: state.result.points,
-                          })}
-                  </p>
-                  <ul className="muted small">
-                    {state.result.pips_per_seat.map((p, s) => (
-                      <li key={s}>
-                        {t("game.result.pipsLeft", { player: game.players[s], count: p })}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <ResultSummary result={state.result} players={game.players} />
               ) : (
                 <>
                   <p>
@@ -473,6 +530,22 @@ export function GamePage() {
               </ol>
             </div>
           )}
+
+          {tab === "replay" &&
+            (state ? (
+              <ReplayPanel
+                game={game}
+                clock={clock}
+                settings={settings}
+                onSettings={setReplay}
+                reveal={visible.every(Boolean) || !showHands ? null : reveal}
+                onReveal={() => setReveal((r) => !r)}
+              />
+            ) : (
+              <div className="tab-body">
+                <p className="warn">{t("game.play.completeSetup", { reason: stateError })}</p>
+              </div>
+            ))}
 
           {tab === "display" && (
             <div className="tab-body">

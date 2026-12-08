@@ -307,3 +307,53 @@ async def test_language_requires_login(client):
     r = await client.patch("/api/auth/me", json={"language": "en"})
     assert r.status_code == 401
     assert r.json()["detail"]["code"] == "auth.not_authenticated"
+
+
+REPLAY = {
+    "durations": {"N": 0.5, "S": 1.5, "M": 3, "L": 10},
+    "uniform": True,
+    "move_time": 1.2,
+    "speed": 1.5,
+}
+
+
+async def test_user_replay_settings(admin_client):
+    r = await admin_client.get("/api/auth/me")
+    assert r.json()["replay"] is None
+
+    r = await admin_client.patch("/api/auth/me", json={"replay": REPLAY})
+    assert r.status_code == 200, r.text
+    assert r.json()["replay"] == REPLAY
+    assert (await admin_client.get("/api/auth/me")).json()["replay"] == REPLAY
+
+    # changing the language leaves the replay settings alone, and the other way round
+    r = await admin_client.patch("/api/auth/me", json={"language": "es-ES"})
+    assert r.json()["replay"] == REPLAY
+    r = await admin_client.patch("/api/auth/me", json={"replay": {**REPLAY, "speed": 4}})
+    assert r.json()["language"] == "es-ES"
+    assert r.json()["replay"]["speed"] == 4
+
+    bad = [
+        {**REPLAY, "durations": {"N": 1, "S": 2, "M": 4}},  # a level is missing
+        {**REPLAY, "durations": {**REPLAY["durations"], "L": -1}},
+        {**REPLAY, "durations": {**REPLAY["durations"], "L": 31}},
+        {**REPLAY, "durations": {**REPLAY["durations"], "X": 1}},
+        {**REPLAY, "move_time": 0.1},
+        {**REPLAY, "move_time": 3.5},
+        {**REPLAY, "speed": 3},
+        {**REPLAY, "colour": "red"},
+    ]
+    for payload in bad:
+        r = await admin_client.patch("/api/auth/me", json={"replay": payload})
+        assert r.status_code == 422, payload
+
+    # missing keys take the defaults; null goes back to the defaults
+    r = await admin_client.patch("/api/auth/me", json={"replay": {"speed": 2}})
+    assert r.json()["replay"] == {
+        "durations": {"N": 1, "S": 2, "M": 4, "L": 8},
+        "uniform": False,
+        "move_time": 0.6,
+        "speed": 2,
+    }
+    r = await admin_client.patch("/api/auth/me", json={"replay": None})
+    assert r.json()["replay"] is None

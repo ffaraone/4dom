@@ -189,7 +189,7 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/auth/login              | e-mail or username + password (sets the cookie) |
 | GET              | /api/auth/{provider}/login   | start a Google/GitHub login                     |
 | GET              | /api/auth/me                 | current user                                    |
-| PATCH            | /api/auth/me                 | change your own settings: `{language}`          |
+| PATCH            | /api/auth/me                 | change your own settings: `{language, replay}`  |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list / create games                             |

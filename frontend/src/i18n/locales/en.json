@@ -64,7 +64,8 @@
     "tabs": {
       "setup": "setup",
       "play": "play",
-      "display": "display"
+      "display": "display",
+      "replay": "replay"
     },
     "pair": "{{a}} & {{b}}",
     "towards": "towards {{name}}",
@@ -139,6 +140,33 @@
       "png": "PNG (3×)",
       "svg": "SVG",
       "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size."
+    },
+    "replay": {
+      "controls": "Replay controls",
+      "start": "Go to start",
+      "stepBack": "Step back",
+      "play": "Play",
+      "pause": "Pause",
+      "stepForward": "Step forward",
+      "end": "Go to end",
+      "scrubber": "Move",
+      "position": "Move {{position}} of {{total}}",
+      "tick": "{{n}}. {{move}}",
+      "thinking": "{{name}} is thinking",
+      "secondsLeft": "{{seconds}} s",
+      "opens": "{{name}} opens with {{tile}}",
+      "plays": "{{name}} plays {{tile}} towards {{towards}}",
+      "passes": "{{name}} passes",
+      "speed": "Speed",
+      "speedValue": "{{speed}}×",
+      "uniform": "uniform pace (ignore the thinking time)",
+      "timing": "Timing",
+      "durationsHelp": "Pause before a move at 1×, in seconds, per thinking level. With uniform pace every move waits the N time.",
+      "moveTime": "Move time (s)",
+      "resetTiming": "Reset to defaults",
+      "copyLink": "Copy link to this move",
+      "linkCopied": "Link copied",
+      "keys": "Keys: space play/pause · ←/→ step · Home/End start/end · R show all hands"
     }
   },
   "hand": {
@@ -154,7 +182,8 @@
     "passed_one": "passed ×{{count}}",
     "passed_other": "passed ×{{count}}",
     "thinkingTime": "thinking time",
-    "bendHint": "(click to force/undo a turn here)"
+    "bendHint": "(click to force/undo a turn here)",
+    "pass": "pass"
   },
   "admin": {
     "title": "Backoffice · accounts",

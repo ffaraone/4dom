@@ -251,13 +251,23 @@ table.list tr.inactive td {
 }
 .game-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-columns: minmax(0, 1fr) 440px;
   gap: 1.25rem;
   align-items: start;
 }
+/* narrow screens: the table above the panel (the panel no longer sticks over it) */
 @media (max-width: 1100px) {
   .game-body {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .game-body .panel {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .tabs button {
+    padding: 0.6rem 0.25rem;
+    font-size: 0.85rem;
   }
 }
 .board {
@@ -348,9 +358,6 @@ button.secondary.active {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.game-body {
-  grid-template-columns: minmax(0, 1fr) 440px;
 }
 .pair-dot {
   display: inline-block;
@@ -471,4 +478,139 @@ button.secondary.active {
 .tlevel.on {
   color: #1b1b1b;
   border-color: transparent;
+}
+
+/* replay (F3) */
+.replay .transport {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
+.replay .transport button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.4rem;
+  padding: 0.4rem 0.5rem;
+}
+.replay .scrubber input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.replay .ticks {
+  display: flex;
+  gap: 1px;
+  margin: 0.15rem 0 0.25rem;
+}
+.replay .tick {
+  flex: 1;
+  min-width: 0;
+  height: 0.9rem;
+  padding: 0;
+  border: 1px solid var(--pair);
+  border-radius: 2px;
+  background: transparent;
+  opacity: 0.55;
+  position: relative;
+}
+.replay .tick.done {
+  background: var(--pair);
+  opacity: 1;
+}
+.replay .tick.pass {
+  border-style: dashed;
+  background: transparent;
+}
+.replay .tick .dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1px solid #1b1b1b;
+}
+.replay .now {
+  min-height: 3.4rem;
+  margin: 0.5rem 0;
+}
+.replay .now p {
+  margin: 0.2rem 0;
+}
+.replay .tlevel.on {
+  color: #1b1b1b;
+}
+.replay .countdown {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.replay .countdown .bar {
+  flex: 1;
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.replay .countdown .fill {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  animation-name: replay-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes replay-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.replay .seg button {
+  font-size: 0.85rem;
+}
+.replay details.timing {
+  margin: 0.6rem 0;
+}
+.replay details.timing summary {
+  cursor: pointer;
+}
+.replay .durations {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 0.75rem;
+  margin: 0.4rem 0;
+}
+.replay .durations label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+.replay .durations input {
+  width: 100%;
+}
+/* the label of the player who is thinking, on the table */
+.replay-thinking {
+  animation: replay-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes replay-pulse {
+  from {
+    fill-opacity: 0.15;
+  }
+  to {
+    fill-opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .replay .countdown .bar {
+    display: none;
+  }
+  .replay-thinking {
+    animation: none;
+  }
 }

@@ -89,4 +89,9 @@ describe("effectiveVisibility", () => {
   it("reveal shows every hand on display", () => {
     expect(effectiveVisibility(hidden, { tab: "display", reveal: true })).toEqual(ALL_VISIBLE);
   });
+
+  it("replay follows the setting, and reveal shows every hand (F3.7)", () => {
+    expect(effectiveVisibility(hidden, { tab: "replay", reveal: false })).toEqual(hidden);
+    expect(effectiveVisibility(hidden, { tab: "replay", reveal: true })).toEqual(ALL_VISIBLE);
+  });
 });

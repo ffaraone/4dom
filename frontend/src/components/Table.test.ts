@@ -61,3 +61,39 @@ describe("DominoTable hand visibility", () => {
     expect(backs(svg)).toBe(4);
   });
 });
+
+describe("DominoTable replay overlay", () => {
+  const renderWith = (replay: Parameters<typeof DominoTable>[0]["replay"], hidden = false) =>
+    renderToStaticMarkup(
+      createElement(DominoTable, {
+        game,
+        state: null,
+        layout: {},
+        visibility: hidden ? preset("seat", 0) : undefined,
+        replay,
+      }),
+    );
+
+  it("draws nothing extra without a replay", () => {
+    const svg = renderWith(undefined);
+    expect(svg).not.toContain("data-replay-thinking");
+    expect(svg).not.toContain("data-replay-pass");
+  });
+
+  it("highlights the label of the player who is thinking", () => {
+    const svg = renderWith({ thinking: { seat: 1 } });
+    expect((svg.match(/data-replay-thinking=""/g) ?? []).length).toBe(1);
+  });
+
+  it("keeps a hidden hand face down while its player thinks", () => {
+    const svg = renderWith({ thinking: { seat: 1 } }, true);
+    expect(backs(svg)).toBe(21);
+    for (const tile of HANDS[1]) expect(shows(svg, tile)).toBe(false);
+  });
+
+  it("announces a pass on the player's hand", () => {
+    const svg = renderWith({ pass: { seat: 2 } });
+    expect((svg.match(/data-replay-pass=""/g) ?? []).length).toBe(1);
+    expect(svg).toContain(">pass</text>");
+  });
+});

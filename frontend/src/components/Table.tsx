@@ -1,8 +1,9 @@
-import { forwardRef, useMemo, useState } from "react";
+import { type ReactNode, forwardRef, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
-import { CALLOUT, DEFAULT_TABLE, layoutLine, placeCallouts } from "../domino/layout";
+import { CALLOUT, DEFAULT_TABLE, cachedLayoutLine, placeCallouts } from "../domino/layout";
+import { sortHand } from "../domino/timeline";
 import { ALL_VISIBLE, type Visibility } from "../domino/visibility";
 import { DominoTile, Mark, type MarkStyle, TileBack, TileDefs } from "./Tile";
 
@@ -61,6 +62,92 @@ export interface TableProps {
   onSelectTile?: (tile: Tile | null) => void;
   onPlay?: (tile: Tile, end: 0 | 1) => void;
   onToggleTurn?: (index: number) => void;
+  /** what the replay draws over the table (F3) */
+  replay?: ReplayOverlay;
+}
+
+export interface ReplayOverlay {
+  /** the seat whose player is thinking: its label is highlighted */
+  thinking?: { seat: number };
+  /** a "pass" bubble over the seat's hand */
+  pass?: { seat: number };
+  /**
+   * the placed tile `index` travels from hand slot `slot` of `count` at `seat` to its
+   * place, in `duration` seconds, starting `elapsed` seconds in
+   */
+  flying?: {
+    index: number;
+    seat: number;
+    slot: number;
+    count: number;
+    duration: number;
+    elapsed: number;
+    paused: boolean;
+    /** changes when the same flight starts again (a jump on the replay clock) */
+    id: number;
+  };
+}
+
+interface Pose {
+  x: number;
+  y: number;
+  angle: number;
+  scale: number;
+}
+
+/**
+ * Moves its children from `from` to where they are drawn (`to`) with a Web Animation, so the
+ * flight needs no React render per frame. Skipped when the user prefers reduced motion.
+ */
+function Flight({
+  from,
+  to,
+  duration,
+  elapsed,
+  paused,
+  children,
+}: {
+  from: Pose;
+  to: Pose;
+  duration: number;
+  elapsed: number;
+  paused: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<SVGGElement>(null);
+  const anim = useRef<Animation | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.animate !== "function" || duration <= 0) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const turn = ((((from.angle - to.angle) % 360) + 540) % 360) - 180;
+    const back = `translate(${-to.x}px, ${-to.y}px)`;
+    const a = el.animate(
+      [
+        {
+          transform: `translate(${from.x}px, ${from.y}px) rotate(${turn}deg) scale(${from.scale / to.scale}) ${back}`,
+        },
+        { transform: `translate(${to.x}px, ${to.y}px) rotate(0deg) scale(1) ${back}` },
+      ],
+      { duration: duration * 1000, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)", fill: "backwards" },
+    );
+    a.currentTime = Math.min(elapsed, duration) * 1000;
+    anim.current = a;
+    return () => {
+      a.cancel();
+      anim.current = null;
+    };
+    // runs once: a new flight is a new element (keyed by the caller)
+  }, []);
+  useLayoutEffect(() => {
+    if (paused) anim.current?.pause();
+    else anim.current?.play();
+  }, [paused]);
+  return (
+    <g ref={ref} style={{ transformBox: "view-box", transformOrigin: "0 0" }}>
+      {children}
+    </g>
+  );
 }
 
 const HAND_BAND = 3.6; // units reserved on each side for a hand + label
@@ -95,6 +182,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     onSelectTile,
     onPlay,
     onToggleTurn,
+    replay,
   },
   ref,
 ) {
@@ -109,7 +197,10 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const showThinking = layout.show_thinking ?? true;
   const band = showHands ? HAND_BAND : showLabels ? 1.2 : 0.5;
 
-  const line = useMemo(() => layoutLine(state?.placed ?? [], layout), [state, layout]);
+  // keyed on the placed tiles, not the state: the replay passes copies of a state that share
+  // them, and the layout is the costly part of a render
+  const placed = state?.placed;
+  const line = useMemo(() => cachedLayoutLine(placed ?? [], layout), [placed, layout]);
   const [hoverEnd, setHoverEnd] = useState<0 | 1 | null>(null);
 
   const W = (table.w + 2 * (band + PAD)) * unit;
@@ -136,10 +227,10 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       showThinking
         ? placeCallouts(
             line,
-            (state?.placed ?? []).filter((p) => thinkingMark(p.thinking)).map((p) => p.index),
+            (placed ?? []).filter((p) => thinkingMark(p.thinking)).map((p) => p.index),
           )
         : [],
-    [line, state, showThinking],
+    [line, placed, showThinking],
   );
 
   function handTransform(
@@ -159,6 +250,14 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       default:
         return { x: ox - tw / 2 - rim - unit * 1.55, y: oy + offset, angle: 180 };
     }
+  }
+
+  /** width of the highlight behind a seat's label, from the length of its first line */
+  function labelWidth(seat: number, status: string): number {
+    const name = game.players[seat] || seatShort(seat);
+    const sideSeat = seat === 1 || seat === 3;
+    const chars = name.length + 4 + (!sideSeat && status ? status.length + 5 : 0);
+    return chars * unit * 0.22 + unit * 0.4;
   }
 
   function labelPos(seat: number): { x: number; y: number; rotate: number } {
@@ -277,31 +376,49 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       />
 
       {/* line of play */}
-      {line.tiles.map((t) => (
-        <DominoTile
-          key={t.index}
-          unit={unit * t.scale}
-          cx={ox + t.cx * unit}
-          cy={oy + t.cy * unit}
-          angle={t.angle}
-          left={t.left}
-          right={t.right}
-          badge={showNumbers ? String(t.index + 1) : undefined}
-          badgeColor={PAIR_COLORS[pairOf(t.seat)]}
-          highlight={interactive && t.index === lastIndex ? "last" : undefined}
-          onClick={
-            interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
-          }
-          title={`${t.index + 1}. ${seatShort(t.seat)} ${t.left}-${t.right}${
-            interactive && !t.isFirst ? ` ${tx("table.bendHint")}` : ""
-          }`}
-        />
-      ))}
+      {line.tiles.map((t) => {
+        const tile = (
+          <DominoTile
+            key={t.index}
+            unit={unit * t.scale}
+            cx={ox + t.cx * unit}
+            cy={oy + t.cy * unit}
+            angle={t.angle}
+            left={t.left}
+            right={t.right}
+            badge={showNumbers ? String(t.index + 1) : undefined}
+            badgeColor={PAIR_COLORS[pairOf(t.seat)]}
+            highlight={interactive && t.index === lastIndex ? "last" : undefined}
+            onClick={
+              interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
+            }
+            title={`${t.index + 1}. ${seatShort(t.seat)} ${t.left}-${t.right}${
+              interactive && !t.isFirst ? ` ${tx("table.bendHint")}` : ""
+            }`}
+          />
+        );
+        const fly = replay?.flying;
+        if (!fly || fly.index !== t.index) return tile;
+        const start = handTransform(fly.seat, fly.slot, fly.count);
+        return (
+          <Flight
+            key={`flight-${t.index}-${fly.id}`}
+            from={{ ...start, scale: 1 }}
+            to={{ x: ox + t.cx * unit, y: oy + t.cy * unit, angle: t.angle, scale: t.scale }}
+            duration={fly.duration}
+            elapsed={fly.elapsed}
+            paused={fly.paused}
+          >
+            {tile}
+          </Flight>
+        );
+      })}
 
       {/* thinking-time callouts, outside the tiles */}
       {callouts.map((c) => {
         const mark = thinkingMark(thinkingByIndex.get(c.index));
-        if (!mark) return null;
+        // a tile in flight gets its mark when it lands
+        if (!mark || replay?.flying?.index === c.index) return null;
         const x = ox + c.x * unit;
         const y = oy + c.y * unit;
         const ax = ox + c.ax * unit;
@@ -371,7 +488,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       {/* hands */}
       {showHands &&
         [0, 1, 2, 3].map((seat) => {
-          const hand = [...(hands[seat] ?? [])].sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+          const hand = sortHand(hands[seat] ?? []);
           const faceUp = visibility[seat] ?? true;
           const isCurrent = current === seat;
           const lp = labelPos(seat);
@@ -426,6 +543,21 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                 })}
               {showLabels && (
                 <g transform={`translate(${lp.x} ${lp.y}) rotate(${lp.rotate})`}>
+                  {replay?.thinking?.seat === seat && (
+                    <rect
+                      className="replay-thinking"
+                      data-replay-thinking=""
+                      x={-labelWidth(seat, status) / 2}
+                      y={-unit * 0.38}
+                      width={labelWidth(seat, status)}
+                      height={unit * 0.76}
+                      rx={unit * 0.38}
+                      fill="#f3b53f"
+                      fillOpacity={0.3}
+                      stroke="#f3b53f"
+                      strokeWidth={unit * 0.05}
+                    />
+                  )}
                   <text
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -466,6 +598,15 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                   )}
                 </g>
               )}
+              {replay?.pass?.seat === seat && (
+                <PassBubble
+                  unit={unit}
+                  {...(showHands
+                    ? handTransform(seat, (hand.length - 1) / 2, hand.length)
+                    : { x: (lp.x + ox) / 2, y: (lp.y + oy) / 2 })}
+                  text={tx("table.pass")}
+                />
+              )}
             </g>
           );
         })}
@@ -498,3 +639,33 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     </svg>
   );
 });
+
+/** "pass", over the hand of the player who passed. */
+function PassBubble({ unit, x, y, text }: { unit: number; x: number; y: number; text: string }) {
+  const w = (text.length + 2) * unit * 0.27;
+  const h = unit * 0.8;
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none" data-replay-pass="">
+      <rect
+        x={-w / 2}
+        y={-h / 2}
+        width={w}
+        height={h}
+        rx={h / 2}
+        fill="#1b1b1b"
+        fillOpacity={0.85}
+        stroke="#f3b53f"
+        strokeWidth={unit * 0.05}
+      />
+      <text
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={unit * 0.42}
+        fontWeight={700}
+        fill="#fff"
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
