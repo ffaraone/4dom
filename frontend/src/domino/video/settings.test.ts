@@ -11,7 +11,12 @@ describe("videoSettings", () => {
   });
 
   it("replaces unknown values", () => {
-    const bad = { orientation: "square", captions: "yes", pip_corner: "middle" } as never;
+    const bad = {
+      orientation: "square",
+      captions: "yes",
+      pip_corner: "middle",
+      pause_mark: 1,
+    } as never;
     expect(videoSettings(bad)).toEqual(DEFAULT_VIDEO);
   });
 });

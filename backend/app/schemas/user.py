@@ -67,6 +67,8 @@ class VideoSettings(BaseModel):
     pip_corner: Literal["tl", "tr", "bl", "br"] = "br"
     # False: microphone only
     camera: bool = True
+    # a commentary shows a pause mark while the replay is paused
+    pause_mark: bool = True
 
 
 class UserOut(BaseModel):

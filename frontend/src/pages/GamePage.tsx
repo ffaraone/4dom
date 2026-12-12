@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -53,6 +53,9 @@ import {
 } from "../domino/visibility";
 import { errorMessage, translateCode } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
+
+// the recording view brings the compositor and Mediabunny: loaded when it is opened
+const CommentaryStudio = lazy(() => import("../components/CommentaryStudio"));
 
 type Tab = GameTab;
 const TABS: Tab[] = ["setup", "play", "display", "replay"];
@@ -123,6 +126,11 @@ export function GamePage() {
   /** show every hand on the Display tab for now, without saving (F2.5) */
   const [reveal, setReveal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  /** the commentary recording view (F4.7) is open in place of the table */
+  const [studio, setStudio] = useState(false);
+  /** recording, or holding a recording not saved yet */
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [videosVersion, setVideosVersion] = useState(0);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const load = useCallback(async () => {
@@ -142,6 +150,20 @@ export function GamePage() {
 
   // reveal is a moment's look: it ends when the tab or the game changes
   useEffect(() => setReveal(false), [tab, id]);
+  useEffect(() => setStudio(false), [id]);
+
+  // leaving the page would lose the recording
+  useEffect(() => {
+    if (!studioBusy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [studioBusy]);
+  const closeStudio = useCallback(() => {
+    setStudio(false);
+    setStudioBusy(false);
+  }, []);
+  const savedVideo = useCallback(() => setVideosVersion((v) => v + 1), []);
 
   // replay (F3): one snapshot per position, a timeline and a clock over it
   const settings = useMemo(() => replaySettings(user?.replay), [user?.replay]);
@@ -385,29 +407,53 @@ export function GamePage() {
 
       <div className="game-body">
         <section className="board card flex flex-col gap-3 p-3">
-          <DominoTable
-            ref={svgRef}
-            game={
-              tab === "setup" && draft
-                ? { ...game, hands: draft.hands, players: draft.players }
-                : game
-            }
-            state={tab === "replay" ? replayState : tab === "setup" && moveNo === 0 ? null : state}
-            layout={layout}
-            visibility={visibility}
-            replay={overlay}
-            interactive={tab === "play" && state?.status === "playing"}
-            selected={selected}
-            onSelectTile={pickTile}
-            onPlay={(tile, end) => playWith({ tile, end })}
-            onToggleTurn={toggleTurn}
-          />
+          {tab === "replay" && studio && state ? (
+            <Suspense fallback={<p className="text-sm text-tertiary">{t("common.loading")}</p>}>
+              <CommentaryStudio
+                game={game}
+                layout={layout}
+                timeline={timeline}
+                snaps={snaps}
+                clock={clock}
+                visibility={visible}
+                reveal={reveal && showHands && !visible.every(Boolean)}
+                onClose={closeStudio}
+                onSaved={savedVideo}
+                onBusy={setStudioBusy}
+              />
+            </Suspense>
+          ) : (
+            <DominoTable
+              ref={svgRef}
+              game={
+                tab === "setup" && draft
+                  ? { ...game, hands: draft.hands, players: draft.players }
+                  : game
+              }
+              state={
+                tab === "replay" ? replayState : tab === "setup" && moveNo === 0 ? null : state
+              }
+              layout={layout}
+              visibility={visibility}
+              replay={overlay}
+              interactive={tab === "play" && state?.status === "playing"}
+              selected={selected}
+              onSelectTile={pickTile}
+              onPlay={(tile, end) => playWith({ tile, end })}
+              onToggleTurn={toggleTurn}
+            />
+          )}
           {stateError && <Notice>{stateError}</Notice>}
           {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
         </section>
 
         <aside className="panel card overflow-hidden">
-          <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(key as Tab)}>
+          <Tabs
+            selectedKey={tab}
+            onSelectionChange={(key) => setTab(key as Tab)}
+            // the replay drives the recording: the other tabs wait until it is closed
+            disabledKeys={studio ? TABS.filter((name) => name !== "replay") : []}
+          >
             <Tabs.List
               type="underline"
               size="sm"
@@ -667,6 +713,9 @@ export function GamePage() {
                   onReveal={() => setReveal((r) => !r)}
                   layout={layout}
                   savedVisibility={visible}
+                  onRecord={() => setStudio(true)}
+                  studioOpen={studio}
+                  videosVersion={videosVersion}
                 />
               ) : (
                 <div className="tab-body">

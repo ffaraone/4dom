@@ -26,3 +26,40 @@ export function exportSupport(): Promise<ExportSupport> {
   })();
   return cached;
 }
+
+export const AUDIO_BITRATE = 128_000;
+
+export type CommentarySupport =
+  { ok: true } | { ok: false; reason: "noWebCodecs" | "noH264" | "noAac" | "noMedia" };
+
+let cachedCommentary: Promise<CommentarySupport> | null = null;
+
+/**
+ * A commentary also needs an AAC encoder, the camera and microphone API, and a canvas that
+ * can be captured as a stream. Chrome and Firefox on Linux have no AAC encoder.
+ */
+export function commentarySupport(): Promise<CommentarySupport> {
+  cachedCommentary ??= (async (): Promise<CommentarySupport> => {
+    const video = await exportSupport();
+    if (!video.ok) return video;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof HTMLCanvasElement === "undefined" ||
+      typeof HTMLCanvasElement.prototype.captureStream !== "function"
+    )
+      return { ok: false, reason: "noMedia" };
+    try {
+      const { canEncodeAudio } = await import("mediabunny");
+      const aac = await canEncodeAudio("aac", {
+        numberOfChannels: 1,
+        sampleRate: 48_000,
+        bitrate: AUDIO_BITRATE,
+      });
+      return aac ? { ok: true } : { ok: false, reason: "noAac" };
+    } catch {
+      return { ok: false, reason: "noAac" };
+    }
+  })();
+  return cachedCommentary;
+}
