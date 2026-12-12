@@ -57,7 +57,7 @@ Non-goals:
 
 | Area | Today | Change for F4 |
 | --- | --- | --- |
-| Replay timing | `buildTimeline` / `frameAt(t)` / `timeOf` in `playback.ts`, pure | Used as is. New `sliceTimeline(tl, a, b)` for the move range |
+| Replay timing | `buildTimeline` / `frameAt(t)` / `timeOf` in `playback.ts`, pure | Used as is. The move range is the clock interval `[timeOf(a), timeOf(b)]` (`planVideo`) |
 | Table at a position | `snapshotAt(game, p)` (`timeline.ts`) + `DominoTable` | Rendered off screen to SVG markup with `renderToStaticMarkup`, as `scripts/render-sample.tsx` already does |
 | Tile flight | Web Animation inside `Flight` (`Table.tsx`), CSS `cubic-bezier(0.3, 0.7, 0.4, 1)` | The pose maths moves to a pure `flightPose()`, used by `Flight` and by the compositor |
 | SVG → raster | `downloadPng` (`export.ts`): SVG blob → `<img>` → canvas | Taken out as `rasterise(svg, w, h): Promise<ImageBitmap>`, used by PNG and video |
@@ -179,21 +179,21 @@ preview shows this before recording.
 
 ### Captions (F4.6)
 
-One line per move, shown in the info strip from the start of the move's *think* segment
-until the next one: "East plays 6-4 on Ana's side · thought: long" / "North passes". The
-wording comes from the same `describeMove()` as the Replay panel, plus the thinking legend.
-For a hidden hand, the caption names the tile only when it lands (the tile is public from
-then on), never during the think segment.
+One line per move, shown in the info strip from the moment the move is made (the tile starts
+its flight, or the pass bubble appears) until the next move is made: "East plays 6-4 towards
+Ana · thought: long" / "North passes". While the next player thinks, the strip still shows
+the last move. The wording comes from the same `describeMove()` as the Replay panel, plus the
+thinking legend. A caption never names a tile before it leaves the hand, so it gives nothing
+away for a hidden hand, and it does not spoil the move while the player thinks.
 
 ## Plain export (F4.1–F4.6)
 
 ### The range (F4.2)
 
-`sliceTimeline(tl, a, b)` keeps the segments of moves `a..b-1` and shifts them so that move
-`a`'s think segment starts at 0. The video shows position `a` first and ends on position `b`,
-held for 1.5 s (so the last tile can be seen) before the end card. The dialog shows the
-resulting length ("about 0:42") from `totalTime` of the slice plus the cards, and updates it
-as the range or the speed changes.
+`planVideo()` (`domino/video/plan.ts`) shows the replay clock from `timeOf(a)` to `timeOf(b)`:
+the video shows position `a` first and ends on position `b`, held for 1.5 s (so the last tile
+can be seen) before the end card. The dialog shows the resulting length ("about 0:42") from
+the plan, cards included, and updates it as the range or the speed changes.
 
 ### The render loop (`domino/video/exportVideo.ts`)
 
@@ -310,8 +310,7 @@ times, by the game's owner and by admins, until someone deletes them.
 | `language` | `String(16)` | The language of cards and captions |
 | `created_at` | `DateTime(tz)` | |
 
-Migration `0006_videos` adds the table and `users.video` (see [User settings](#user-settings)).
-`0005_closed_game_passes` is the latest today.
+Migration `0007_videos` adds the table. (`users.video` came with PR 1, in `0006_user_video`.)
 
 ### Files: `backend/app/core/storage.py`
 
@@ -389,7 +388,7 @@ Migration `0006_videos` adds the table and `users.video` (see [User settings](#u
 
 The last choices are kept, so a teacher does not set up the PIP every time:
 
-- Model: `users.video: JSON | None` (`None` = defaults), in migration `0006_videos`.
+- Model: `users.video: JSON | None` (`None` = defaults), in migration `0006_user_video`.
 - Schema `VideoSettings` in `schemas/user.py`: `orientation: Literal["landscape", "portrait"]
   = "landscape"`, `title_card: bool = True`, `end_card: bool = True`, `captions: bool =
   False`, `countdown: bool = True`, `pip_shape: Literal["rect", "circle"] = "rect"`,
@@ -444,14 +443,14 @@ Thinking letters stay untranslated (F1.9).
 3. Refactor with no visible change: `flightPose()` out of `Flight`; `rasterise()` and
    `download()` out of `export.ts`; `seatAnchors()`; `describeMove()` and `resultLines()`.
    Tests: `flightPose` at 0, 0.5, 1 and the easing; `describeMove` per move kind.
-4. `sliceTimeline()` + tests in `playback.test.ts` (range at 0, at N, `a = b`, the first
-   frame shows position `a`, the last shows `b`).
+4. The move range in `planVideo()` + tests (range at 0, at N, `a = b`, the first frame
+   shows position `a`, the last shows `b`).
 5. `capabilities()`, the compositor and `exportVideo()`. Tests in vitest (jsdom has no
    canvas or WebCodecs, so these test the frame plan: frame count, which position and
    segment each frame shows, card timing, that a hidden seat's flight starts from the middle
    slot, and that captions name a hidden tile only after it lands).
-6. Backend `users.video` (in migration `0006_videos`, which PR 2 extends if PR 1 is merged
-   first, or a separate `0006_user_video` + `0007_videos`), schema, `PATCH /me`, tests;
+6. Backend `users.video` (migration `0006_user_video`; PR 2 adds `0007_videos`), schema,
+   `PATCH /me`, tests;
    `types.ts`, `client.ts`, README.
 7. Export dialog, progress, cancel, preview, download; i18n in both locales.
 8. A Playwright check in Chromium (not in CI, run by hand): export a 20-move game at 2×, read
@@ -495,7 +494,7 @@ and a mention on the Replay page), screenshots, seed data.
 | Denying the camera still allows a voice-only recording | Manual check; the set up view falls back to *microphone only* |
 | A saved video can be downloaded many times | API tests (download twice, `Range`); manual check after a reload |
 | Hand visibility applies in the video (F2.4) | Frame-plan test: hidden seats are backs, flight from the middle slot, no early caption |
-| Range, speed and thinking time are respected (F4.1, F4.2) | `sliceTimeline` tests; the read-back duration matches `totalTime` + cards |
+| Range, speed and thinking time are respected (F4.1, F4.2) | `plan.test.ts`; the read-back duration matches the plan |
 
 ## Alternatives considered
 
@@ -606,4 +605,32 @@ HTTPS, press *Run all*, and keep the JSON and the files):
 
 If AAC turns out to be missing on Safari or Android too, decision 6 has to be revisited
 (Opus in MP4, or encoding audio on the server).
+
+### PR 1: plain export
+
+Added on 2026-12-12, where the code differs from the plan above or adds to it:
+
+- **Frame plan**: `frameSpecAt()` turns a time in the video into a `FrameSpec` (card, table
+  picture, flight, countdown, caption) with no canvas, so `plan.test.ts` checks every rule
+  (range, cards, hold, hidden-hand slot, caption timing) in Node. A table picture is keyed by
+  position and overlay (`think`, `move` without the flying tile, `pass`, `rest`): about two
+  per move, rasterised when first needed and kept in a cache of six.
+- **Shared with the Replay tab**: `geometry.ts` (hands and labels, taken out of `Table.tsx`),
+  `flight.ts` (`flightPose()` with the same cubic-bezier as the Web Animation), and
+  `describe.ts` (`describeMove()`, `resultText()`, used by `ReplayPanel` and `ResultSummary`).
+  `ReplayOverlay` gains `hidden`, a placed tile the table leaves out with its thinking mark.
+- **No `sliceTimeline()`**: the range is a clock interval on the full timeline, so positions
+  and move indexes stay those of the game.
+- **The flying tile** is drawn without its move-number badge; the badge appears when it lands.
+- **Loading**: `exportVideo.ts` (with `react-dom/server`) and Mediabunny are dynamic imports,
+  so the main bundle does not grow (production build: a 211 kB chunk for the export and the
+  Mediabunny chunk, both loaded only when the dialog is used).
+- **Measured** in Chrome 159 on Linux (software H.264, in a container): a 55 s landscape
+  video (27 moves at 2×, south's view, captions, both cards) took 27 s to make, 3.7 MB; a 24 s
+  portrait video of moves 5–12 took 8 s, 1.5 MB. Both are H.264 High, 30 fps, with exact
+  frame counts. The title card skips the date when a game has none (the replay fixture).
+- **Checks run by hand** (dev only, not in CI): `frontend/spike/export.html` with
+  `spike/run_export.py` exports the fixture game in Chrome; `spike/run_ui.py` drives the
+  dialog on a throw-away demo stack. The countdown track and the N disc use the theme's text
+  colour, so they show on the *paper* theme too.
 

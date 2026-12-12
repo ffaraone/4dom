@@ -21,3 +21,5 @@ pg_data/
 # Claude Code local state and session transcripts
 .claude/
 *.jsonl
+# F4 spike output (test videos and results)
+frontend/spike/out/

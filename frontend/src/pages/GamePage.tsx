@@ -665,6 +665,8 @@ export function GamePage() {
                   onSettings={setReplay}
                   reveal={visible.every(Boolean) || !showHands ? null : reveal}
                   onReveal={() => setReveal((r) => !r)}
+                  layout={layout}
+                  savedVisibility={visible}
                 />
               ) : (
                 <div className="tab-body">

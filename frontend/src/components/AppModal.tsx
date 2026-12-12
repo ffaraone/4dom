@@ -24,6 +24,10 @@ interface AppModalProps {
   busy?: boolean;
   submitDisabled?: boolean;
   error?: unknown;
+  /** the secondary button's text (default: Cancel) */
+  cancelLabel?: string;
+  /** a wider dialog, for previews */
+  wide?: boolean;
 }
 
 export function AppModal({
@@ -39,6 +43,8 @@ export function AppModal({
   busy,
   submitDisabled,
   error,
+  cancelLabel,
+  wide,
 }: AppModalProps) {
   const { t } = useTranslation();
   const submit = (ev: FormEvent) => {
@@ -47,7 +53,7 @@ export function AppModal({
   };
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable>
-      <Modal className="max-w-md">
+      <Modal className={wide ? "max-w-2xl" : "max-w-md"}>
         <Dialog aria-label={title}>
           <form onSubmit={submit} className="relative w-full">
             <CloseButton
@@ -76,7 +82,7 @@ export function AppModal({
             ) : null}
             <div className="flex flex-col-reverse gap-3 p-4 pt-6 sm:grid sm:grid-cols-2 sm:px-6 sm:pt-8 sm:pb-6">
               <Button color="secondary" size="lg" onPress={onClose}>
-                {t("common.cancel")}
+                {cancelLabel ?? t("common.cancel")}
               </Button>
               <Button
                 type="submit"

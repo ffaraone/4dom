@@ -16,7 +16,7 @@ export function serializeSvg(svg: SVGSVGElement): string {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
 }
 
-function download(blob: Blob, filename: string) {
+export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -31,28 +31,39 @@ export function downloadSvg(svg: SVGSVGElement, filename: string) {
   download(new Blob([serializeSvg(svg)], { type: "image/svg+xml;charset=utf-8" }), filename);
 }
 
-export async function downloadPng(svg: SVGSVGElement, filename: string, scale = 3): Promise<void> {
-  const xml = serializeSvg(svg);
+/** An SVG document drawn at `width` × `height` pixels, ready for a canvas. */
+export async function rasterise(xml: string, width: number, height: number): Promise<ImageBitmap> {
   const url = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml;charset=utf-8" }));
   try {
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("could not rasterise the SVG"));
-      img.src = url;
+    const img = new Image(width, height);
+    img.src = url;
+    await img.decode().catch(() => {
+      throw new Error("could not rasterise the SVG");
     });
-    const w = svg.viewBox.baseVal.width || svg.clientWidth;
-    const h = svg.viewBox.baseVal.height || svg.clientHeight;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
+    canvas.width = Math.round(width);
+    canvas.height = Math.round(height);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("no canvas context");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new Error("could not encode the PNG");
-    download(blob, filename);
+    return await createImageBitmap(canvas);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function downloadPng(svg: SVGSVGElement, filename: string, scale = 3): Promise<void> {
+  const w = svg.viewBox.baseVal.width || svg.clientWidth;
+  const h = svg.viewBox.baseVal.height || svg.clientHeight;
+  const bitmap = await rasterise(serializeSvg(svg), w * scale, h * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas context");
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("could not encode the PNG");
+  download(blob, filename);
 }

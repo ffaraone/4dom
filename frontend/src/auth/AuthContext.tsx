@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, ApiError } from "../api/client";
-import type { Language, ReplaySettings, User } from "../api/types";
+import type { Language, ReplaySettings, User, VideoSettings } from "../api/types";
 import { applyLanguage, matchLanguage } from "../i18n";
 
 interface AuthValue {
@@ -21,9 +21,11 @@ interface AuthValue {
   setLanguage: (lang: Language) => Promise<void>;
   /** Use `replay` at once and save it on the account shortly after (F3.3). */
   setReplay: (replay: ReplaySettings) => void;
+  /** The same for the video choices (F4). */
+  setVideo: (video: VideoSettings) => void;
 }
 
-/** Wait this long after the last change before saving the replay settings. */
+/** Wait this long after the last change before saving the replay or video settings. */
 const SAVE_DELAY_MS = 500;
 
 /** The account's language wins over the device's once the user has chosen one. */
@@ -79,10 +81,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       api.auth.updateMe({ replay }).catch((e) => console.error("saving replay settings", e));
     }, SAVE_DELAY_MS);
   }, []);
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  const videoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const setVideo = useCallback((video: VideoSettings) => {
+    setUser((u) => (u ? { ...u, video } : u));
+    clearTimeout(videoTimer.current);
+    videoTimer.current = setTimeout(() => {
+      api.auth.updateMe({ video }).catch((e) => console.error("saving video settings", e));
+    }, SAVE_DELAY_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      clearTimeout(saveTimer.current);
+      clearTimeout(videoTimer.current);
+    },
+    [],
+  );
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, setLanguage, setReplay }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, logout, refresh, setLanguage, setReplay, setVideo }}
+    >
       {children}
     </AuthContext.Provider>
   );
