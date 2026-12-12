@@ -1,13 +1,16 @@
 """Maintenance commands: `uv run python -m app.cli --help`."""
 
 import asyncio
+import time
 
 import typer
 from sqlalchemy import select
 
 from app.core.security import hash_password
-from app.db.session import SessionLocal
+from app.core.storage import get_storage
+from app.db import session
 from app.models.user import User, UserRole
+from app.models.video import Video, video_key
 
 cli = typer.Typer(help="4dom maintenance commands")
 
@@ -23,7 +26,7 @@ def create_user(
     """Create an account (what the backoffice does, from the terminal)."""
 
     async def run() -> None:
-        async with SessionLocal() as db:
+        async with session.SessionLocal() as db:
             exists = (
                 await db.execute(select(User).where(User.email == email.lower()))
             ).scalar_one_or_none()
@@ -43,6 +46,36 @@ def create_user(
             typer.echo(f"created {email}")
 
     asyncio.run(run())
+
+
+async def prune_media_files(dry_run: bool = False, min_age: float = 3600) -> list[str]:
+    """Delete stored video files that no row points to (left over after a crash), and
+    temporary upload files older than an hour. Files younger than an hour are kept, so an
+    upload in progress is never touched."""
+    storage = get_storage()
+    async with session.SessionLocal() as db:
+        rows = (await db.execute(select(Video.owner_id, Video.id))).all()
+    known = {video_key(owner_id, video_id) for owner_id, video_id in rows}
+    removed = []
+    for key, mtime in list(storage.keys("videos")):
+        if key in known:
+            continue
+        if time.time() - mtime < min_age:
+            # an upload in progress, or a file moved into place just before its row is saved
+            continue
+        removed.append(key)
+        if not dry_run:
+            storage.delete(key)
+    return removed
+
+
+@cli.command()
+def prune_media(dry_run: bool = typer.Option(False, help="list the files, delete nothing")) -> None:
+    """Delete video files that no saved video points to. Safe to run at any time."""
+    removed = asyncio.run(prune_media_files(dry_run))
+    for key in removed:
+        typer.echo(key)
+    typer.echo(f"{'would delete' if dry_run else 'deleted'} {len(removed)} file(s)")
 
 
 if __name__ == "__main__":

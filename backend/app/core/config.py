@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,6 +40,12 @@ class Settings(BaseSettings):
     google_client_secret: str | None = Field(default=None)
     github_client_id: str | None = Field(default=None)
     github_client_secret: str | None = Field(default=None)
+
+    # saved videos (F4): files live here, outside the database
+    media_dir: Path = Path(__file__).resolve().parents[3] / "media"
+    # the largest file accepted, and the space each user may fill, in MB
+    video_max_mb: int = Field(default=300, ge=1)
+    video_quota_mb: int = Field(default=2048, ge=0)
 
     @property
     def sqlalchemy_url(self) -> str:

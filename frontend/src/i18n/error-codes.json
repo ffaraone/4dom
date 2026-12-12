@@ -34,7 +34,11 @@
     "users.not_found",
     "users.owner_changes_roles_only",
     "users.owner_edited_by_owner_only",
-    "users.username_taken"
+    "users.username_taken",
+    "videos.not_found",
+    "videos.not_mp4",
+    "videos.quota_exceeded",
+    "videos.too_large"
   ],
   "login": [
     "inactive",

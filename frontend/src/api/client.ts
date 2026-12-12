@@ -9,6 +9,9 @@ import type {
   Thinking,
   Tile,
   User,
+  Video,
+  VideoList,
+  VideoMeta,
 } from "./types";
 
 /**
@@ -37,6 +40,20 @@ interface CodedDetail {
 const isCoded = (d: unknown): d is CodedDetail =>
   typeof d === "object" && d !== null && typeof (d as CodedDetail).code === "string";
 
+/** The error a failed response carries, whatever its shape. */
+function toError(status: number, statusText: string, body: unknown): ApiError {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (isCoded(detail))
+    return new ApiError(status, detail.message, detail.code, detail.params ?? {});
+  if (Array.isArray(detail)) {
+    const items = detail as { msg?: string; loc?: (string | number)[] }[];
+    const fields = [...new Set(items.map((d) => String(d.loc?.at(-1) ?? "")).filter(Boolean))];
+    const message = items.map((d) => d.msg ?? JSON.stringify(d)).join("; ");
+    return new ApiError(status, message, "validation", { fields });
+  }
+  return new ApiError(status, typeof detail === "string" ? detail : statusText);
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     credentials: "include",
@@ -45,19 +62,44 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const detail = body?.detail;
-    if (isCoded(detail))
-      throw new ApiError(res.status, detail.message, detail.code, detail.params ?? {});
-    if (Array.isArray(detail)) {
-      const items = detail as { msg?: string; loc?: (string | number)[] }[];
-      const fields = [...new Set(items.map((d) => String(d.loc?.at(-1) ?? "")).filter(Boolean))];
-      const message = items.map((d) => d.msg ?? JSON.stringify(d)).join("; ");
-      throw new ApiError(res.status, message, "validation", { fields });
-    }
-    throw new ApiError(res.status, typeof detail === "string" ? detail : res.statusText);
-  }
+  if (!res.ok) throw toError(res.status, res.statusText, body);
   return body as T;
+}
+
+/**
+ * Upload a video: the MP4 is the request body, the metadata the query string. Uses
+ * XMLHttpRequest, because `fetch` cannot report upload progress.
+ */
+function uploadVideo(
+  gameId: string,
+  meta: VideoMeta,
+  file: Blob,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<Video> {
+  const query = new URLSearchParams(
+    Object.entries(meta).map(([k, v]) => [k, String(v)] as [string, string]),
+  );
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/games/${gameId}/videos?${query}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", "video/mp4");
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response as Video);
+      else reject(toError(xhr.status, xhr.statusText, xhr.response));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network error", "network"));
+    xhr.onabort = () => reject(new DOMException("upload cancelled", "AbortError"));
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+    if (signal?.aborted) {
+      reject(new DOMException("upload cancelled", "AbortError"));
+      return;
+    }
+    xhr.send(file);
+  });
 }
 
 const json = (body: unknown) => JSON.stringify(body);
@@ -128,5 +170,15 @@ export const api = {
         method: "DELETE",
       }),
     reset: (id: string) => request<Game>(`/games/${id}/moves/reset`, { method: "POST" }),
+  },
+  videos: {
+    list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),
+    upload: uploadVideo,
+    rename: (id: string, title: string) =>
+      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ title }) }),
+    remove: (id: string) => request<void>(`/videos/${id}`, { method: "DELETE" }),
+    /** The file, for `<video src>`; with `download`, the browser saves it. */
+    fileUrl: (id: string, download = false) =>
+      `/api/videos/${id}/file${download ? "?download=1" : ""}`,
   },
 };

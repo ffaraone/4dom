@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from app.core.config import get_settings
 from app.db.base import Base
-from app.models import Game, OAuthAccount, User  # noqa: F401  (register tables)
+from app.models import Game, OAuthAccount, User, Video  # noqa: F401  (register tables)
 
 config = context.config
 if config.config_file_name is not None:

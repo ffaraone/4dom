@@ -1,4 +1,7 @@
 {
+  "brand": {
+    "tagline": "Domino for pairs, explained"
+  },
   "common": {
     "loading": "Loading…",
     "delete": "Delete",
@@ -233,7 +236,30 @@
       "failed": "The video could not be made.",
       "thought": "thought: {{level}}",
       "titleRange": "Moves {{from}}–{{to}}",
-      "positionAfter": "Position after move {{position}}"
+      "positionAfter": "Position after move {{position}}",
+      "save": "Save to the game",
+      "saveHelp": "Saved videos stay with the game. You can watch and download them again from the Replay tab.",
+      "titleLabel": "Title",
+      "defaultTitle": "{{title}} · moves {{from}}–{{to}}",
+      "fileInfo": "{{size}} · {{length}}",
+      "downloadCopy": "Download a copy",
+      "uploading": "Saving the video… {{percent}}",
+      "saved": "“{{title}}” is saved with the game.",
+      "list": {
+        "title": "Saved videos",
+        "empty": "No saved videos yet.",
+        "meta": "{{date}} · {{length}} · {{size}}",
+        "kind": {
+          "export": "Replay",
+          "commentary": "Commentary"
+        },
+        "play": "Play",
+        "rename": "Rename",
+        "renameTitle": "Rename the video",
+        "deleteTitle": "Delete the video",
+        "deleteMessage": "“{{title}}” will be deleted for good.",
+        "usage": "{{used}} of {{quota}} used"
+      }
     },
     "titleLabel": "Game title",
     "tabsLabel": "Game panel"
@@ -370,6 +396,12 @@
       "not_your_turn": "It is {{current}}'s turn, not {{seat}}'s.",
       "opener_cannot_pass": "The opening player cannot pass.",
       "too_many_tiles": "{{seat}} holds more than {{expected}} tiles."
+    },
+    "videos": {
+      "not_found": "This video does not exist any more.",
+      "not_mp4": "This file is not an MP4 video.",
+      "quota_exceeded": "There is not enough space left: {{used_mb}} MB of {{quota_mb}} MB are used. Delete a video to make room.",
+      "too_large": "The video is larger than {{max_mb}} MB."
     }
   }
 }

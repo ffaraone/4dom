@@ -1,4 +1,7 @@
 {
+  "brand": {
+    "tagline": "Dominó por parejas, explicado"
+  },
   "common": {
     "loading": "Cargando…",
     "delete": "Eliminar",
@@ -233,7 +236,30 @@
       "failed": "No se ha podido crear el vídeo.",
       "thought": "pensó: {{level}}",
       "titleRange": "Jugadas {{from}}–{{to}}",
-      "positionAfter": "Posición tras la jugada {{position}}"
+      "positionAfter": "Posición tras la jugada {{position}}",
+      "save": "Guardar en la partida",
+      "saveHelp": "Los vídeos guardados se quedan con la partida. Puedes verlos y descargarlos de nuevo desde la pestaña Repetición.",
+      "titleLabel": "Título",
+      "defaultTitle": "{{title}} · jugadas {{from}}–{{to}}",
+      "fileInfo": "{{size}} · {{length}}",
+      "downloadCopy": "Descargar una copia",
+      "uploading": "Guardando el vídeo… {{percent}}",
+      "saved": "«{{title}}» se ha guardado con la partida.",
+      "list": {
+        "title": "Vídeos guardados",
+        "empty": "Todavía no hay vídeos guardados.",
+        "meta": "{{date}} · {{length}} · {{size}}",
+        "kind": {
+          "export": "Repetición",
+          "commentary": "Comentario"
+        },
+        "play": "Reproducir",
+        "rename": "Cambiar nombre",
+        "renameTitle": "Cambiar el nombre del vídeo",
+        "deleteTitle": "Eliminar el vídeo",
+        "deleteMessage": "«{{title}}» se eliminará para siempre.",
+        "usage": "{{used}} de {{quota}} usados"
+      }
     },
     "titleLabel": "Título de la partida",
     "tabsLabel": "Panel de la partida"
@@ -370,6 +396,12 @@
       "not_your_turn": "Le toca a {{current}}, no a {{seat}}.",
       "opener_cannot_pass": "El jugador que sale no puede pasar.",
       "too_many_tiles": "{{seat}} tiene más de {{expected}} fichas."
+    },
+    "videos": {
+      "not_found": "Este vídeo ya no existe.",
+      "not_mp4": "Este archivo no es un vídeo MP4.",
+      "quota_exceeded": "No queda espacio suficiente: se usan {{used_mb}} MB de {{quota_mb}} MB. Elimina un vídeo para hacer sitio.",
+      "too_large": "El vídeo ocupa más de {{max_mb}} MB."
     }
   }
 }

@@ -135,7 +135,7 @@ A replay (F3) can be exported as a short video file. The user can optionally rec
 | ID | Priority | Requirement |
 | --- | --- | --- |
 | F4.7 | Must | *Record with commentary* mode: the browser asks for camera and microphone; the user can choose microphone only (voice-over). |
-| F4.8 | Must | The replay plays live while recording. The commentator may pause, step and resume; the video keeps what was on screen, pauses included. |
+| F4.8 | Must | The replay plays live while recording. The commentator has every playback control of the Replay tab (play, pause, step back and forward, start, end, scrubber, speed, reveal, and their keys); the video keeps what was on screen, pauses and jumps included. |
 | F4.9 | Must | The camera shows as a PIP in a corner of the user's choice, rectangle or circle, at 3 sizes, and can be moved before recording starts. |
 | F4.10 | Must | A preview before saving, with *retake* and *save*. |
 | F4.11 | Must | Nothing is uploaded unless the user saves to the server (F4.13). Plain download stays on the device. |

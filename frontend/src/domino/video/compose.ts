@@ -20,6 +20,7 @@ import {
   THINKING_COLORS,
 } from "../../components/Table";
 import { DominoTile, TileDefs } from "../../components/Tile";
+import { LOGO_ASPECT, logoMarkup } from "../../brand/brand";
 import type { Formatters } from "../../i18n/format";
 import { describeMove, playerName, resultText } from "../describe";
 import { rasterise } from "../export";
@@ -65,14 +66,18 @@ export function frameLayout(orientation: Orientation, tableAspect: number) {
     const w = Math.min(region.w, region.h * tableAspect);
     const h = w / tableAspect;
     const table = { x: region.x + (region.w - w) / 2, y: region.y + (region.h - h) / 2, w, h };
-    const strip = { x: 1470, y: 80, w: FW - 1470 - 60, h: FH - 160 };
-    return { table, strip };
+    // the logo heads the info column
+    const brand = { x: 1470, y: 56, h: (FW - 1470 - 60) / LOGO_ASPECT };
+    const strip = { x: 1470, y: 220, w: FW - 1470 - 60, h: FH - 300 };
+    return { table, strip, brand };
   }
   const w = FW - 40;
   const h = w / tableAspect;
-  const table = { x: 20, y: 140, w, h };
+  const table = { x: 20, y: 170, w, h };
   const strip = { x: 70, y: table.y + h + 70, w: FW - 140, h: FH - (table.y + h + 70) - 100 };
-  return { table, strip };
+  // the logo is centred above the table
+  const brand = { x: FW / 2, y: 36, h: 110, centred: true };
+  return { table, strip, brand };
 }
 
 /** Lines of `text` that fit in `width` at the current font. */
@@ -121,12 +126,59 @@ export function createCompositor(a: CompositorArgs): Compositor {
 
   // the table at the size it is drawn at: one unit = this many canvas pixels
   const geo1 = tableGeometry(layout, game.hands, 1);
-  const { table: tableRect, strip } = frameLayout(options.orientation, geo1.W / geo1.H);
+  const {
+    table: tableRect,
+    strip,
+    brand: brandSpot,
+  } = frameLayout(options.orientation, geo1.W / geo1.H);
   const unit = tableRect.w / geo1.W;
   const geo = tableGeometry(layout, game.hands, unit);
 
   const bases = new Map<string, ImageBitmap>();
   const tiles = new Map<number, ImageBitmap>();
+  let logo: ImageBitmap | null = null;
+  let backdrop: ImageBitmap | null = null;
+  // rasterised once, at the largest size it is drawn at (the title card)
+  const LOGO_PX = 240;
+
+  /**
+   * The frame's background, made once: the theme's colour, a soft glow of its felt behind the
+   * table and a faint grid of pips, so the video does not sit on a flat colour.
+   */
+  async function makeBackdrop(): Promise<ImageBitmap> {
+    const canvas = new OffscreenCanvas(size.w, size.h);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, size.w, size.h);
+    const cx = tableRect.x + tableRect.w / 2;
+    const cy = tableRect.y + tableRect.h / 2;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(size.w, size.h) * 0.75);
+    glow.addColorStop(0, theme.felt[1]);
+    glow.addColorStop(1, theme.bg);
+    ctx.globalAlpha = theme.bg === "#ffffff" ? 0.6 : 0.22;
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, size.w, size.h);
+    // pips in a loose diagonal grid
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = theme.text;
+    const step = 48;
+    for (let y = step / 2, row = 0; y < size.h; y += step, row++) {
+      for (let x = row % 2 ? step : step / 2; x < size.w; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    return createImageBitmap(canvas);
+  }
+
+  /** The logo (the word in tiles), `h` high. Left-aligned at x, or centred on it. */
+  function drawBrand(ctx: Ctx2D, x: number, y: number, h: number, centred = false) {
+    if (!logo) return;
+    const w = h * LOGO_ASPECT;
+    ctx.drawImage(logo, centred ? x - w / 2 : x, y, w, h);
+  }
 
   function baseSvg(b: Base): string {
     const snap = snaps[b.position] ?? null;
@@ -139,7 +191,15 @@ export function createCompositor(a: CompositorArgs): Compositor {
       replay = b.kind === "pass" ? { pass: { seat: b.seat } } : { hidden: b.hidden };
     }
     return renderToStaticMarkup(
-      createElement(DominoTable, { game, state, layout, unit, visibility, replay }),
+      createElement(DominoTable, {
+        game,
+        state,
+        layout,
+        unit,
+        visibility,
+        replay,
+        transparent: true,
+      }),
     );
   }
 
@@ -166,6 +226,8 @@ export function createCompositor(a: CompositorArgs): Compositor {
   }
 
   async function prepare(spec: FrameSpec) {
+    if (!logo) logo = await rasterise(logoMarkup(LOGO_PX), LOGO_PX * LOGO_ASPECT, LOGO_PX);
+    if (!backdrop) backdrop = await makeBackdrop();
     const key = baseKey(spec.base);
     if (!bases.has(key)) {
       const bmp = await rasterise(baseSvg(spec.base), tableRect.w, tableRect.h);
@@ -329,19 +391,19 @@ export function createCompositor(a: CompositorArgs): Compositor {
     /** every alpha in the card is relative to the card's own fade */
     const alpha = (x: number) => (ctx.globalAlpha = opacity * x);
     alpha(1);
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, size.w, size.h);
+    paintBackdrop(ctx);
     ctx.fillStyle = theme.text;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     const maxW = size.w - 200;
-    let y = size.h / 2 - (options.orientation === "portrait" ? 260 : 200);
+    const portrait = options.orientation === "portrait";
+    let y = size.h / 2 - (portrait ? 260 : 200);
     if (kind === "title") {
-      ctx.font = font(600, 34);
-      alpha(0.7);
-      ctx.fillText("4dom", size.w / 2, y);
-      alpha(1);
-      y += 100;
+      // the logo, large, above the title; the whole block is about centred
+      const logoH = portrait ? 180 : 200;
+      y = portrait ? 600 : 250;
+      drawBrand(ctx, size.w / 2, y, logoH, true);
+      y += logoH + (portrait ? 190 : 150);
       ctx.font = font(700, 72);
       y = centred(ctx, game.title, y, maxW, 86) + 30;
       ctx.font = font(600, 44);
@@ -389,8 +451,25 @@ export function createCompositor(a: CompositorArgs): Compositor {
         ctx.font = font(700, 60);
         centred(ctx, t("game.video.positionAfter", { position: plan.to }), size.h / 2, maxW, 72);
       }
+      // the logo signs the video
+      const logoH = portrait ? 130 : 110;
+      drawBrand(ctx, size.w / 2, size.h - logoH - (portrait ? 210 : 100), logoH, true);
+      ctx.textAlign = "center";
+      ctx.fillStyle = theme.text;
+      ctx.font = font(400, portrait ? 34 : 30);
+      alpha(0.75);
+      ctx.fillText(t("brand.tagline"), size.w / 2, size.h - (portrait ? 150 : 50));
+      alpha(1);
     }
     ctx.textAlign = "left";
+  }
+
+  function paintBackdrop(ctx: Ctx2D) {
+    if (backdrop) ctx.drawImage(backdrop, 0, 0, size.w, size.h);
+    else {
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, size.w, size.h);
+    }
   }
 
   function draw(ctx: Ctx2D, spec: FrameSpec) {
@@ -400,8 +479,8 @@ export function createCompositor(a: CompositorArgs): Compositor {
       ctx.globalAlpha = 1;
       return;
     }
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, size.w, size.h);
+    paintBackdrop(ctx);
+    drawBrand(ctx, brandSpot.x, brandSpot.y, brandSpot.h, "centred" in brandSpot);
     drawTable(ctx, spec);
     drawStrip(ctx, spec, strip);
     if (spec.card && spec.card.opacity > 0) {
@@ -415,6 +494,9 @@ export function createCompositor(a: CompositorArgs): Compositor {
     for (const b of tiles.values()) b.close();
     bases.clear();
     tiles.clear();
+    logo?.close();
+    backdrop?.close();
+    logo = backdrop = null;
   }
 
   return { size, prepare, draw, dispose };
