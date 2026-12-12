@@ -6,6 +6,9 @@ MkDocs).
 
 ## What this project is
 
+The public name is **Capicúa** (KPQA); `4dom` is the code name. Visible text uses `BRAND` from
+`frontend/src/brand/brand.ts`, never a literal.
+
 **4dom** is a web app for *learning* international domino for pairs (double-six, 4 players,
 7 tiles each). A user records a hand: player names, each player's tiles, who opens, and every
 move (tile + end, or pass) with the player's **thinking time** (`N`/`S`/`M`/`L`), until the hand
@@ -24,16 +27,17 @@ it as SVG/PNG.
 | Path                          | Contents                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
-| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `deps.py` (auth deps) |
-| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`                      |
+| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `media.py` (file clean-up), `deps.py` (auth deps) |
+| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `Video`             |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT)   |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `mp4.py` (reads an MP4's header) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx` |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `VideoExportDialog.tsx`, `SavedVideos.tsx` |
+| `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
 | `frontend/src/domino/`        | `layout.ts` (line geometry, bends), `geometry.ts` (hands and labels on the table), `flight.ts` (a tile's path to the line), `describe.ts` (moves and results in words), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
@@ -157,6 +161,9 @@ hygiene).
   `uv run pytest` uses SQLite. JSON and enum behaviour can differ, so run `make test` before
   submitting.
 - Deleting a user cascades to their games (`ondelete="CASCADE"`).
+- Saved videos are files: the database cascades their rows, but deleting a game, a user or a
+  video must also delete the files (`api/media.py`: collect the keys before the commit, delete
+  the files after it). Tests point `media_dir` at a `tmp_path` (`tests/test_videos.py`).
 
 ## Working agreements
 

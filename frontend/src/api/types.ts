@@ -67,6 +67,47 @@ export interface VideoSettings {
   camera: boolean;
 }
 
+export type VideoKind = "export" | "commentary";
+
+/** A video saved to a game (F4.13). Mirrors `VideoOut` in backend/app/schemas/video.py. */
+export interface Video {
+  id: string;
+  game_id: string;
+  owner_id: string;
+  kind: VideoKind;
+  title: string;
+  /** bytes */
+  size: number;
+  /** seconds, read from the file */
+  duration: number;
+  width: number;
+  height: number;
+  has_audio: boolean;
+  has_camera: boolean;
+  range_from: number;
+  range_to: number;
+  language: Language;
+  created_at: string;
+}
+
+/** What the browser tells the server about a video it uploads. */
+export interface VideoMeta {
+  kind: VideoKind;
+  title: string;
+  range_from: number;
+  range_to: number;
+  has_camera?: boolean;
+  language: Language;
+}
+
+/** A game's videos, and the caller's space in bytes. */
+export interface VideoList {
+  videos: Video[];
+  usage: number;
+  quota: number;
+  max_size: number;
+}
+
 export interface PlacedTile {
   index: number;
   seat: number;

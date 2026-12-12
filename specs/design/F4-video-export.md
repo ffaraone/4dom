@@ -17,9 +17,11 @@ Status: approved · Last updated: 2026-12-12 · Requirements: [F4 in feature-req
     a canvas and hands it to the encoder with an exact timestamp. It does not have to wait for
     the replay to play, so it is much faster than real time and cannot drift.
   - **Commentary** (F4.7–F4.12) is recorded **live**, because a person is talking over it.
-    The Replay tab runs as usual, with the user's own clock, pauses and steps. On every
-    animation frame the compositor draws the current replay frame plus the camera PIP onto a
-    canvas, and the canvas and the microphone are encoded together into the same MP4.
+    The commentator drives the replay with **every playback control** of the Replay tab
+    (play, pause, step back and forward, start, end, the scrubber, speed, reveal, and their
+    keys) while recording. On every animation frame the compositor draws whatever the replay
+    shows plus the camera PIP onto a canvas, and the canvas and the microphone are encoded
+    together into the same MP4 (see [Commentary](#commentary-f47f412)).
 - The **compositor** (`domino/video/compose.ts`) does not use the live DOM. For each position
   it rasterises the table SVG once (cached as an `ImageBitmap`), then each frame paints that
   bitmap, the flying tile, the overlay (thinking glow, pass bubble), the info strip (names,
@@ -31,8 +33,11 @@ Status: approved · Last updated: 2026-12-12 · Requirements: [F4 in feature-req
 - **Storage**: a new `videos` table for the metadata and the files on disk in a media
   directory (outside Postgres), behind a small storage interface so S3-compatible storage can
   come later. A per-user quota and a maximum file size are settings.
+- **Branded for publishing**: every video carries the platform's name and logo,
+  **Capicúa** (see [Brand](#brand-capicúa)), on a designed backdrop, so a file can go to
+  YouTube (landscape) or YouTube Shorts and WhatsApp (portrait) as it is.
 - Ships in four pull requests: (0) a spike that checks encoding on the target browsers,
-  (1) plain export with download, (2) server storage and the game's video list,
+  (1) plain export with download, (2) server storage, the game's video list and the brand,
   (3) commentary. F4.14 (drawing) is left out. Docs and screenshots are left out until they
   are requested.
 
@@ -169,11 +174,11 @@ preview shows this before recording.
 
 ### Cards (F4.5)
 
-- **Title card**, 3 s: "4dom", the four player names by pair, the game's date
+- **Title card**, 3 s: the Capicúa logo, the four player names by pair, the game's date
   (`useFormat().date`), and "Moves 5–20" when the range is not the whole hand. Fades into the
   first frame.
 - **End card**, 3 s: the result lines from `ResultSummary` (domino or blocked, winning pair,
-  points as the engine reports them). When the range ends before the hand ends, the end card
+  points as the engine reports them), then the logo and the tagline. When the range ends before the hand ends, the end card
   says "Position after move 20" instead of a result.
 - Both are in the exporting user's language (F1.6), through the `t` passed to the compositor.
 
@@ -185,6 +190,35 @@ Ana · thought: long" / "North passes". While the next player thinks, the strip 
 the last move. The wording comes from the same `describeMove()` as the Replay panel, plus the
 thinking legend. A caption never names a tile before it leaves the hand, so it gives nothing
 away for a hidden hand, and it does not spoil the move while the player thinks.
+
+### Brand: Capicúa
+
+Chosen on 2026-12-12. In domino a *capicúa* is going out with a tile that fits both ends of
+the line; the word also means a palindrome. Short form **KPQA** ("ka-pi-qu-a"), for handles
+and small spaces. `4dom` stays the code name.
+
+- **Logo** (supplied as SVG on 2026-12-12): the word spelled with seven tiles, a letter on the
+  top half and pips on the bottom one, each tile slightly turned; the "ú" tile is raised and
+  its accent is a small red tile. Three files in `frontend/src/brand/`, used as they are:
+  `capicua-logo.svg` (transparent background: the app and the video),
+  `capicua-logo-on-felt.svg` (on the green felt: channel art and thumbnails) and
+  `capicua-icon.svg` (the "ú" tile alone on the felt: the favicon, `public/favicon.svg`).
+- **Code**: `frontend/src/brand/brand.ts` imports the files (`?raw`), crops the logo to its
+  tiles (`LOGO_BOX`, a test checks no tile is cut) and gives the markup at a size. The header's
+  `Logo` shows it as an `<img>`; the video rasterises it once. Visible text uses `BRAND`,
+  never a literal.
+- **In the video**:
+  - *Backdrop* (made once per video): the theme's background colour, a soft glow of the felt
+    colour behind the table, and a faint grid of pips. The table is drawn without its own
+    background box (`DominoTable transparent`), so it sits on the backdrop.
+  - *Logo*: at the top of the info column in landscape (its full width), centred above the
+    table in portrait, on every frame.
+  - *Title card*: the logo, large, then the title, the pairs, the date and the range.
+  - *End card*: the result, then the logo and the tagline ("Domino for pairs, explained" /
+    "Dominó por parejas, explicado", `brand.tagline`) at the bottom.
+  - Landscape 1920×1080 is YouTube's format; portrait 1080×1920 is Shorts', Reels' and
+    WhatsApp's. The info strip and the logo stay inside the areas those players cover with
+    their own buttons in landscape; in portrait the bottom third is free for the camera PIP.
 
 ## Plain export (F4.1–F4.6)
 
@@ -229,10 +263,45 @@ export async function exportVideo(
 
 ## Commentary (F4.7–F4.12)
 
+Revised on 2026-12-12 for PR 3: the commentator must be able to use **all the playback
+controls** while recording, not only play and pause.
+
+### The idea: the Replay tab, recording
+
+The recording view **is** the Replay tab, with the table replaced by the live canvas: the
+same panel, the same transport, the same keys. Nothing new to learn, and every control keeps
+working while the recording runs:
+
+| Control (and key) | While recording |
+| --- | --- |
+| Play / pause (space) | The replay clock runs or stops. The recording **does not stop** when the replay is paused: the commentator talks over a still table, and the video shows that still table for as long as they talk |
+| Step back / forward (← →) | Jump to the previous or next position. Going back shows the earlier position again, with its hands and thinking marks, as the Replay tab does |
+| Start / end (Home / End) | Jump to the first position of the range, or the last |
+| Scrubber | Drag to any position; the video shows the positions passed through as the thumb moves |
+| Speed, uniform pace, move time | Change the pace for what follows; the countdown in the strip follows the new pace |
+| Reveal (R) | Show or hide the hidden hands (F2.4), for example to explain what a player held |
+
+- **Jumps look intentional**: a step or a jump that changes position more than one move
+  forward, or goes back, cross-fades over 150 ms from the last frame to the new one, instead
+  of cutting. Playing forward is drawn exactly as in a plain export (tiles fly).
+- **The range** of a commentary is the positions the commentator visited: `range_from` and
+  `range_to` are the lowest and highest positions shown. The set up view still has a *start
+  at move* field, where the recording begins.
+- **What the file shows while paused**: the table, the strip with the countdown frozen at
+  what is left, and the camera. A small pause mark (⏸) in the strip, next to "Move 12 of 28",
+  tells the viewer the replay is paused, so a still table does not look like a frozen video.
+  It can be turned off in the set up view (`pause_mark`, on by default).
+- **The cards**: the title card is recorded during the first 3 s after *Record* (the 3-2-1
+  countdown runs on screen only, before them), and the replay starts paused on the first
+  position after it. *Stop* records the end card for 3 s (the voice keeps recording, so the
+  commentator can say goodbye), then the file is finished. Both can be turned off, as in a
+  plain export. The end card shows the result only when the commentator reached the end of
+  the hand; otherwise "Position after move *n*" for the last position shown.
+
 ### Flow
 
-1. **Set up** (a *Record with commentary* button on the Replay tab opens a recording view
-   in place of the table, with the replay controls still beside it):
+1. **Set up** (*Record with commentary…* on the Replay tab opens the recording view in place
+   of the table, with the replay panel still beside it):
    - *Camera and microphone* or *Microphone only* (F4.7). The browser's permission prompt
      comes from `getUserMedia`. If the camera is refused or missing, the view says so and
      continues with the microphone only (acceptance criterion). If the microphone is
@@ -241,52 +310,70 @@ export async function exportVideo(
    - PIP: shape (rectangle, circle), size (small, medium, large = 18%, 25%, 33% of the frame
      height) and corner. The PIP can be **dragged** to a corner on the live preview, and it
      snaps to the nearest one (F4.9).
-   - Orientation, range start, captions, countdown, cards: as in plain export.
+   - Orientation, start position, captions, countdown, pause mark, cards: as in plain
+     export.
    - A microphone level meter (`AnalyserNode`), so the user sees that they are heard.
-   - The space left in the user's quota, and the longest recording that fits in it.
-2. **Record**: a 3-2-1 countdown, then recording starts at the range start, paused. The
-   commentator plays, pauses, steps and scrubs with the usual controls and keys (F4.8).
-   Whatever the canvas shows is what the file gets, pauses included. The REC dot, the
-   elapsed time and the time left out of 10:00 (F4.12) show over the view but are not drawn
-   into the file. At 10:00 the recording stops on its own, with a notice.
-3. **Stop** → **Preview** (F4.10): a `<video controls>` of the finished file in a modal, with
-   a title field (default: the game title and the date), *Retake* (discard, back to set up)
-   and *Save*. *Save* uploads the file to the game (see
-   [Server storage](#server-storage-f413)). *Download* is also there, for a copy on the
-   device without saving. Closing the modal asks for confirmation before it discards an
-   unsaved recording.
+   - The space left in the user's quota (from the video list), and the longest recording
+     that fits in it.
+   - The one-second test recording (see [Encoding](#encoding-what-the-browsers-can-do)),
+     and the camera's first frame (`requestVideoFrameCallback`), before *Record* is enabled.
+2. **Record**: a 3-2-1 countdown on screen, then the title card, then the replay at the start
+   position, paused. The commentator uses the controls as they like (see the table above).
+   Whatever the canvas shows is what the file gets. The REC dot, the elapsed time and the time
+   left out of 10:00 (F4.12) show over the view but are not drawn into the file. At 10:00 or
+   300 MB the recording stops on its own (end card included in the limit), with a notice.
+3. **Stop** → end card → **Preview** (F4.10): the same dialog as a plain export after
+   *Export*: a `<video controls>` of the file, the title (default: the game's title), *Save
+   to the game* (upload with progress and cancel, `kind: "commentary"`, `has_camera`),
+   *Download a copy*, and *Retake* (discard, back to set up). Closing asks for confirmation
+   before it discards an unsaved recording.
+
+### Live frames: `domino/video/live.ts` (new)
+
+The plain export asks "what is on screen at video time *t*" (`frameSpecAt`). A commentary
+asks "what is on screen now, given the replay clock and what the commentator did", so:
+
+- `liveFrameSpec(timeline, game, snaps, visibility, opts, clockTime, state)` returns the same
+  `FrameSpec` as `frameSpecAt`, from the replay clock's time instead of the video's. The
+  shared part (which segment, which base picture, the flight progress, the countdown, the
+  caption) moves out of `frameSpecAt` into one function both call, so a frame of a commentary
+  and a frame of a plain export at the same replay time are identical (a test checks it).
+  `state` adds what only a live recording has: paused, revealed, and the cross-fade after a
+  jump.
+- **Table pictures on demand**: a jump can land on any position, and every picture of a hand
+  does not fit in memory (about 60 at 5 MB each). The compositor keeps a cache of 12 and,
+  while the replay is paused or playing, prepares the pictures of the positions just before
+  and after the current one in idle time. After a jump to a picture that is not ready
+  (40 to 200 ms to make), the last frame stays on screen (and in the file) until it is, then
+  the cross-fade runs. Reveal prepares the other visibility's pictures the same way.
+- The draw loop runs at 30 fps from `requestAnimationFrame`, with `performance.now()`, and
+  draws the camera `<video>` into the PIP on every frame.
 
 ### Recording pipeline (`domino/video/recordCommentary.ts`)
 
-- One `requestAnimationFrame` loop draws `compositor.draw()` with `clock.now()` (the F3
-  replay clock) and the camera `<video>` into a visible `<canvas>`, which **is** the view
-  the commentator watches. What they see is what is recorded.
-- Video: `canvas.captureStream(30)` → Mediabunny `MediaStreamVideoTrackSource` → H.264.
-  Audio: the microphone track (with `echoCancellation`, `noiseSuppression` on) →
-  `MediaStreamAudioTrackSource` → AAC.
+- Video: the canvas → `canvas.captureStream(30)` → Mediabunny `MediaStreamVideoTrackSource`
+  → H.264. Audio: the microphone track (with `echoCancellation`, `noiseSuppression` on) →
+  `MediaStreamAudioTrackSource` → AAC. This is what the spike measured on macOS: 30 fps, and
+  under one frame between voice and picture over 60 s.
 - **Sync** (acceptance criterion): both sources take their timestamps from the same media
   clock, so voice, camera and table stay together. The replay clock is not used for
-  timestamps. The camera and the table are both in the canvas, so they cannot drift apart.
-  PR 3 checks sync with a test recording: clap in front of the camera while a tile lands,
-  then compare the audio peak and the frame over 10 minutes.
+  timestamps (it stops, jumps and changes speed; the media clock does not). The camera and
+  the table are both in the canvas, so they cannot drift apart. PR 3 checks sync with a test
+  recording: clap in front of the camera while a tile lands, then compare the audio peak and
+  the frame at 0, 5 and 10 minutes.
 - **The tab must stay visible.** Browsers slow `requestAnimationFrame` down in background
   tabs, and the canvas would freeze. On `visibilitychange` to hidden the recording keeps the
   audio, shows a warning on return, and the frozen frame stays in the file. This is said in
   the set up view.
-- Memory: Mediabunny writes into an in-memory buffer target until the user saves. At the
-  measured 9 MB a minute, 10 minutes is about 90 MB. The recording still stops at
-  **10 minutes or 300 MB**, whichever comes first, in case a busy camera picture costs more.
-- **Table bitmaps for a live recording** are made before *Record*: about 0.2 s per position
-  (markup plus rasterising) in the spike, so a 28-move hand needs about 5 s at set up, and
-  about 6 MB of memory per position at 1440 px. On small screens the cache keeps a window of
-  positions around the current one instead. *Reveal* during a recording needs the other
-  visibility's bitmaps, so it is made in the background and applied when ready.
-- The draw loop uses `performance.now()`. The `requestAnimationFrame` timestamp can come
-  before the time recording started, which gave a negative time and a crash in the spike.
+- Memory: Mediabunny writes into an in-memory buffer until the user saves. At about 10 MB a
+  minute, 10 minutes is about 100 MB. The recording stops at **10 minutes or 300 MB**,
+  whichever comes first.
 - Wake lock (`navigator.wakeLock.request("screen")`) while recording, so a phone does not
   sleep.
 - Camera, microphone and the canvas stream are stopped when the view closes, when the user
   leaves the page, and after *Save* or *Retake*, so the camera light goes off.
+- The replay keys stay those of the Replay tab. No key stops the recording (only the *Stop*
+  button), so a slip of the hand cannot end a lesson.
 
 ## Server storage (F4.13)
 
@@ -303,9 +390,10 @@ times, by the game's owner and by admins, until someone deletes them.
 | `kind` | `"export"` \| `"commentary"` | |
 | `title` | `String(200)` | Editable |
 | `size` | `BigInteger` | Bytes, as written to disk |
-| `duration` | `Float` | Seconds, sent by the browser, checked against the file |
-| `width`, `height` | `Integer` | 1920×1080 or 1080×1920 |
-| `has_camera`, `has_audio` | `Boolean` | |
+| `duration` | `Float` | Seconds, read from the file's `mvhd` box |
+| `width`, `height` | `Integer` | Read from the video track (1920×1080 or 1080×1920) |
+| `has_audio` | `Boolean` | Read from the file (a sound track) |
+| `has_camera` | `Boolean` | Sent by the browser |
 | `range_from`, `range_to` | `Integer` | Positions a..b |
 | `language` | `String(16)` | The language of cards and captions |
 | `created_at` | `DateTime(tz)` | |
@@ -328,8 +416,8 @@ Migration `0007_videos` adds the table. (`users.video` came with PR 1, in `0006_
 
 | Method and path | What it does |
 | --- | --- |
-| `GET /api/games/{id}/videos` | The game's videos, newest first, plus the caller's `usage` and `quota` in bytes |
-| `POST /api/games/{id}/videos` | Upload: multipart with a `meta` JSON part (kind, title, duration, size, range, flags, language) and a `file` part. Returns the `VideoOut` |
+| `GET /api/games/{id}/videos` | The game's videos, newest first, plus the caller's `usage`, `quota` and `max_size` in bytes |
+| `POST /api/games/{id}/videos` | Upload: the request body **is** the MP4 (`Content-Type: video/mp4`), the metadata is in the query string (kind, title, range, `has_camera`, language). Returns the `VideoOut` |
 | `GET /api/videos/{id}` | One `VideoOut` |
 | `GET /api/videos/{id}/file` | The MP4, with `Range` support (Starlette's `FileResponse`), so the `<video>` player can seek. `?download=1` adds `Content-Disposition: attachment` with a file name from the title |
 | `PATCH /api/videos/{id}` | Change the title |
@@ -393,7 +481,8 @@ The last choices are kept, so a teacher does not set up the PIP every time:
   = "landscape"`, `title_card: bool = True`, `end_card: bool = True`, `captions: bool =
   False`, `countdown: bool = True`, `pip_shape: Literal["rect", "circle"] = "rect"`,
   `pip_size: Literal["s", "m", "l"] = "m"`, `pip_corner: Literal["tl", "tr", "bl", "br"] =
-  "br"`, `camera: bool = True` (false = microphone only). Device IDs are **not** stored (they
+  "br"`, `camera: bool = True` (false = microphone only); PR 3 adds `pause_mark: bool =
+  True`. Device IDs are **not** stored (they
   change per device and browser); they stay in `localStorage`.
 - `PATCH /api/auth/me` with `video`, as for `replay`. Tests in `test_api.py`: default `null`,
   a round trip, an unknown corner is rejected, `null` resets.
@@ -457,7 +546,7 @@ Thinking letters stay untranslated (F1.9).
    the MP4 back with Mediabunny's `Input`, and check the duration, the frame count, the
    codec and the size.
 
-**PR 2 — server storage**
+**PR 2 — server storage and the brand**
 
 9. `Storage` + `LocalStorage`, settings (`FOURDOM_MEDIA_DIR`, `FOURDOM_VIDEO_MAX_MB`,
    `FOURDOM_VIDEO_QUOTA_MB`) in `config.py` and `.env.example`, the compose mount,
@@ -469,18 +558,28 @@ Thinking letters stay untranslated (F1.9).
     delete removes the file; deleting the game and the user removes the files; `prune-media`.
 11. Frontend: client with XHR upload, *Save to the game* in the preview, the Videos list with
     play, download, rename, delete and usage; README API table.
+11b. The brand: name, mark, favicon, header logo, the video's backdrop, logo and cards.
 
-**PR 3 — commentary**
+**PR 3 — commentary, with every playback control**
 
-12. Recording view: permissions, device pickers, mic meter, PIP placement with drag and snap,
-    quota shown.
-13. The one-second test recording in the set up view. `recordCommentary()`: canvas capture
-    + microphone, the 10-minute and 300 MB limits, visibility warning, wake lock, clean stop
-    of every track.
-14. Preview with title, retake, save (upload) and download; i18n.
-15. Manual checks: a 3-minute recording with camera, one with microphone only, one with the
-    camera refused; the clap test for sync; save, reload, play and download the saved file
-    twice; play it on iOS, Android and WhatsApp.
+12. `live.ts`: the shared frame function (out of `frameSpecAt`), `liveFrameSpec()` with pause,
+    reveal and the cross-fade; the compositor's cache of 12 with idle prefetch; the pause
+    mark and the PIP layer. Tests: a live frame equals the plain-export frame at the same
+    replay time; after a jump back, the base picture is the earlier position's; a hidden
+    hand's flight still starts from the middle slot after a step back; the caption never
+    names a tile before it leaves the hand, also after jumps; the range is the lowest and
+    highest positions shown.
+13. Recording view in the Replay tab: permissions, device pickers, mic meter, PIP placement
+    with drag and snap, quota, the one-second test recording, the camera's first frame.
+14. `recordCommentary()`: canvas capture + microphone, title and end cards, the 10-minute and
+    300 MB limits, visibility warning, wake lock, clean stop of every track. Every transport
+    control and key works while recording.
+15. Preview with title, retake, save (upload, `kind: "commentary"`) and download; i18n;
+    `users.video` gains `pause_mark` (no migration: a JSON column; the schema and its test).
+16. Manual checks: a 3-minute recording with camera that plays, pauses, steps back twice,
+    scrubs and reveals; one with the microphone only; one with the camera refused; the clap
+    test for sync; save, reload, play and download the saved file twice; play it on iOS,
+    Android and WhatsApp, and upload one to YouTube (unlisted) to check the picture.
 
 Not in these PRs unless asked: the user guide (a new *Video* page and its `.es.md` twin,
 and a mention on the Replay page), screenshots, seed data.
@@ -538,6 +637,15 @@ Taken on 2026-12-12:
 11. **Countdown in the video** (left open by F3 decision 4): shown in the info strip, on by
     default, with a switch to hide it.
 12. **Settings on the user** (`users.video`), like `users.replay`; devices in `localStorage`.
+
+Taken later on 2026-12-12:
+
+13. **The platform is called Capicúa** (KPQA for short). The logo is on every video, on a
+    designed backdrop, so videos can be published on YouTube as they are (see
+    [Brand](#brand-capicúa)).
+14. **The commentator has every playback control while recording**: play, pause, step back
+    and forward, start, end, scrubber, speed and reveal, with their keys. The recording runs
+    on while the replay is paused (see [Commentary](#commentary-f47f412)).
 
 ## Implementation notes
 
@@ -634,3 +742,37 @@ Added on 2026-12-12, where the code differs from the plan above or adds to it:
   dialog on a throw-away demo stack. The countdown track and the N disc use the theme's text
   colour, so they show on the *paper* theme too.
 
+### PR 2: server storage and the brand
+
+Added on 2026-12-12, where the code differs from the plan above or adds to it:
+
+- **Upload as the raw body**, not multipart: `POST /api/games/{id}/videos` streams the request
+  body to a temporary file next to its final place and stops as soon as it passes the limit
+  (the size limit, or the room left in the quota, whichever is smaller), so a too-large
+  upload is never stored. A declared `Content-Length` over the limit is refused before
+  reading. The metadata is in the query string (a Pydantic model as query parameters).
+- **What the server reads from the file** (`core/mp4.py`, no decoding): the file must start
+  with `ftyp` and have a `moov` box with `mvhd` and a video track; duration, width, height and
+  whether there is a sound track come from there, not from the browser. Mediabunny writes
+  `moov` first (fast start), but the reader finds it anywhere.
+- **Files**: `videos/<owner_id>/<video_id>.mp4` under `FOURDOM_MEDIA_DIR` (default `media/`
+  at the top of the checkout, git-ignored; in the compose stack it is inside the bind mount,
+  so no extra volume is needed). `api/media.py` deletes the rows of a game's or a user's
+  videos explicitly (SQLite does not cascade) and their files after the commit.
+  `cli.py prune-media [--dry-run]` deletes files without a row that are more than an hour
+  old, so an upload in progress is never touched.
+- **Who counts what**: `usage` is the bytes of the videos the caller saved; an admin who
+  saves a video to someone else's game uses their own quota.
+- **The file** is served with `Content-Disposition: inline` and a file name from the title
+  (`attachment` with `?download=1`), `Accept-Ranges: bytes` and `206` answers.
+- **Frontend**: `api.videos` (`upload` with `XMLHttpRequest` for the progress), the export
+  dialog's *Save to the game* (title, progress, cancel back to the preview, errors shown in
+  the dialog), and `SavedVideos` under the Video section of the Replay tab (play in a dialog,
+  download, rename, delete, "2 MB of 2 GB used"). Sizes use `useFormat().size` (1 MB =
+  1024² bytes, as the server counts).
+- **Brand**: see [Brand](#brand-capicúa). The page title and the header say Capicúa; the
+  favicon is the logo's icon.
+- **Checked** on a throw-away stack in Chrome: export moves 0–6 of a demo game, save it with a
+  title (2.1 MB, 28.1 s, 1920×1080, no sound, read back by the server), see it in the list,
+  play it in the dialog, download it (`opening-explained.mp4`), rename it, delete it; the file
+  is gone from the media directory afterwards.

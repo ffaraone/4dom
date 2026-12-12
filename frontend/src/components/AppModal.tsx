@@ -28,6 +28,8 @@ interface AppModalProps {
   cancelLabel?: string;
   /** a wider dialog, for previews */
   wide?: boolean;
+  /** only the primary button (when cancelling would do the same) */
+  hideCancel?: boolean;
 }
 
 export function AppModal({
@@ -45,6 +47,7 @@ export function AppModal({
   error,
   cancelLabel,
   wide,
+  hideCancel,
 }: AppModalProps) {
   const { t } = useTranslation();
   const submit = (ev: FormEvent) => {
@@ -80,10 +83,18 @@ export function AppModal({
             {error ? (
               <p className="px-4 pt-4 text-sm text-error-primary sm:px-6">{errorMessage(error)}</p>
             ) : null}
-            <div className="flex flex-col-reverse gap-3 p-4 pt-6 sm:grid sm:grid-cols-2 sm:px-6 sm:pt-8 sm:pb-6">
-              <Button color="secondary" size="lg" onPress={onClose}>
-                {cancelLabel ?? t("common.cancel")}
-              </Button>
+            <div
+              className={
+                hideCancel
+                  ? "flex flex-col gap-3 p-4 pt-6 sm:px-6 sm:pt-8 sm:pb-6"
+                  : "flex flex-col-reverse gap-3 p-4 pt-6 sm:grid sm:grid-cols-2 sm:px-6 sm:pt-8 sm:pb-6"
+              }
+            >
+              {!hideCancel && (
+                <Button color="secondary" size="lg" onPress={onClose}>
+                  {cancelLabel ?? t("common.cancel")}
+                </Button>
+              )}
               <Button
                 type="submit"
                 size="lg"

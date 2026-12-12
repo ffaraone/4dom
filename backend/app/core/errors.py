@@ -34,6 +34,10 @@ API_ERROR_CODES = frozenset(
         "users.owner_changes_roles_only",
         "users.owner_edited_by_owner_only",
         "users.username_taken",
+        "videos.not_found",
+        "videos.not_mp4",
+        "videos.quota_exceeded",
+        "videos.too_large",
     }
 )
 # Codes of the ?error= parameter on the redirect back to /login after a social login.

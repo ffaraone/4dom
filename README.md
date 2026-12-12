@@ -1,5 +1,8 @@
 # 4dom
 
+> **Capicúa** (KPQA for short) is the platform's public name: it is on the logo, the favicon and
+> the exported videos (logo files in `frontend/src/brand/`). `4dom` stays the code name (repository, packages, `FOURDOM_` settings).
+
 **4dom** is a web application for teaching and studying **international domino for pairs**
 (double-six set, 4 players, 7 tiles each).
 
@@ -93,6 +96,13 @@ Every setting is an environment variable prefixed with `FOURDOM_`, read from `.e
 | `FOURDOM_GOOGLE_CLIENT_ID` / `_SECRET`           | Enables "Continue with Google"                                   |
 | `FOURDOM_GITHUB_CLIENT_ID` / `_SECRET`           | Enables "Continue with GitHub"                                   |
 | `FOURDOM_COOKIE_SECURE`                          | Set to `true` behind HTTPS                                       |
+| `FOURDOM_MEDIA_DIR`                              | Where saved videos are stored (default: `media/` in the checkout) |
+| `FOURDOM_VIDEO_MAX_MB` / `_QUOTA_MB`             | Largest video accepted, and the space per user (300 / 2048 MB)   |
+
+Saved videos are files in `FOURDOM_MEDIA_DIR`, not rows in Postgres: a backup needs **both** the
+database and that directory. A reverse proxy in front of the app needs a request body limit of
+at least `FOURDOM_VIDEO_MAX_MB`. `uv run python -m app.cli prune-media` deletes files that no
+saved video points to (left over after a crash); it is safe to run at any time.
 
 ### Social login (Google)
 
@@ -170,9 +180,10 @@ Omit `--password` to create an account that can only sign in with Google or GitH
 backend/
   app/api/          REST endpoints: auth (password + OAuth), admin (backoffice), games
   app/domino/       tiles.py + engine.py: the rules engine (pure Python, no I/O)
-  app/models/       SQLAlchemy models: users, oauth_accounts, games
+  app/models/       SQLAlchemy models: users, oauth_accounts, games, videos
   app/schemas/      Pydantic request/response models
-  app/core/         settings (FOURDOM_*), security (bcrypt, JWT), error codes, languages
+  app/core/         settings (FOURDOM_*), security (bcrypt, JWT), error codes, languages,
+                    storage.py (saved files), mp4.py (reads an MP4's duration and tracks)
   alembic/          migrations
   scripts/          seed_demo.py, screenshots.py, export_error_codes.py
   tests/            pytest: engine + API
@@ -203,6 +214,9 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
 | DELETE           | /api/games/{id}/moves/last   | undo the last move (see `auto_pass` below)      |
 | POST             | /api/games/{id}/moves/reset  | remove all moves                                |
+| GET/POST         | /api/games/{id}/videos       | the game's saved videos and your space / save an MP4 (body: the file, metadata in the query) |
+| GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it / delete it and its file  |
+| GET              | /api/videos/{id}/file        | the MP4, with `Range` support; `?download=1` to save it |
 
 Moves take `auto_pass: true` to pass at once for every following player who holds no tile that
 fits; `DELETE …/moves/last?auto_pass=true` then takes those passes back with the move before

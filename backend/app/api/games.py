@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import DB, CurrentUser
+from app.api.media import delete_files, take_game_videos
 from app.core.errors import ApiError, domino_error
 from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
@@ -126,8 +127,10 @@ async def update_game(
 @router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
     game = await _get_owned(game_id, db, user)
+    keys = await take_game_videos(db, game.id)
     await db.delete(game)
     await db.commit()
+    delete_files(keys)
 
 
 @router.post("/{game_id}/moves", response_model=GameOut)

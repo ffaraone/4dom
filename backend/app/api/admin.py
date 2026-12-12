@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentAdmin, CurrentOwner
+from app.api.media import delete_files, take_user_videos
 from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.models.user import User, UserRole
@@ -116,5 +117,7 @@ async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
     user = await db.get(User, user_id)
     if user is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
+    keys = await take_user_videos(db, user.id)
     await db.delete(user)
     await db.commit()
+    delete_files(keys)

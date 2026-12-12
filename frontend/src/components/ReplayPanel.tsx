@@ -32,6 +32,7 @@ import { type ExportSupport, exportSupport } from "../domino/video/capabilities"
 import type { Visibility } from "../domino/visibility";
 import { useFormat } from "../i18n/format";
 import { ResultSummary } from "./ResultSummary";
+import { SavedVideos } from "./SavedVideos";
 import { PAIR_COLORS, THINKING_COLORS } from "./Table";
 import { VideoExportDialog } from "./VideoExportDialog";
 
@@ -91,6 +92,7 @@ export function ReplayPanel({
   const final = game.state;
   const [copied, setCopied] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [savedVersion, setSavedVersion] = useState(0);
   const [support, setSupport] = useState<ExportSupport | null>(null);
   useEffect(() => {
     let live = true;
@@ -342,6 +344,7 @@ export function ReplayPanel({
             <p className="text-xs text-tertiary">{t(`game.video.unsupported.${support.reason}`)}</p>
           )
         )}
+        <SavedVideos gameId={game.id} version={savedVersion} />
       </div>
 
       <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>
@@ -353,6 +356,7 @@ export function ReplayPanel({
         layout={layout}
         visibility={savedVisibility}
         replay={settings}
+        onSaved={() => setSavedVersion((v) => v + 1)}
       />
     </div>
   );

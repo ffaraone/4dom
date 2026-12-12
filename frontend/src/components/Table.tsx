@@ -68,6 +68,8 @@ export interface TableProps {
   onToggleTurn?: (index: number) => void;
   /** what the replay draws over the table (F3) */
   replay?: ReplayOverlay;
+  /** no background colour around the table: the video draws its own backdrop (F4) */
+  transparent?: boolean;
 }
 
 export interface ReplayOverlay {
@@ -188,6 +190,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     onPlay,
     onToggleTurn,
     replay,
+    transparent = false,
   },
   ref,
 ) {
@@ -248,7 +251,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
         maxWidth: "100%",
         height: "auto",
         display: "block",
-        background: theme.bg,
+        background: transparent ? undefined : theme.bg,
         borderRadius: 12,
       }}
       fontFamily="ui-sans-serif, system-ui, 'Helvetica Neue', Arial"
