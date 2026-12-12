@@ -1,0 +1,92 @@
+# The same checks as `make test`: backend (ruff, migrations, pytest on PostgreSQL) and
+# frontend (prettier, eslint, tsc, vitest). Runs on every pull request and on every push to main.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a new push to the same pull request cancels the run in progress
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: domino
+          POSTGRES_USER: domino
+          POSTGRES_PASSWORD: domino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --dbname=domino --username=domino"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FOURDOM_TEST_DATABASE_URL: postgresql+asyncpg://domino:domino@localhost:5432/domino
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv publishes no major tags (v10)
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Ruff
+        run: uv run ruff check .
+
+      - name: Ruff format
+        run: uv run ruff format --check --diff .
+
+      # the tests build the schema with create_all: check that the migrations apply too
+      - name: Migrations
+        env:
+          FOURDOM_DATABASE_URL: ${{ env.FOURDOM_TEST_DATABASE_URL }}
+        run: uv run alembic upgrade head
+
+      - name: Pytest (PostgreSQL)
+        run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Prettier and ESLint
+        run: npm run lint
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Vitest
+        run: npm test -- --run

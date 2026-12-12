@@ -2,6 +2,7 @@
 import {
   Check,
   ChevronDown,
+  Clapperboard,
   Eye,
   EyeOff,
   Link,
@@ -16,8 +17,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { useTranslation } from "react-i18next";
-import type { Game, ReplaySettings, Thinking } from "../api/types";
-import { SEAT_KEYS, SPEEDS, THINKING_LEVELS, pairOf, tileKey } from "../api/types";
+import type { Game, LayoutSettings, ReplaySettings, Thinking } from "../api/types";
+import { SPEEDS, THINKING_LEVELS, pairOf } from "../api/types";
+import { describeMove, playerName } from "../domino/describe";
 import {
   DEFAULT_REPLAY,
   MAX_DURATION,
@@ -26,9 +28,12 @@ import {
   replaySettings,
 } from "../domino/playback";
 import type { ReplayClock } from "../domino/useReplayClock";
+import { type ExportSupport, exportSupport } from "../domino/video/capabilities";
+import type { Visibility } from "../domino/visibility";
 import { useFormat } from "../i18n/format";
 import { ResultSummary } from "./ResultSummary";
 import { PAIR_COLORS, THINKING_COLORS } from "./Table";
+import { VideoExportDialog } from "./VideoExportDialog";
 
 interface Props {
   game: Game;
@@ -38,6 +43,9 @@ interface Props {
   /** null when every hand is face up already (nothing to reveal) */
   reveal: boolean | null;
   onReveal: () => void;
+  /** for the video export (F4): the game's layout and its saved hand visibility */
+  layout: LayoutSettings;
+  savedVisibility: Visibility;
 }
 
 /** Elements whose own keys win over the replay shortcuts. */
@@ -64,7 +72,16 @@ const ICONS = {
 };
 type IconName = keyof typeof ICONS;
 
-export function ReplayPanel({ game, clock, settings, onSettings, reveal, onReveal }: Props) {
+export function ReplayPanel({
+  game,
+  clock,
+  settings,
+  onSettings,
+  reveal,
+  onReveal,
+  layout,
+  savedVisibility,
+}: Props) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { frame, playing } = clock;
@@ -73,20 +90,18 @@ export function ReplayPanel({ game, clock, settings, onSettings, reveal, onRevea
   const seg = frame.segment;
   const final = game.state;
   const [copied, setCopied] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [support, setSupport] = useState<ExportSupport | null>(null);
+  useEffect(() => {
+    let live = true;
+    void exportSupport().then((s) => live && setSupport(s));
+    return () => {
+      live = false;
+    };
+  }, []);
 
-  const name = (seat: number) => game.players[seat] || t(`seatsShort.${SEAT_KEYS[seat]}`);
-  const towards = (end: number) =>
-    game.players[end === 0 ? (game.first_seat + 2) % 4 : game.first_seat];
-  const describe = (i: number) => {
-    const m = game.moves[i];
-    if (!m.tile) return t("game.replay.passes", { name: name(m.seat) });
-    if (i === 0) return t("game.replay.opens", { name: name(m.seat), tile: tileKey(m.tile) });
-    return t("game.replay.plays", {
-      name: name(m.seat),
-      tile: tileKey(m.tile),
-      towards: towards(m.end ?? 0),
-    });
-  };
+  const name = (seat: number) => playerName(game, seat, t);
+  const describe = (i: number) => describeMove(game, i, t);
 
   // keyboard (F3.6), only while this panel is shown
   useEffect(() => {
@@ -305,7 +320,40 @@ export function ReplayPanel({ game, clock, settings, onSettings, reveal, onRevea
         </div>
       </details>
 
+      <div className="flex flex-col gap-2">
+        <h4 className="text-sm font-semibold text-primary">{t("game.video.section")}</h4>
+        <Button
+          color="secondary"
+          size="sm"
+          className="self-start"
+          iconLeading={Clapperboard}
+          isDisabled={!support?.ok || n === 0}
+          onPress={() => {
+            clock.pause();
+            setVideoOpen(true);
+          }}
+        >
+          {t("game.video.export")}
+        </Button>
+        {support === null ? (
+          <p className="text-xs text-tertiary">{t("game.video.checking")}</p>
+        ) : (
+          !support.ok && (
+            <p className="text-xs text-tertiary">{t(`game.video.unsupported.${support.reason}`)}</p>
+          )
+        )}
+      </div>
+
       <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>
+
+      <VideoExportDialog
+        isOpen={videoOpen}
+        onClose={() => setVideoOpen(false)}
+        game={game}
+        layout={layout}
+        visibility={savedVisibility}
+        replay={settings}
+      />
     </div>
   );
 }

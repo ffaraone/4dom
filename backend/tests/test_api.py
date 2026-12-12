@@ -359,6 +359,63 @@ async def test_user_replay_settings(admin_client):
     assert r.json()["replay"] is None
 
 
+VIDEO = {
+    "orientation": "portrait",
+    "title_card": False,
+    "end_card": True,
+    "captions": True,
+    "countdown": False,
+    "pip_shape": "circle",
+    "pip_size": "l",
+    "pip_corner": "tl",
+    "camera": False,
+}
+
+
+async def test_user_video_settings(admin_client):
+    r = await admin_client.get("/api/auth/me")
+    assert r.json()["video"] is None
+
+    r = await admin_client.patch("/api/auth/me", json={"video": VIDEO})
+    assert r.status_code == 200, r.text
+    assert r.json()["video"] == VIDEO
+    assert (await admin_client.get("/api/auth/me")).json()["video"] == VIDEO
+
+    # the replay settings and the video settings are saved apart
+    r = await admin_client.patch("/api/auth/me", json={"replay": REPLAY})
+    assert r.json()["video"] == VIDEO
+    r = await admin_client.patch("/api/auth/me", json={"video": {**VIDEO, "captions": False}})
+    assert r.json()["replay"] == REPLAY
+    assert r.json()["video"]["captions"] is False
+
+    bad = [
+        {**VIDEO, "orientation": "square"},
+        {**VIDEO, "pip_corner": "middle"},
+        {**VIDEO, "pip_size": "xl"},
+        {**VIDEO, "pip_shape": "star"},
+        {**VIDEO, "fps": 60},
+    ]
+    for payload in bad:
+        r = await admin_client.patch("/api/auth/me", json={"video": payload})
+        assert r.status_code == 422, payload
+
+    # missing keys take the defaults; null goes back to the defaults
+    r = await admin_client.patch("/api/auth/me", json={"video": {"orientation": "portrait"}})
+    assert r.json()["video"] == {
+        "orientation": "portrait",
+        "title_card": True,
+        "end_card": True,
+        "captions": False,
+        "countdown": True,
+        "pip_shape": "rect",
+        "pip_size": "m",
+        "pip_corner": "br",
+        "camera": True,
+    }
+    r = await admin_client.patch("/api/auth/me", json={"video": None})
+    assert r.json()["video"] is None
+
+
 async def test_auto_pass_and_undo_together(admin_client):
     r = await admin_client.post("/api/games", json={"title": "A", "hands": deal()})
     gid = r.json()["id"]

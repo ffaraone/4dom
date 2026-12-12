@@ -30,6 +30,8 @@ class User(Base):
     language: Mapped[str | None] = mapped_column(String(8), nullable=True)
     # replay settings (schemas.user.ReplaySettings); None = the defaults
     replay: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # video export choices (schemas.user.VideoSettings); None = the defaults
+    video: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(

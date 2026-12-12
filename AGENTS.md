@@ -36,7 +36,8 @@ it as SVG/PNG.
 | `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx` |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
-| `frontend/src/domino/`        | `layout.ts` (table geometry, bends), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
+| `frontend/src/domino/`        | `layout.ts` (line geometry, bends), `geometry.ts` (hands and labels on the table), `flight.ts` (a tile's path to the line), `describe.ts` (moves and results in words), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
+| `frontend/src/domino/video/`  | Video export (F4): `plan.ts` (what each frame shows, pure), `compose.ts` (draws frames on a canvas), `exportVideo.ts` (MP4 through WebCodecs + Mediabunny, loaded on demand), `capabilities.ts`, `settings.ts` |
 | `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |

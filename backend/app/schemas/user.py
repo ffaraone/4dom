@@ -50,6 +50,25 @@ class ReplaySettings(BaseModel):
     speed: Literal[0.5, 1, 1.5, 2, 4] = 1
 
 
+class VideoSettings(BaseModel):
+    """The last choices made for a video (F4). Mirrored in frontend/src/domino/video/settings.ts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    orientation: Literal["landscape", "portrait"] = "landscape"
+    title_card: bool = True
+    end_card: bool = True
+    captions: bool = False
+    # the thinking countdown in the info strip
+    countdown: bool = True
+    # the camera picture of a commentary recording (F4.9)
+    pip_shape: Literal["rect", "circle"] = "rect"
+    pip_size: Literal["s", "m", "l"] = "m"
+    pip_corner: Literal["tl", "tr", "bl", "br"] = "br"
+    # False: microphone only
+    camera: bool = True
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,6 +83,7 @@ class UserOut(BaseModel):
     has_password: bool = False
     language: Language | None = None
     replay: ReplaySettings | None = None
+    video: VideoSettings | None = None
 
 
 class UserCreate(BaseModel):
@@ -91,11 +111,13 @@ class UserUpdate(BaseModel):
 class MeUpdate(BaseModel):
     """What users may change on their own account.
 
-    ``language: null`` follows the browser; ``replay: null`` goes back to the defaults.
+    ``language: null`` follows the browser; ``replay: null`` and ``video: null`` go back to the
+    defaults.
     """
 
     language: Language | None = None
     replay: ReplaySettings | None = None
+    video: VideoSettings | None = None
 
 
 class LoginRequest(BaseModel):

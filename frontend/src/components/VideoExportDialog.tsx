@@ -1,0 +1,305 @@
+/**
+ * Export the replay as an MP4 (F4.1–F4.6): choose the moves, the format and what goes on
+ * screen, then watch the progress, then preview and download. The work is done in the
+ * browser by domino/video/exportVideo.ts, loaded on demand.
+ */
+import { Clapperboard } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import type {
+  Game,
+  LayoutSettings,
+  Orientation,
+  ReplaySettings,
+  VideoSettings,
+} from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { download } from "../domino/export";
+import { buildTimeline } from "../domino/playback";
+import { type VideoOptions, clampRange, planVideo } from "../domino/video/plan";
+import { videoSettings } from "../domino/video/settings";
+import type { Visibility } from "../domino/visibility";
+import { useFormat } from "../i18n/format";
+import { AppModal } from "./AppModal";
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+  game: Game;
+  layout: LayoutSettings;
+  /** the saved hand visibility: hidden hands stay hidden in the file */
+  visibility: Visibility;
+  replay: ReplaySettings;
+}
+
+type Stage = "options" | "running" | "done" | "error";
+const ORIENTATIONS: Orientation[] = ["landscape", "portrait"];
+
+/** 75 s → "1:15" */
+export const formatLength = (seconds: number) => {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+
+export function VideoExportDialog({ isOpen, onClose, game, layout, visibility, replay }: Props) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const { user, setVideo } = useAuth();
+  const video = videoSettings(user?.video);
+  const n = game.moves.length;
+
+  const [range, setRange] = useState<[number, number]>([0, n]);
+  const [stage, setStage] = useState<Stage>("options");
+  const [progress, setProgress] = useState(0);
+  const [result, setResult] = useState<{ blob: Blob; url: string } | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const preview = useRef<HTMLCanvasElement>(null);
+
+  // a fresh dialog shows the whole hand
+  useEffect(() => {
+    if (isOpen) {
+      setRange([0, n]);
+      setStage("options");
+      setProgress(0);
+    }
+  }, [isOpen, n]);
+
+  const options: VideoOptions = useMemo(
+    () => ({
+      orientation: video.orientation,
+      range: clampRange(range, n),
+      titleCard: video.title_card,
+      endCard: video.end_card,
+      captions: video.captions,
+      countdown: video.countdown,
+    }),
+    [
+      video.orientation,
+      video.title_card,
+      video.end_card,
+      video.captions,
+      video.countdown,
+      range,
+      n,
+    ],
+  );
+  const timeline = useMemo(() => buildTimeline(game.moves, replay), [game.moves, replay]);
+  const plan = useMemo(() => planVideo(timeline, n, options), [timeline, n, options]);
+
+  const args = useMemo(
+    () => ({ game, layout, visibility, replay, options, t, fmt }),
+    [game, layout, visibility, replay, options, t, fmt],
+  );
+
+  // the first frame of the table, redrawn when a choice changes
+  useEffect(() => {
+    if (!isOpen || stage !== "options") return;
+    let live = true;
+    const id = setTimeout(() => {
+      void import("../domino/video/exportVideo")
+        .then((m) => {
+          if (live && preview.current) return m.drawStill(preview.current, args, plan.title);
+        })
+        .catch((e) => console.error("video preview", e));
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+  }, [isOpen, stage, args, plan.title]);
+
+  // the object URL lives as long as the result
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+
+  const set = (patch: Partial<VideoSettings>) => setVideo({ ...video, ...patch });
+
+  const close = () => {
+    abort.current?.abort();
+    abort.current = null;
+    setResult(null);
+    onClose();
+  };
+
+  const start = async () => {
+    const controller = new AbortController();
+    abort.current = controller;
+    setStage("running");
+    setProgress(0);
+    try {
+      const { exportVideo } = await import("../domino/video/exportVideo");
+      const blob = await exportVideo(args, setProgress, controller.signal);
+      setResult({ blob, url: URL.createObjectURL(blob) });
+      setStage("done");
+    } catch (e) {
+      if (isAbort(e)) return;
+      console.error("video export", e);
+      setStage("error");
+    } finally {
+      if (abort.current === controller) abort.current = null;
+    }
+  };
+
+  const slug = game.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "game";
+  const filename = `${slug}-moves-${plan.from}-${plan.to}.mp4`;
+
+  const submit = () => {
+    if (stage === "done" && result) download(result.blob, filename);
+    else if (stage === "options" || stage === "error") void start();
+  };
+
+  const numberField = (label: string, value: number, onChange: (v: number) => void) => (
+    <label className="flex flex-1 flex-col gap-1 text-sm text-secondary">
+      <span>{label}</span>
+      <input
+        className="field"
+        type="number"
+        min={0}
+        max={n}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    </label>
+  );
+
+  return (
+    <AppModal
+      isOpen={isOpen}
+      onClose={close}
+      wide
+      icon={Clapperboard}
+      title={t("game.video.exportTitle")}
+      description={t("game.video.exportDescription")}
+      submitLabel={stage === "done" ? t("game.video.download") : t("game.video.start")}
+      submitDisabled={stage === "running"}
+      cancelLabel={stage === "done" ? t("common.close") : undefined}
+      onSubmit={submit}
+    >
+      {stage === "options" || stage === "error" ? (
+        <>
+          {stage === "error" && (
+            <p className="text-sm text-error-primary" role="alert">
+              {t("game.video.failed")}
+            </p>
+          )}
+          <div className="flex gap-3">
+            {numberField(t("game.video.from"), range[0], (v) => setRange([v, range[1]]))}
+            {numberField(t("game.video.to"), range[1], (v) => setRange([range[0], v]))}
+          </div>
+          <p className="-mt-2 text-xs text-tertiary">{t("game.video.rangeHelp")}</p>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold text-secondary">
+              {t("game.video.orientation")}
+            </span>
+            <div className="seg" role="radiogroup" aria-label={t("game.video.orientation")}>
+              {ORIENTATIONS.map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  role="radio"
+                  aria-checked={video.orientation === o}
+                  className={video.orientation === o ? "on" : ""}
+                  onClick={() => set({ orientation: o })}
+                >
+                  {t(`game.video.${o}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Checkbox
+              label={t("game.video.titleCard")}
+              isSelected={video.title_card}
+              onChange={(title_card) => set({ title_card })}
+            />
+            <Checkbox
+              label={t("game.video.endCard")}
+              isSelected={video.end_card}
+              onChange={(end_card) => set({ end_card })}
+            />
+            <Checkbox
+              label={t("game.video.captions")}
+              isSelected={video.captions}
+              onChange={(captions) => set({ captions })}
+            />
+            <Checkbox
+              label={t("game.video.countdown")}
+              isSelected={video.countdown}
+              onChange={(countdown) => set({ countdown })}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1 text-xs text-tertiary">
+            <span>
+              {t(replay.uniform ? "game.video.paceUniform" : "game.video.paceThinking", {
+                speed: fmt.number(replay.speed),
+              })}
+            </span>
+            <span className="font-semibold text-secondary">
+              {t("game.video.length", { length: formatLength(plan.duration) })}
+            </span>
+          </div>
+
+          <figure className="flex flex-col gap-1">
+            <canvas
+              ref={preview}
+              className={
+                video.orientation === "portrait"
+                  ? "mx-auto aspect-[9/16] max-h-80 rounded-lg ring-1 ring-secondary"
+                  : "aspect-video w-full rounded-lg ring-1 ring-secondary"
+              }
+            />
+            <figcaption className="text-xs text-tertiary">{t("game.video.preview")}</figcaption>
+          </figure>
+        </>
+      ) : stage === "running" ? (
+        <div className="flex flex-col gap-2" aria-live="polite">
+          <span className="text-sm text-secondary">
+            {t("game.video.exporting", {
+              percent: fmt.percent(progress),
+            })}
+          </span>
+          <div
+            className="h-2 overflow-hidden rounded-full bg-quaternary"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(progress * 100)}
+          >
+            <div
+              className="h-full rounded-full bg-brand-solid transition-[width]"
+              style={{ width: `${progress * 100}%` }}
+            />
+          </div>
+          <p className="text-xs text-tertiary">{t("game.video.exportingHelp")}</p>
+        </div>
+      ) : (
+        result && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-secondary">{t("game.video.done")}</p>
+            <video
+              src={result.url}
+              controls
+              playsInline
+              className={
+                video.orientation === "portrait"
+                  ? "mx-auto max-h-96 rounded-lg"
+                  : "w-full rounded-lg"
+              }
+            />
+          </div>
+        )
+      )}
+    </AppModal>
+  );
+}

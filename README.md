@@ -124,6 +124,9 @@ account. GitHub works the same way, with the callback `/api/auth/github/callback
 | `make docs-serve` | user guide with live reload on <http://localhost:8001>                  |
 | `make docs-build` | build the static user guide into `site/` (strict mode)                  |
 
+GitHub Actions (`.github/workflows/tests.yml`) runs the same checks as `make test` on every pull
+request and every push to `main`, and also applies the Alembic migrations to an empty Postgres.
+
 ### In the devcontainer
 
 "Reopen in Container" (VS Code) or open the project with PyCharm's devcontainer support. The
@@ -191,7 +194,7 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/auth/login              | e-mail or username + password (sets the cookie) |
 | GET              | /api/auth/{provider}/login   | start a Google/GitHub login                     |
 | GET              | /api/auth/me                 | current user                                    |
-| PATCH            | /api/auth/me                 | change your own settings: `{language, replay}`  |
+| PATCH            | /api/auth/me                 | change your own settings: `{language, replay, video}` |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list / create games                             |

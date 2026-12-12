@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Game, Tile } from "../api/types";
+import type { Game, GameState, Tile } from "../api/types";
 import { tileKey } from "../api/types";
 import "../i18n";
 import { preset } from "../domino/visibility";
@@ -89,6 +89,51 @@ describe("DominoTable replay overlay", () => {
     const svg = renderWith({ thinking: { seat: 1 } }, true);
     expect(backs(svg)).toBe(21);
     for (const tile of HANDS[1]) expect(shows(svg, tile)).toBe(false);
+  });
+
+  it("leaves out a hidden tile and its thinking mark (the video draws it in flight)", () => {
+    const placedGame = {
+      ...game,
+      moves: [{ seat: 0, tile: [6, 6], end: null, thinking: "L" }],
+    } as unknown as Game;
+    const state = {
+      status: "playing",
+      first_seat: 0,
+      current_seat: 1,
+      ends: [6, 6],
+      hands: [HANDS[0].slice(1), HANDS[1], HANDS[2], HANDS[3]],
+      placed: [
+        {
+          index: 0,
+          seat: 0,
+          tile: [6, 6],
+          end: 0,
+          inner: 6,
+          outer: 6,
+          is_first: true,
+          is_double: true,
+          thinking: "L",
+        },
+      ],
+      passes: [],
+      consecutive_passes: 0,
+      forced_moves: [],
+      forced: false,
+      legal_moves: [],
+      result: null,
+    } as unknown as GameState;
+    const draw = (replay?: Parameters<typeof DominoTable>[0]["replay"]) =>
+      renderToStaticMarkup(
+        createElement(DominoTable, { game: placedGame, state, layout: {}, replay }),
+      );
+    expect(draw()).toContain("<title>1. ");
+    expect(draw()).toContain(">L</text>");
+    const svg = draw({ hidden: 0 });
+    expect(svg).not.toContain("<title>1. ");
+    // the legend still shows L; the mark on the tile is gone
+    expect((svg.match(/>L<\/text>/g) ?? []).length).toBe(
+      (draw().match(/>L<\/text>/g) ?? []).length - 1,
+    );
   });
 
   it("announces a pass on the player's hand", () => {

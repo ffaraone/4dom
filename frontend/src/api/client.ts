@@ -4,6 +4,7 @@ import type {
   Language,
   LayoutSettings,
   ReplaySettings,
+  VideoSettings,
   Rules,
   Thinking,
   Tile,
@@ -65,8 +66,11 @@ export const api = {
   auth: {
     providers: () => request<{ providers: string[] }>("/auth/providers"),
     me: () => request<User>("/auth/me"),
-    updateMe: (data: { language?: Language | null; replay?: ReplaySettings | null }) =>
-      request<User>("/auth/me", { method: "PATCH", body: json(data) }),
+    updateMe: (data: {
+      language?: Language | null;
+      replay?: ReplaySettings | null;
+      video?: VideoSettings | null;
+    }) => request<User>("/auth/me", { method: "PATCH", body: json(data) }),
     login: (identifier: string, password: string) =>
       request<User>("/auth/login", { method: "POST", body: json({ identifier, password }) }),
     logout: () => request<void>("/auth/logout", { method: "POST" }),

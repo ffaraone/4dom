@@ -26,6 +26,8 @@ export interface User {
   language: Language | null;
   /** null: the default replay settings (see domino/playback.ts) */
   replay: ReplaySettings | null;
+  /** null: the default video settings (see domino/video/settings.ts) */
+  video: VideoSettings | null;
 }
 
 /** Replay playback speeds (F3.2). Mirrors `ReplaySettings.speed` in backend/app/schemas/user.py. */
@@ -41,6 +43,28 @@ export interface ReplaySettings {
   /** seconds a tile takes to reach its place, or a pass is shown, at 1x (0.2-3) */
   move_time: number;
   speed: Speed;
+}
+
+/** Video frame orientation (F4.3): 1920×1080 or 1080×1920. */
+export type Orientation = "landscape" | "portrait";
+
+/**
+ * The last choices made for a video (F4); stored on the user. Mirrors `VideoSettings` in
+ * backend/app/schemas/user.py.
+ */
+export interface VideoSettings {
+  orientation: Orientation;
+  title_card: boolean;
+  end_card: boolean;
+  captions: boolean;
+  /** the thinking countdown in the info strip */
+  countdown: boolean;
+  /** the camera picture in a commentary (F4.9) */
+  pip_shape: "rect" | "circle";
+  pip_size: "s" | "m" | "l";
+  pip_corner: "tl" | "tr" | "bl" | "br";
+  /** false: microphone only */
+  camera: boolean;
 }
 
 export interface PlacedTile {

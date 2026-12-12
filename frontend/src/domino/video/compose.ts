@@ -1,0 +1,421 @@
+/**
+ * Draws the frames of a video (F4) on a canvas, from the `FrameSpec`s of plan.ts.
+ *
+ * The table is not taken from the page: `DominoTable` is rendered to SVG markup for each
+ * picture the video needs (a position, with the thinking glow, the pass bubble, or without
+ * the tile in flight), rasterised once to an `ImageBitmap` and kept in a small cache. Each
+ * frame then paints that bitmap, the flying tile at its pose (flight.ts, the same path as on
+ * the Replay tab), the info strip and the cards with the canvas 2D API.
+ */
+import type { TFunction } from "i18next";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Game, GameState, LayoutSettings, Orientation } from "../../api/types";
+import { pairOf } from "../../api/types";
+import {
+  DominoTable,
+  PAIR_COLORS,
+  type ReplayOverlay,
+  THEMES,
+  THINKING_COLORS,
+} from "../../components/Table";
+import { DominoTile, TileDefs } from "../../components/Tile";
+import type { Formatters } from "../../i18n/format";
+import { describeMove, playerName, resultText } from "../describe";
+import { rasterise } from "../export";
+import { type FlightPose, flightPose } from "../flight";
+import { tableGeometry } from "../geometry";
+import { cachedLayoutLine } from "../layout";
+import type { Visibility } from "../visibility";
+import { type Base, type FrameSpec, type VideoOptions, type VideoPlan, baseKey } from "./plan";
+
+export const FRAME: Record<Orientation, { w: number; h: number }> = {
+  landscape: { w: 1920, h: 1080 },
+  portrait: { w: 1080, h: 1920 },
+};
+
+export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const FONT = '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const font = (weight: number, size: number) => `${weight} ${size}px ${FONT}`;
+
+/** Wait for the app's font, so the first frames are not drawn in a fallback. */
+export async function loadFonts(): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  await Promise.all(
+    [400, 600, 700].map((w) => document.fonts.load(font(w, 32)).catch(() => undefined)),
+  );
+}
+
+/**
+ * Where the table and the info strip go. Landscape: the table on the left, the strip in a
+ * column on the right. Portrait: the table upright at full width, the strip under it.
+ */
+export function frameLayout(orientation: Orientation, tableAspect: number) {
+  const { w: FW, h: FH } = FRAME[orientation];
+  if (orientation === "landscape") {
+    const region = { x: 20, y: 40, w: 1420, h: FH - 80 };
+    const w = Math.min(region.w, region.h * tableAspect);
+    const h = w / tableAspect;
+    const table = { x: region.x + (region.w - w) / 2, y: region.y + (region.h - h) / 2, w, h };
+    const strip = { x: 1470, y: 80, w: FW - 1470 - 60, h: FH - 160 };
+    return { table, strip };
+  }
+  const w = FW - 40;
+  const h = w / tableAspect;
+  const table = { x: 20, y: 140, w, h };
+  const strip = { x: 70, y: table.y + h + 70, w: FW - 140, h: FH - (table.y + h + 70) - 100 };
+  return { table, strip };
+}
+
+/** Lines of `text` that fit in `width` at the current font. */
+function wrap(ctx: Ctx2D, text: string, width: number): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+export interface CompositorArgs {
+  game: Game;
+  layout: LayoutSettings;
+  snaps: (GameState | null)[];
+  visibility: Visibility;
+  options: VideoOptions;
+  plan: VideoPlan;
+  t: TFunction;
+  fmt: Formatters;
+}
+
+export interface Compositor {
+  size: { w: number; h: number };
+  /** make the bitmaps a frame needs; cheap when they are cached */
+  prepare: (spec: FrameSpec) => Promise<void>;
+  /** paint a prepared frame */
+  draw: (ctx: Ctx2D, spec: FrameSpec) => void;
+  dispose: () => void;
+}
+
+const BASE_CACHE = 6;
+
+export function createCompositor(a: CompositorArgs): Compositor {
+  const { game, layout, snaps, visibility, options, plan, t, fmt } = a;
+  const size = FRAME[options.orientation];
+  const theme = THEMES[layout.theme ?? "green"];
+  const n = game.moves.length;
+
+  // the table at the size it is drawn at: one unit = this many canvas pixels
+  const geo1 = tableGeometry(layout, game.hands, 1);
+  const { table: tableRect, strip } = frameLayout(options.orientation, geo1.W / geo1.H);
+  const unit = tableRect.w / geo1.W;
+  const geo = tableGeometry(layout, game.hands, unit);
+
+  const bases = new Map<string, ImageBitmap>();
+  const tiles = new Map<number, ImageBitmap>();
+
+  function baseSvg(b: Base): string {
+    const snap = snaps[b.position] ?? null;
+    let state = snap;
+    let replay: ReplayOverlay | undefined;
+    if (b.kind === "think" && b.seat !== undefined) replay = { thinking: { seat: b.seat } };
+    if ((b.kind === "move" || b.kind === "pass") && snap && b.seat !== undefined) {
+      // the table after the move, with the mover still marked as the one to play
+      state = { ...snap, current_seat: b.seat };
+      replay = b.kind === "pass" ? { pass: { seat: b.seat } } : { hidden: b.hidden };
+    }
+    return renderToStaticMarkup(
+      createElement(DominoTable, { game, state, layout, unit, visibility, replay }),
+    );
+  }
+
+  /** One tile at 1:1 (hand size), centred, with room for its shadow. */
+  const TILE_BOX = { w: 2.4, h: 1.4 };
+  function tileSvg(index: number): string {
+    const placed = game.state?.placed.find((p) => p.index === index);
+    const [left, right] = placed?.tile ?? [0, 0];
+    const w = TILE_BOX.w * unit;
+    const h = TILE_BOX.h * unit;
+    return renderToStaticMarkup(
+      createElement(
+        "svg",
+        {
+          xmlns: "http://www.w3.org/2000/svg",
+          width: w,
+          height: h,
+          viewBox: `${-w / 2} ${-h / 2} ${w} ${h}`,
+        },
+        createElement(TileDefs, { unit }),
+        createElement(DominoTile, { unit, left, right }),
+      ),
+    );
+  }
+
+  async function prepare(spec: FrameSpec) {
+    const key = baseKey(spec.base);
+    if (!bases.has(key)) {
+      const bmp = await rasterise(baseSvg(spec.base), tableRect.w, tableRect.h);
+      bases.set(key, bmp);
+      while (bases.size > BASE_CACHE) {
+        const [oldKey, old] = bases.entries().next().value!;
+        old.close();
+        bases.delete(oldKey);
+      }
+    } else {
+      // most recently used last
+      const bmp = bases.get(key)!;
+      bases.delete(key);
+      bases.set(key, bmp);
+    }
+    const fl = spec.flight;
+    if (fl && !tiles.has(fl.index)) {
+      tiles.set(fl.index, await rasterise(tileSvg(fl.index), TILE_BOX.w * unit, TILE_BOX.h * unit));
+    }
+  }
+
+  function flightPoses(spec: FrameSpec): { from: FlightPose; to: FlightPose } | null {
+    const fl = spec.flight;
+    const after = snaps[spec.base.position];
+    if (!fl || !after) return null;
+    const line = cachedLayoutLine(after.placed, layout);
+    const target = line.tiles.find((x) => x.index === fl.index);
+    if (!target) return null;
+    const start = geo.handTransform(fl.seat, fl.slot, fl.count);
+    return {
+      from: { ...start, scale: 1 },
+      to: {
+        x: geo.ox + target.cx * unit,
+        y: geo.oy + target.cy * unit,
+        angle: target.angle,
+        scale: target.scale,
+      },
+    };
+  }
+
+  function drawTable(ctx: Ctx2D, spec: FrameSpec) {
+    const bmp = bases.get(baseKey(spec.base));
+    if (bmp) ctx.drawImage(bmp, tableRect.x, tableRect.y, tableRect.w, tableRect.h);
+    const fl = spec.flight;
+    const tile = fl && tiles.get(fl.index);
+    const poses = flightPoses(spec);
+    if (fl && tile && poses) {
+      const p = flightPose(poses.from, poses.to, fl.progress);
+      ctx.save();
+      ctx.translate(tableRect.x + p.x, tableRect.y + p.y);
+      ctx.rotate((p.angle * Math.PI) / 180);
+      ctx.scale(p.scale, p.scale);
+      const w = TILE_BOX.w * unit;
+      const h = TILE_BOX.h * unit;
+      ctx.drawImage(tile, -w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+  }
+
+  const name = (seat: number) => playerName(game, seat, t);
+  const pairName = (pair: number) => t("game.pair", { a: name(pair), b: name(pair + 2) });
+
+  function dot(ctx: Ctx2D, x: number, y: number, r: number, color: string) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.text;
+    ctx.stroke();
+  }
+
+  function drawStrip(ctx: Ctx2D, spec: FrameSpec, r: Rect) {
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    let y = r.y + 34;
+    // the pairs
+    ctx.font = font(600, 32);
+    for (const pair of [0, 1]) {
+      dot(ctx, r.x + 12, y - 11, 11, PAIR_COLORS[pair]);
+      ctx.fillStyle = theme.text;
+      ctx.fillText(pairName(pair), r.x + 36, y, r.w - 36);
+      y += 50;
+    }
+    y += 20;
+    ctx.font = font(400, 28);
+    ctx.globalAlpha = 0.75;
+    ctx.fillText(t("game.replay.position", { position: spec.position, total: n }), r.x, y);
+    ctx.globalAlpha = 1;
+    y += 70;
+
+    const th = spec.thinking;
+    if (th) {
+      ctx.font = font(600, 32);
+      ctx.fillStyle = theme.text;
+      for (const line of wrap(ctx, t("game.replay.thinking", { name: name(th.seat) }), r.w)) {
+        ctx.fillText(line, r.x, y);
+        y += 44;
+      }
+      // the level letter in its colour (never translated), then its legend
+      const cy = y + 6;
+      ctx.beginPath();
+      ctx.arc(r.x + 24, cy, 24, 0, Math.PI * 2);
+      if (th.level === "N") {
+        // a faint disc in the theme's text colour, so it shows on every felt
+        ctx.globalAlpha = 0.15;
+        ctx.fillStyle = theme.text;
+      } else ctx.fillStyle = THINKING_COLORS[th.level];
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.font = font(700, 28);
+      ctx.textAlign = "center";
+      ctx.fillStyle = th.level === "L" ? "#fff" : th.level === "N" ? theme.text : "#1b1b1b";
+      ctx.fillText(th.level, r.x + 24, cy + 10);
+      ctx.textAlign = "left";
+      ctx.font = font(400, 30);
+      ctx.fillStyle = theme.text;
+      ctx.fillText(t(`thinking.${th.level}`), r.x + 64, cy + 10);
+      ctx.textAlign = "right";
+      ctx.fillText(
+        t("game.replay.secondsLeft", { seconds: fmt.number(Math.ceil(th.left - 1e-6)) }),
+        r.x + r.w,
+        cy + 10,
+      );
+      ctx.textAlign = "left";
+      y = cy + 44;
+      // the bar empties over the pause
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = theme.text;
+      ctx.fillRect(r.x, y, r.w, 12);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = th.level === "N" ? theme.text : THINKING_COLORS[th.level];
+      ctx.fillRect(r.x, y, r.w * th.fraction, 12);
+      y += 70;
+    }
+
+    if (spec.caption !== undefined) {
+      const m = game.moves[spec.caption];
+      const level = m?.thinking ?? "N";
+      let text = describeMove(game, spec.caption, t);
+      if (level !== "N") text += ` · ${t("game.video.thought", { level: t(`thinking.${level}`) })}`;
+      ctx.font = font(400, 30);
+      dot(ctx, r.x + 10, y - 10, 9, PAIR_COLORS[pairOf(m.seat)]);
+      ctx.fillStyle = theme.text;
+      for (const line of wrap(ctx, text, r.w - 32)) {
+        ctx.fillText(line, r.x + 32, y);
+        y += 42;
+      }
+    }
+  }
+
+  function centred(ctx: Ctx2D, text: string, y: number, maxWidth: number, lineHeight: number) {
+    for (const line of wrap(ctx, text, maxWidth)) {
+      ctx.fillText(line, size.w / 2, y);
+      y += lineHeight;
+    }
+    return y;
+  }
+
+  function drawCard(ctx: Ctx2D, kind: "title" | "end", opacity: number) {
+    /** every alpha in the card is relative to the card's own fade */
+    const alpha = (x: number) => (ctx.globalAlpha = opacity * x);
+    alpha(1);
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, size.w, size.h);
+    ctx.fillStyle = theme.text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    const maxW = size.w - 200;
+    let y = size.h / 2 - (options.orientation === "portrait" ? 260 : 200);
+    if (kind === "title") {
+      ctx.font = font(600, 34);
+      alpha(0.7);
+      ctx.fillText("4dom", size.w / 2, y);
+      alpha(1);
+      y += 100;
+      ctx.font = font(700, 72);
+      y = centred(ctx, game.title, y, maxW, 86) + 30;
+      ctx.font = font(600, 44);
+      for (const pair of [0, 1]) {
+        const label = pairName(pair);
+        const w = ctx.measureText(label).width;
+        dot(ctx, size.w / 2 - w / 2 - 30, y - 15, 14, PAIR_COLORS[pair]);
+        ctx.fillStyle = theme.text;
+        ctx.fillText(label, size.w / 2, y);
+        y += 66;
+      }
+      y += 20;
+      ctx.font = font(400, 32);
+      alpha(0.75);
+      // a game always has its date; a sample without one simply shows none
+      if (!Number.isNaN(Date.parse(game.created_at))) {
+        ctx.fillText(fmt.date(game.created_at), size.w / 2, y);
+      }
+      if (plan.from > 0 || plan.to < n) {
+        y += 50;
+        ctx.fillText(t("game.video.titleRange", { from: plan.from, to: plan.to }), size.w / 2, y);
+      }
+      alpha(1);
+    } else {
+      const result = game.state?.result;
+      if (plan.to === n && result) {
+        const r = resultText(result, game.players, t);
+        ctx.font = font(700, 72);
+        y = centred(ctx, r.title, y, maxW, 86) + 20;
+        ctx.font = font(400, 40);
+        y = centred(ctx, r.summary, y, maxW, 54) + 40;
+        ctx.font = font(600, 36);
+        for (const p of r.pairs) {
+          alpha(p.winner ? 1 : 0.75);
+          const w = ctx.measureText(p.label).width;
+          dot(ctx, size.w / 2 - w / 2 - 28, y - 13, 12, PAIR_COLORS[p.pair]);
+          ctx.fillStyle = theme.text;
+          ctx.fillText(p.label, size.w / 2, y);
+          y += 54;
+        }
+        alpha(1);
+        ctx.font = font(400, 32);
+        ctx.fillText(r.total, size.w / 2, y + 10);
+      } else {
+        ctx.font = font(700, 60);
+        centred(ctx, t("game.video.positionAfter", { position: plan.to }), size.h / 2, maxW, 72);
+      }
+    }
+    ctx.textAlign = "left";
+  }
+
+  function draw(ctx: Ctx2D, spec: FrameSpec) {
+    ctx.globalAlpha = 1;
+    if (spec.card && spec.card.opacity >= 1) {
+      drawCard(ctx, spec.card.kind, 1);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, size.w, size.h);
+    drawTable(ctx, spec);
+    drawStrip(ctx, spec, strip);
+    if (spec.card && spec.card.opacity > 0) {
+      drawCard(ctx, spec.card.kind, spec.card.opacity);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function dispose() {
+    for (const b of bases.values()) b.close();
+    for (const b of tiles.values()) b.close();
+    bases.clear();
+    tiles.clear();
+  }
+
+  return { size, prepare, draw, dispose };
+}

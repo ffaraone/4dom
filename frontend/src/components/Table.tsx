@@ -2,7 +2,9 @@ import { type ReactNode, forwardRef, useLayoutEffect, useMemo, useRef, useState 
 import { useTranslation } from "react-i18next";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
-import { CALLOUT, DEFAULT_TABLE, cachedLayoutLine, placeCallouts } from "../domino/layout";
+import { FLIGHT_EASING, flightTurn } from "../domino/flight";
+import { tableGeometry } from "../domino/geometry";
+import { CALLOUT, cachedLayoutLine, placeCallouts } from "../domino/layout";
 import { sortHand } from "../domino/timeline";
 import { ALL_VISIBLE, type Visibility } from "../domino/visibility";
 import { DominoTile, Mark, type MarkStyle, TileBack, TileDefs } from "./Tile";
@@ -88,6 +90,11 @@ export interface ReplayOverlay {
     /** changes when the same flight starts again (a jump on the replay clock) */
     id: number;
   };
+  /**
+   * a placed tile not drawn at all, nor its thinking mark: the video (F4) draws the table
+   * without the tile in flight, then the tile on top, frame by frame
+   */
+  hidden?: number;
 }
 
 interface Pose {
@@ -122,7 +129,7 @@ function Flight({
     const el = ref.current;
     if (!el || typeof el.animate !== "function" || duration <= 0) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const turn = ((((from.angle - to.angle) % 360) + 540) % 360) - 180;
+    const turn = flightTurn(from.angle, to.angle);
     const back = `translate(${-to.x}px, ${-to.y}px)`;
     const a = el.animate(
       [
@@ -131,7 +138,7 @@ function Flight({
         },
         { transform: `translate(${to.x}px, ${to.y}px) rotate(0deg) scale(1) ${back}` },
       ],
-      { duration: duration * 1000, easing: "cubic-bezier(0.3, 0.7, 0.4, 1)", fill: "backwards" },
+      { duration: duration * 1000, easing: FLIGHT_EASING, fill: "backwards" },
     );
     a.currentTime = Math.min(elapsed, duration) * 1000;
     anim.current = a;
@@ -152,8 +159,6 @@ function Flight({
   );
 }
 
-const HAND_BAND = 3.6; // units reserved on each side for a hand + label
-
 const LEGEND_LEVELS: Thinking[] = ["S", "M", "L"];
 /** Average width of a legend character in units (font size 0.28 units). */
 const LEGEND_CHAR = 0.16;
@@ -170,8 +175,6 @@ export function legendSlots(title: string, labels: string[]): number[] {
     return at;
   });
 }
-const PAD = 0.3;
-
 export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function DominoTable(
   {
     game,
@@ -192,12 +195,10 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const { t: tx } = useTranslation();
   const seatShort = (seat: number) => tx(`seatsShort.${SEAT_KEYS[seat]}`);
   const theme = THEMES[layout.theme ?? "green"];
-  const table = layout.table ?? DEFAULT_TABLE;
   const showHands = layout.show_hands ?? true;
   const showNumbers = layout.show_numbers ?? false;
   const showLabels = layout.show_labels ?? true;
   const showThinking = layout.show_thinking ?? true;
-  const band = showHands ? HAND_BAND : showLabels ? 1.2 : 0.5;
 
   // keyed on the placed tiles, not the state: the replay passes copies of a state that share
   // them, and the layout is the costly part of a render
@@ -205,15 +206,8 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const line = useMemo(() => cachedLayoutLine(placed ?? [], layout), [placed, layout]);
   const [hoverEnd, setHoverEnd] = useState<0 | 1 | null>(null);
 
-  const W = (table.w + 2 * (band + PAD)) * unit;
-  const H = (table.h + 2 * (band + PAD)) * unit;
-  const ox = W / 2;
-  const oy = H / 2;
-  const tw = table.w * unit;
-  const th = table.h * unit;
-  const rim = unit * 0.38;
-
   const hands = state?.hands ?? game.hands;
+  const { W, H, ox, oy, tw, th, rim, handTransform, labelPos } = tableGeometry(layout, hands, unit);
   const current = state?.current_seat ?? null;
   const legal = state?.legal_moves ?? [];
   const lastIndex = line.tiles.length ? line.tiles[line.tiles.length - 1].index : -1;
@@ -235,58 +229,12 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
     [line, placed, showThinking],
   );
 
-  function handTransform(
-    seat: number,
-    i: number,
-    count: number,
-  ): { x: number; y: number; angle: number } {
-    const gap = unit * 1.18;
-    const offset = (i - (count - 1) / 2) * gap;
-    switch (seat) {
-      case 0:
-        return { x: ox + offset, y: oy + th / 2 + rim + unit * 1.55, angle: -90 };
-      case 2:
-        return { x: ox + offset, y: oy - th / 2 - rim - unit * 1.55, angle: 90 };
-      case 1:
-        return { x: ox + tw / 2 + rim + unit * 1.55, y: oy + offset, angle: 0 };
-      default:
-        return { x: ox - tw / 2 - rim - unit * 1.55, y: oy + offset, angle: 180 };
-    }
-  }
-
   /** width of the highlight behind a seat's label, from the length of its first line */
   function labelWidth(seat: number, status: string): number {
     const name = game.players[seat] || seatShort(seat);
     const sideSeat = seat === 1 || seat === 3;
     const chars = name.length + 4 + (!sideSeat && status ? status.length + 5 : 0);
     return chars * unit * 0.22 + unit * 0.4;
-  }
-
-  function labelPos(seat: number): { x: number; y: number; rotate: number } {
-    const out = rim + (showHands ? unit * 3.0 : unit * 0.6);
-    const sideOut = rim + (showHands ? unit * 1.55 : unit * 0.6);
-    switch (seat) {
-      case 0:
-        return { x: ox, y: oy + th / 2 + out, rotate: 0 };
-      case 2:
-        return { x: ox, y: oy - th / 2 - out, rotate: 0 };
-      case 1:
-        return showHands
-          ? {
-              x: ox + tw / 2 + sideOut,
-              y: oy - (hands[1]?.length ?? 0) * unit * 0.59 - unit * 0.6,
-              rotate: 0,
-            }
-          : { x: ox + tw / 2 + sideOut, y: oy, rotate: 90 };
-      default:
-        return showHands
-          ? {
-              x: ox - tw / 2 - sideOut,
-              y: oy - (hands[3]?.length ?? 0) * unit * 0.59 - unit * 0.6,
-              rotate: 0,
-            }
-          : { x: ox - tw / 2 - sideOut, y: oy, rotate: -90 };
-    }
   }
 
   return (
@@ -379,6 +327,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
 
       {/* line of play */}
       {line.tiles.map((t) => {
+        if (replay?.hidden === t.index) return null;
         const tile = (
           <DominoTile
             key={t.index}
@@ -420,7 +369,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
       {callouts.map((c) => {
         const mark = thinkingMark(thinkingByIndex.get(c.index));
         // a tile in flight gets its mark when it lands
-        if (!mark || replay?.flying?.index === c.index) return null;
+        if (!mark || replay?.flying?.index === c.index || replay?.hidden === c.index) return null;
         const x = ox + c.x * unit;
         const y = oy + c.y * unit;
         const ax = ox + c.ax * unit;
