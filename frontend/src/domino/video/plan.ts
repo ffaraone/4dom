@@ -84,9 +84,12 @@ export interface Base {
   kind: "rest" | "think" | "move" | "pass";
   seat?: number;
   hidden?: number;
+  /** the hands face up, when not the video's own visibility (a reveal in a commentary) */
+  faceUp?: Visibility;
 }
 
-export const baseKey = (b: Base) => `${b.position}:${b.kind}:${b.seat ?? ""}:${b.hidden ?? ""}`;
+export const baseKey = (b: Base) =>
+  `${b.position}:${b.kind}:${b.seat ?? ""}:${b.hidden ?? ""}:${b.faceUp?.map(Number).join("") ?? ""}`;
 
 export interface FrameSpec {
   /** a title or end card over the table, at this opacity (1 = the card alone) */
@@ -100,12 +103,74 @@ export interface FrameSpec {
   thinking?: { seat: number; level: Thinking; left: number; fraction: number };
   /** the move whose description is shown */
   caption?: number;
+  /** a commentary whose replay is paused: the pause mark */
+  paused?: boolean;
+}
+
+/**
+ * What the table shows at time `clock` on the replay clock, with no card: the part a plain
+ * export and a live commentary share, so both draw the same frame at the same replay time.
+ * Captions name only moves from `captionFrom` on; a hidden hand's tile leaves from the middle
+ * slot, as on the Replay tab.
+ */
+export function tableSpec(
+  timeline: Segment[],
+  game: Game,
+  snaps: (GameState | null)[],
+  visibility: Visibility,
+  opts: Pick<VideoOptions, "captions" | "countdown">,
+  clock: number,
+  captionFrom = 0,
+): FrameSpec {
+  const captionOf = (i: number) => (opts.captions && i >= captionFrom && i >= 0 ? i : undefined);
+  const f = frameAt(timeline, clock);
+  const seg = f.segment;
+  if (!seg)
+    return {
+      base: { position: f.position, kind: "rest" },
+      position: f.position,
+      caption: captionOf(f.position - 1),
+    };
+  const m = game.moves[seg.move];
+  if (seg.phase === "think") {
+    const len = seg.end - seg.start;
+    return {
+      base: { position: f.position, kind: "think", seat: m.seat },
+      position: f.position,
+      thinking: opts.countdown
+        ? {
+            seat: m.seat,
+            level: seg.level,
+            left: Math.max(0, seg.end - clock),
+            fraction: len > 0 ? 1 - f.progress : 0,
+          }
+        : undefined,
+      caption: captionOf(f.position - 1),
+    };
+  }
+  // the move segment: the table after the move, the tile on its way
+  if (!m.tile)
+    return {
+      base: { position: f.position + 1, kind: "pass", seat: m.seat },
+      position: f.position + 1,
+      caption: captionOf(seg.move),
+    };
+  const before = snaps[f.position];
+  const faceUp = visibility[m.seat] ?? true;
+  const { slot, count } = before
+    ? flightSlot(before.hands[m.seat], m.tile, faceUp)
+    : { slot: 0, count: 1 };
+  return {
+    base: { position: f.position + 1, kind: "move", seat: m.seat, hidden: seg.move },
+    flight: { index: seg.move, seat: m.seat, slot, count, progress: f.progress },
+    position: f.position + 1,
+    caption: captionOf(seg.move),
+  };
 }
 
 /**
  * What to draw at `time` seconds into the video. `snaps` are the snapshots 0..N
- * (`timeline.snapshots`); `visibility` is the one the video uses, so a hidden hand's tile
- * leaves from the middle slot, as on the Replay tab.
+ * (`timeline.snapshots`); `visibility` is the one the video uses.
  */
 export function frameSpecAt(
   plan: VideoPlan,
@@ -127,58 +192,15 @@ export function frameSpecAt(
     card = { kind: "end", opacity: Math.min(1, into / FADE_SECONDS) };
   }
 
-  const captionOf = (i: number) => (opts.captions && i >= plan.from && i >= 0 ? i : undefined);
-
   // the hold, the end card and the title card show positions `to` and `from` at rest
   if (tau >= plan.body || tau < 0) {
     const position = tau < 0 ? plan.from : plan.to;
-    return {
-      card,
-      base: { position, kind: "rest" },
-      position,
-      caption: tau < 0 ? undefined : captionOf(position - 1),
-    };
+    const caption =
+      opts.captions && tau >= 0 && position - 1 >= plan.from ? position - 1 : undefined;
+    return { card, base: { position, kind: "rest" }, position, caption };
   }
-
-  const f = frameAt(timeline, plan.t0 + tau);
-  const seg = f.segment;
-  if (!seg) return { card, base: { position: plan.to, kind: "rest" }, position: plan.to };
-  const m = game.moves[seg.move];
-  if (seg.phase === "think") {
-    const len = seg.end - seg.start;
-    return {
-      card,
-      base: { position: f.position, kind: "think", seat: m.seat },
-      position: f.position,
-      thinking: opts.countdown
-        ? {
-            seat: m.seat,
-            level: seg.level,
-            left: Math.max(0, seg.end - (plan.t0 + tau)),
-            fraction: len > 0 ? 1 - f.progress : 0,
-          }
-        : undefined,
-      caption: captionOf(f.position - 1),
-    };
-  }
-  // the move segment: the table after the move, the tile on its way
-  if (!m.tile)
-    return {
-      card,
-      base: { position: f.position + 1, kind: "pass", seat: m.seat },
-      position: f.position + 1,
-      caption: captionOf(seg.move),
-    };
-  const before = snaps[f.position];
-  const faceUp = visibility[m.seat] ?? true;
-  const { slot, count } = before
-    ? flightSlot(before.hands[m.seat], m.tile, faceUp)
-    : { slot: 0, count: 1 };
   return {
     card,
-    base: { position: f.position + 1, kind: "move", seat: m.seat, hidden: seg.move },
-    flight: { index: seg.move, seat: m.seat, slot, count, progress: f.progress },
-    position: f.position + 1,
-    caption: captionOf(seg.move),
+    ...tableSpec(timeline, game, snaps, visibility, opts, plan.t0 + tau, plan.from),
   };
 }

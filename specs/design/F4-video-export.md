@@ -165,7 +165,7 @@ export function createCompositor(game: Game, layout: LayoutSettings, opts: Video
 | --- | --- | --- |
 | Table | Left, fitted to 1440×1080 (the table is 24×14 plus hand bands, about 1.6:1) | Top area, full width 1080, about 680 high, upright |
 | Info strip | Right column, 480 wide | Under the table |
-| PIP default | Bottom right, over the info column, so it never covers tiles | Bottom area, centred, under the strip |
+| PIP default | Bottom right, over the info column, so it never covers tiles | Bottom right, under the strip |
 | Title / end cards | Full frame | Full frame |
 
 The PIP can be put in any of the four corners (F4.9). In landscape the two right corners sit
@@ -281,12 +281,13 @@ working while the recording runs:
 | Speed, uniform pace, move time | Change the pace for what follows; the countdown in the strip follows the new pace |
 | Reveal (R) | Show or hide the hidden hands (F2.4), for example to explain what a player held |
 
-- **Jumps look intentional**: a step or a jump that changes position more than one move
-  forward, or goes back, cross-fades over 150 ms from the last frame to the new one, instead
-  of cutting. Playing forward is drawn exactly as in a plain export (tiles fly).
+- **Jumps look intentional**: every jump (a step, start, end, the scrubber, a reveal)
+  cross-fades over 150 ms from the last frame to the new one, instead of cutting. Playing
+  forward is drawn exactly as in a plain export (tiles fly).
 - **The range** of a commentary is the positions the commentator visited: `range_from` and
-  `range_to` are the lowest and highest positions shown. The set up view still has a *start
-  at move* field, where the recording begins.
+  `range_to` are the lowest and highest positions shown. The recording begins at the
+  replay's position when *Record* is pressed: the set up view says which, and the replay
+  controls choose it.
 - **What the file shows while paused**: the table, the strip with the countdown frozen at
   what is left, and the camera. A small pause mark (⏸) in the strip, next to "Move 12 of 28",
   tells the viewer the replay is paused, so a still table does not look like a frozen video.
@@ -776,3 +777,54 @@ Added on 2026-12-12, where the code differs from the plan above or adds to it:
   title (2.1 MB, 28.1 s, 1920×1080, no sound, read back by the server), see it in the list,
   play it in the dialog, download it (`opening-explained.mp4`), rename it, delete it; the file
   is gone from the media directory afterwards.
+
+### PR 3: commentary
+
+Added on 2026-12-12, where the code differs from the plan above or adds to it:
+
+- **One frame function**: `tableSpec()` (plan.ts) is what the table shows at a replay time;
+  `frameSpecAt()` (plain export) and `liveFrameSpec()` (live.ts) both call it, and a test
+  checks that they give the same frame at every segment start, middle and end. A reveal is a
+  table picture of its own (`Base.faceUp`), so it is cached apart and cross-fades.
+- **`LiveSession`** (live.ts, pure) runs one take on the media clock: the title card for 3 s
+  after *Record*, the replay, the end card for 3 s after *Stop*, the range (lowest and highest
+  positions shown, not counting what a fully opaque card hides), what the end card names (the
+  last position shown), and the limits: 10 minutes with the end card, or 4 MB short of the
+  byte limit, which is the smallest of 300 MB, the server's file limit and the room left in
+  the quota.
+- **The recording view** (`CommentaryStudio.tsx`, loaded with `React.lazy`, a 23 kB chunk)
+  replaces the table while it is open; the other tabs are disabled meanwhile, so the replay
+  panel and its keys stay on screen. The draw loop paints the frame on an off-screen canvas,
+  copies it to the visible one, fades from the previous frame after a jump, then draws the
+  camera picture. While a new table picture is made (40 to 200 ms) the last frame stays, with
+  the camera still moving. A cache of 12 pictures is filled with the positions around the
+  current one (the next two and the previous one, each at rest and in flight) whenever nothing
+  else is being made.
+- **Keys**: the replay keys work while recording. After *Record* the focus goes to the view,
+  so space plays and pauses instead of pressing a button. *Stop* stops at once with the mouse
+  or a touch; from the keyboard or a screen reader it asks first, so no key alone ends a
+  lesson.
+- **Set up**: camera and microphone (or microphone only), device pickers (ids in
+  `localStorage`), a level meter, PIP shape, size and corner (a select, or drag the picture on
+  the preview: it snaps to the nearest corner), format, cards, captions, countdown and
+  `pause_mark` (new in `users.video`, on by default), the space left and how long a
+  recording fits in it. *Record* waits for the camera's first frame and a one-second test
+  recording in which both tracks produced packets.
+- **Camera refused or missing**: the view says so and goes on with the microphone only; the
+  file is saved with `has_camera: false`. The microphone refused: no recording, with the
+  reason.
+- **Preview** (`RecordingPreview.tsx`): the file, its size and length, the title (default
+  "*game* · commentary"), *Save to the game* (`kind: "commentary"`), *Download a copy*,
+  *Record again*, and *Discard*, which asks first. Leaving the page while recording or with an
+  unsaved recording asks the browser to confirm.
+- **Checked** on a throw-away stack in Chrome 159 on Linux, with the fake camera and
+  microphone. Chrome on Linux has no AAC encoder, so the check rewrote `"aac"` to `"opus"` in
+  the two video modules on their way to the page (the product is unchanged). A 25 s landscape
+  take from move 3: countdown, title card, play, pause (pause mark in the file), step back
+  twice, step forward, scrub to 15, speed 2×, play, *End*, a keyboard *Stop* that asked and
+  was cancelled, then *Stop*, end card with the result, preview, save: 2.9 MB, 1920×1080, sound
+  and camera, range 3–28; frames from the file show no REC mark. A portrait take with the
+  camera refused: microphone only, 1080×1920, `has_camera: false`, range 10–11.
+- **Still to do on real devices** (step 16): AAC on Chrome for Windows and macOS, Safari and
+  Android; the clap test for sync at 0, 5 and 10 minutes; a 10-minute take to see the limit
+  stop it; the files on iOS, Android, WhatsApp and YouTube.

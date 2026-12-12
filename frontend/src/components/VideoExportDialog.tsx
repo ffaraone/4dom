@@ -48,7 +48,25 @@ export const formatLength = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+export const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
+
+/** A bar for 0..1 of a job (making or saving a video). */
+export function ProgressBar({ value }: { value: number }) {
+  return (
+    <div
+      className="h-2 overflow-hidden rounded-full bg-quaternary"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(value * 100)}
+    >
+      <div
+        className="h-full rounded-full bg-brand-solid transition-[width]"
+        style={{ width: `${value * 100}%` }}
+      />
+    </div>
+  );
+}
 
 export function VideoExportDialog({
   isOpen,
@@ -225,20 +243,7 @@ export function VideoExportDialog({
     saved: t("common.close"),
   }[stage];
 
-  const progressBar = (
-    <div
-      className="h-2 overflow-hidden rounded-full bg-quaternary"
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(progress * 100)}
-    >
-      <div
-        className="h-full rounded-full bg-brand-solid transition-[width]"
-        style={{ width: `${progress * 100}%` }}
-      />
-    </div>
-  );
+  const progressBar = <ProgressBar value={progress} />;
 
   const numberField = (label: string, value: number, onChange: (v: number) => void) => (
     <label className="flex flex-1 flex-col gap-1 text-sm text-secondary">

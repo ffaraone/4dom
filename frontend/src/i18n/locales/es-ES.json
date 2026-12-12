@@ -207,11 +207,14 @@
     "video": {
       "section": "Vídeo",
       "export": "Exportar vídeo…",
+      "record": "Grabar con comentario…",
       "exportTitle": "Exportar un vídeo",
       "exportDescription": "La repetición como archivo MP4, a la velocidad y con el tiempo de reflexión actuales, y con las manos ocultas como en la pestaña Presentación.",
       "unsupported": {
         "noWebCodecs": "Este navegador no puede crear vídeos. Usa un Chrome, Edge o Safari recientes.",
-        "noH264": "Este navegador no puede codificar vídeo H.264. Usa Google Chrome, Edge o Safari."
+        "noH264": "Este navegador no puede codificar vídeo H.264. Usa Google Chrome, Edge o Safari.",
+        "noAac": "Para grabar un comentario hace falta un codificador de sonido AAC, que este navegador no tiene. Usa Chrome o Edge en Windows o macOS, o Safari.",
+        "noMedia": "Este navegador no puede usar la cámara y el micrófono aquí. Usa un navegador reciente, con HTTPS."
       },
       "checking": "Comprobando lo que puede hacer este navegador…",
       "from": "Desde la jugada",
@@ -259,6 +262,70 @@
         "deleteTitle": "Eliminar el vídeo",
         "deleteMessage": "«{{title}}» se eliminará para siempre.",
         "usage": "{{used}} de {{quota}} usados"
+      },
+      "studio": {
+        "intro": "Habla sobre la repetición y usa sus controles como siempre: reproducir, pausar, avanzar, retroceder, saltar, arrastrar, cambiar la velocidad, mostrar las manos. Pausar la repetición no detiene la grabación.",
+        "canvas": "Lo que muestra el vídeo",
+        "source": "Sonido e imagen",
+        "cameraAndMic": "Cámara y micrófono",
+        "micOnly": "Solo micrófono",
+        "camera": "Cámara",
+        "microphone": "Micrófono",
+        "cameraN": "Cámara {{n}}",
+        "microphoneN": "Micrófono {{n}}",
+        "level": "Nivel del micrófono",
+        "shape": "Imagen de la cámara",
+        "shapes": {
+          "rect": "Rectángulo",
+          "circle": "Círculo"
+        },
+        "size": "Tamaño",
+        "sizes": {
+          "s": "Pequeña",
+          "m": "Mediana",
+          "l": "Grande"
+        },
+        "corner": "Esquina",
+        "corners": {
+          "tl": "Arriba a la izquierda",
+          "tr": "Arriba a la derecha",
+          "bl": "Abajo a la izquierda",
+          "br": "Abajo a la derecha"
+        },
+        "dragHint": "También puedes arrastrar la imagen a una esquina de la vista previa.",
+        "pauseMark": "Marca de pausa mientras la repetición está en pausa",
+        "startAt": "Empieza en la jugada {{position}} de {{total}}: elígela con los controles de la repetición.",
+        "space": "{{free}} libres: caben unos {{length}}.",
+        "full": "Tu espacio para vídeos está lleno. Borra un vídeo guardado para grabar uno nuevo.",
+        "keepVisible": "Mantén esta pestaña delante mientras grabas: en una pestaña oculta la imagen se congela (el sonido sigue).",
+        "asking": "Esperando la cámara y el micrófono…",
+        "testing": "Comprobando la cámara y el micrófono…",
+        "ready": "Listo para grabar.",
+        "testFailed": "Este navegador no ha podido grabar el micrófono. Prueba con Chrome, Edge o Safari.",
+        "cameraDenied": "La cámara no está disponible, así que esta grabación tiene solo el micrófono.",
+        "micDenied": "El micrófono no está disponible. Permítelo en el navegador (junto a la dirección) para grabar.",
+        "record": "Grabar",
+        "countdown": "Grabando en {{count}}…",
+        "rec": "REC",
+        "elapsed": "{{elapsed}} · quedan {{left}}",
+        "stop": "Detener",
+        "stopTitle": "¿Detener la grabación?",
+        "stopMessage": "Se graba la tarjeta final y después puedes ver el vídeo.",
+        "recordingHelp": "Los controles y las teclas de la repetición funcionan como siempre. Solo el botón Detener termina la grabación.",
+        "finishing": "Terminando el vídeo…",
+        "notice": {
+          "time": "La grabación ha llegado a 10 minutos y se ha detenido.",
+          "size": "La grabación ha llegado al tamaño máximo y se ha detenido.",
+          "hidden": "La pestaña estuvo oculta un rato: la imagen se congeló en el vídeo durante ese tiempo.",
+          "failed": "La grabación ha fallado. Inténtalo de nuevo o usa otro navegador."
+        },
+        "previewTitle": "Tu comentario",
+        "previewDescription": "Míralo y después guárdalo en la partida o descárgalo.",
+        "defaultTitle": "{{title}} · comentario",
+        "retake": "Grabar de nuevo",
+        "discard": "Descartar",
+        "discardTitle": "¿Descartar la grabación?",
+        "discardMessage": "No está guardada y no se puede recuperar."
       }
     },
     "titleLabel": "Título de la partida",

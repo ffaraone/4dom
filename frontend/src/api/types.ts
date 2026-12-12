@@ -65,7 +65,13 @@ export interface VideoSettings {
   pip_corner: "tl" | "tr" | "bl" | "br";
   /** false: microphone only */
   camera: boolean;
+  /** a commentary shows a pause mark while the replay is paused */
+  pause_mark: boolean;
 }
+
+export type PipShape = VideoSettings["pip_shape"];
+export type PipSize = VideoSettings["pip_size"];
+export type PipCorner = VideoSettings["pip_corner"];
 
 export type VideoKind = "export" | "commentary";
 

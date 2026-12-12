@@ -12,6 +12,7 @@ import {
   SkipForward,
   StepBack,
   StepForward,
+  Video as VideoIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/base/buttons/button";
@@ -28,7 +29,12 @@ import {
   replaySettings,
 } from "../domino/playback";
 import type { ReplayClock } from "../domino/useReplayClock";
-import { type ExportSupport, exportSupport } from "../domino/video/capabilities";
+import {
+  type CommentarySupport,
+  type ExportSupport,
+  commentarySupport,
+  exportSupport,
+} from "../domino/video/capabilities";
 import type { Visibility } from "../domino/visibility";
 import { useFormat } from "../i18n/format";
 import { ResultSummary } from "./ResultSummary";
@@ -47,6 +53,12 @@ interface Props {
   /** for the video export (F4): the game's layout and its saved hand visibility */
   layout: LayoutSettings;
   savedVisibility: Visibility;
+  /** open the recording view (F4.7) in place of the table */
+  onRecord: () => void;
+  /** the recording view is open: no second video meanwhile */
+  studioOpen: boolean;
+  /** bumps when a video is saved elsewhere (a commentary): the list reloads */
+  videosVersion: number;
 }
 
 /** Elements whose own keys win over the replay shortcuts. */
@@ -82,6 +94,9 @@ export function ReplayPanel({
   onReveal,
   layout,
   savedVisibility,
+  onRecord,
+  studioOpen,
+  videosVersion,
 }: Props) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -94,9 +109,11 @@ export function ReplayPanel({
   const [videoOpen, setVideoOpen] = useState(false);
   const [savedVersion, setSavedVersion] = useState(0);
   const [support, setSupport] = useState<ExportSupport | null>(null);
+  const [commentary, setCommentary] = useState<CommentarySupport | null>(null);
   useEffect(() => {
     let live = true;
     void exportSupport().then((s) => live && setSupport(s));
+    void commentarySupport().then((s) => live && setCommentary(s));
     return () => {
       live = false;
     };
@@ -329,7 +346,7 @@ export function ReplayPanel({
           size="sm"
           className="self-start"
           iconLeading={Clapperboard}
-          isDisabled={!support?.ok || n === 0}
+          isDisabled={!support?.ok || n === 0 || studioOpen}
           onPress={() => {
             clock.pause();
             setVideoOpen(true);
@@ -337,14 +354,31 @@ export function ReplayPanel({
         >
           {t("game.video.export")}
         </Button>
-        {support === null ? (
+        <Button
+          color="secondary"
+          size="sm"
+          className="self-start"
+          iconLeading={VideoIcon}
+          isDisabled={!commentary?.ok || n === 0 || studioOpen}
+          onPress={() => {
+            clock.pause();
+            onRecord();
+          }}
+        >
+          {t("game.video.record")}
+        </Button>
+        {support === null || commentary === null ? (
           <p className="text-xs text-tertiary">{t("game.video.checking")}</p>
+        ) : !support.ok ? (
+          <p className="text-xs text-tertiary">{t(`game.video.unsupported.${support.reason}`)}</p>
         ) : (
-          !support.ok && (
-            <p className="text-xs text-tertiary">{t(`game.video.unsupported.${support.reason}`)}</p>
+          !commentary.ok && (
+            <p className="text-xs text-tertiary">
+              {t(`game.video.unsupported.${commentary.reason}`)}
+            </p>
           )
         )}
-        <SavedVideos gameId={game.id} version={savedVersion} />
+        <SavedVideos gameId={game.id} version={savedVersion + videosVersion} />
       </div>
 
       <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>

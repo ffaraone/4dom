@@ -207,11 +207,14 @@
     "video": {
       "section": "Video",
       "export": "Export video…",
+      "record": "Record with commentary…",
       "exportTitle": "Export a video",
       "exportDescription": "The replay as an MP4 file, at the current speed and thinking time, with the hands hidden as on the Display tab.",
       "unsupported": {
         "noWebCodecs": "This browser cannot make videos. Use a recent Chrome, Edge or Safari.",
-        "noH264": "This browser cannot encode H.264 video. Use Google Chrome, Edge or Safari."
+        "noH264": "This browser cannot encode H.264 video. Use Google Chrome, Edge or Safari.",
+        "noAac": "Recording a commentary needs an AAC sound encoder, which this browser does not have. Use Chrome or Edge on Windows or macOS, or Safari.",
+        "noMedia": "This browser cannot use the camera and microphone here. Use a recent browser, over HTTPS."
       },
       "checking": "Checking what this browser can do…",
       "from": "From move",
@@ -259,6 +262,70 @@
         "deleteTitle": "Delete the video",
         "deleteMessage": "“{{title}}” will be deleted for good.",
         "usage": "{{used}} of {{quota}} used"
+      },
+      "studio": {
+        "intro": "Talk over the replay and use its controls as usual: play, pause, step, jump, scrub, change the speed, reveal the hands. Pausing the replay does not stop the recording.",
+        "canvas": "What the video shows",
+        "source": "Sound and picture",
+        "cameraAndMic": "Camera and microphone",
+        "micOnly": "Microphone only",
+        "camera": "Camera",
+        "microphone": "Microphone",
+        "cameraN": "Camera {{n}}",
+        "microphoneN": "Microphone {{n}}",
+        "level": "Microphone level",
+        "shape": "Camera picture",
+        "shapes": {
+          "rect": "Rectangle",
+          "circle": "Circle"
+        },
+        "size": "Size",
+        "sizes": {
+          "s": "Small",
+          "m": "Medium",
+          "l": "Large"
+        },
+        "corner": "Corner",
+        "corners": {
+          "tl": "Top left",
+          "tr": "Top right",
+          "bl": "Bottom left",
+          "br": "Bottom right"
+        },
+        "dragHint": "You can also drag the picture to a corner of the preview.",
+        "pauseMark": "Pause mark while the replay is paused",
+        "startAt": "Starts at move {{position}} of {{total}}: choose it with the replay controls.",
+        "space": "{{free}} free: room for about {{length}}.",
+        "full": "Your video space is full. Delete a saved video to record a new one.",
+        "keepVisible": "Keep this tab in front while recording: in a hidden tab the picture freezes (the sound goes on).",
+        "asking": "Waiting for the camera and microphone…",
+        "testing": "Checking the camera and microphone…",
+        "ready": "Ready to record.",
+        "testFailed": "This browser could not record the microphone. Try Chrome, Edge or Safari.",
+        "cameraDenied": "The camera is not available, so this recording has the microphone only.",
+        "micDenied": "The microphone is not available. Allow it in the browser (next to the address) to record.",
+        "record": "Record",
+        "countdown": "Recording in {{count}}…",
+        "rec": "REC",
+        "elapsed": "{{elapsed}} · {{left}} left",
+        "stop": "Stop",
+        "stopTitle": "Stop the recording?",
+        "stopMessage": "The end card is recorded, then you can watch the video.",
+        "recordingHelp": "The replay controls and keys work as usual. Only the Stop button ends the recording.",
+        "finishing": "Finishing the video…",
+        "notice": {
+          "time": "The recording reached 10 minutes and stopped.",
+          "size": "The recording reached the size limit and stopped.",
+          "hidden": "The tab was hidden for a while: the picture froze in the video during that time.",
+          "failed": "The recording failed. Try again, or use another browser."
+        },
+        "previewTitle": "Your commentary",
+        "previewDescription": "Watch it, then save it to the game or download it.",
+        "defaultTitle": "{{title}} · commentary",
+        "retake": "Record again",
+        "discard": "Discard",
+        "discardTitle": "Discard the recording?",
+        "discardMessage": "It is not saved and cannot be recovered."
       }
     },
     "titleLabel": "Game title",

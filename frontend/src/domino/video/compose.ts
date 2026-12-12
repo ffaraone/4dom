@@ -101,16 +101,21 @@ export interface CompositorArgs {
   layout: LayoutSettings;
   snaps: (GameState | null)[];
   visibility: Visibility;
-  options: VideoOptions;
-  plan: VideoPlan;
+  options: Pick<VideoOptions, "orientation">;
+  /** the range the cards name; a commentary updates it when it stops */
+  plan: Pick<VideoPlan, "from" | "to">;
   t: TFunction;
   fmt: Formatters;
+  /** table pictures kept (default 6: a plain export goes forward only) */
+  cacheSize?: number;
 }
 
 export interface Compositor {
   size: { w: number; h: number };
   /** make the bitmaps a frame needs; cheap when they are cached */
   prepare: (spec: FrameSpec) => Promise<void>;
+  /** whether every bitmap `spec` needs is made */
+  ready: (spec: FrameSpec) => boolean;
   /** paint a prepared frame */
   draw: (ctx: Ctx2D, spec: FrameSpec) => void;
   dispose: () => void;
@@ -118,8 +123,39 @@ export interface Compositor {
 
 const BASE_CACHE = 6;
 
+/**
+ * The camera picture (F4.9) in `rect`: the source cropped to fill it, as a rectangle with
+ * rounded corners or a circle, with a thin border.
+ */
+export function drawPip(
+  ctx: Ctx2D,
+  source: CanvasImageSource,
+  size: { w: number; h: number },
+  rect: { x: number; y: number; w: number; h: number },
+  shape: "rect" | "circle",
+) {
+  if (!size.w || !size.h) return;
+  const { x, y, w, h } = rect;
+  const scale = Math.max(w / size.w, h / size.h);
+  const cw = w / scale;
+  const ch = h / scale;
+  ctx.save();
+  ctx.beginPath();
+  if (shape === "circle") ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+  else ctx.roundRect(x, y, w, h, 18);
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(source, (size.w - cw) / 2, (size.h - ch) / 2, cw, ch, x, y, w, h);
+  ctx.restore();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function createCompositor(a: CompositorArgs): Compositor {
   const { game, layout, snaps, visibility, options, plan, t, fmt } = a;
+  const cacheSize = a.cacheSize ?? BASE_CACHE;
   const size = FRAME[options.orientation];
   const theme = THEMES[layout.theme ?? "green"];
   const n = game.moves.length;
@@ -196,7 +232,7 @@ export function createCompositor(a: CompositorArgs): Compositor {
         state,
         layout,
         unit,
-        visibility,
+        visibility: b.faceUp ?? visibility,
         replay,
         transparent: true,
       }),
@@ -225,14 +261,31 @@ export function createCompositor(a: CompositorArgs): Compositor {
     );
   }
 
+  /** a commentary drops its compositor when a choice changes, maybe while a bitmap is made */
+  let disposed = false;
+  const keep = (bmp: ImageBitmap) => {
+    if (disposed) bmp.close();
+    return !disposed;
+  };
+
   async function prepare(spec: FrameSpec) {
-    if (!logo) logo = await rasterise(logoMarkup(LOGO_PX), LOGO_PX * LOGO_ASPECT, LOGO_PX);
-    if (!backdrop) backdrop = await makeBackdrop();
+    if (disposed) return;
+    if (!logo) {
+      const bmp = await rasterise(logoMarkup(LOGO_PX), LOGO_PX * LOGO_ASPECT, LOGO_PX);
+      if (!keep(bmp)) return;
+      logo = bmp;
+    }
+    if (!backdrop) {
+      const bmp = await makeBackdrop();
+      if (!keep(bmp)) return;
+      backdrop = bmp;
+    }
     const key = baseKey(spec.base);
     if (!bases.has(key)) {
       const bmp = await rasterise(baseSvg(spec.base), tableRect.w, tableRect.h);
+      if (!keep(bmp)) return;
       bases.set(key, bmp);
-      while (bases.size > BASE_CACHE) {
+      while (bases.size > cacheSize) {
         const [oldKey, old] = bases.entries().next().value!;
         old.close();
         bases.delete(oldKey);
@@ -245,8 +298,15 @@ export function createCompositor(a: CompositorArgs): Compositor {
     }
     const fl = spec.flight;
     if (fl && !tiles.has(fl.index)) {
-      tiles.set(fl.index, await rasterise(tileSvg(fl.index), TILE_BOX.w * unit, TILE_BOX.h * unit));
+      const bmp = await rasterise(tileSvg(fl.index), TILE_BOX.w * unit, TILE_BOX.h * unit);
+      if (!keep(bmp)) return;
+      tiles.set(fl.index, bmp);
     }
+  }
+
+  function ready(spec: FrameSpec): boolean {
+    if (!logo || !backdrop || !bases.has(baseKey(spec.base))) return false;
+    return !spec.flight || tiles.has(spec.flight.index);
   }
 
   function flightPoses(spec: FrameSpec): { from: FlightPose; to: FlightPose } | null {
@@ -269,8 +329,14 @@ export function createCompositor(a: CompositorArgs): Compositor {
   }
 
   function drawTable(ctx: Ctx2D, spec: FrameSpec) {
-    const bmp = bases.get(baseKey(spec.base));
-    if (bmp) ctx.drawImage(bmp, tableRect.x, tableRect.y, tableRect.w, tableRect.h);
+    const key = baseKey(spec.base);
+    const bmp = bases.get(key);
+    if (bmp) {
+      // most recently used last, so a prefetch does not push out what is on screen
+      bases.delete(key);
+      bases.set(key, bmp);
+      ctx.drawImage(bmp, tableRect.x, tableRect.y, tableRect.w, tableRect.h);
+    }
     const fl = spec.flight;
     const tile = fl && tiles.get(fl.index);
     const poses = flightPoses(spec);
@@ -315,7 +381,15 @@ export function createCompositor(a: CompositorArgs): Compositor {
     y += 20;
     ctx.font = font(400, 28);
     ctx.globalAlpha = 0.75;
-    ctx.fillText(t("game.replay.position", { position: spec.position, total: n }), r.x, y);
+    const positionText = t("game.replay.position", { position: spec.position, total: n });
+    ctx.fillText(positionText, r.x, y);
+    if (spec.paused) {
+      // the pause mark: a still table is the replay paused, not a frozen video
+      const px = r.x + ctx.measureText(positionText).width + 22;
+      ctx.fillStyle = theme.text;
+      ctx.fillRect(px, y - 22, 8, 24);
+      ctx.fillRect(px + 14, y - 22, 8, 24);
+    }
     ctx.globalAlpha = 1;
     y += 70;
 
@@ -490,6 +564,7 @@ export function createCompositor(a: CompositorArgs): Compositor {
   }
 
   function dispose() {
+    disposed = true;
     for (const b of bases.values()) b.close();
     for (const b of tiles.values()) b.close();
     bases.clear();
@@ -499,5 +574,5 @@ export function createCompositor(a: CompositorArgs): Compositor {
     logo = backdrop = null;
   }
 
-  return { size, prepare, draw, dispose };
+  return { size, prepare, ready, draw, dispose };
 }

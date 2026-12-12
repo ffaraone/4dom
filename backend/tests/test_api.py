@@ -369,6 +369,7 @@ VIDEO = {
     "pip_size": "l",
     "pip_corner": "tl",
     "camera": False,
+    "pause_mark": False,
 }
 
 
@@ -394,6 +395,7 @@ async def test_user_video_settings(admin_client):
         {**VIDEO, "pip_size": "xl"},
         {**VIDEO, "pip_shape": "star"},
         {**VIDEO, "fps": 60},
+        {**VIDEO, "pause_mark": "maybe"},
     ]
     for payload in bad:
         r = await admin_client.patch("/api/auth/me", json={"video": payload})
@@ -411,6 +413,7 @@ async def test_user_video_settings(admin_client):
         "pip_size": "m",
         "pip_corner": "br",
         "camera": True,
+        "pause_mark": True,
     }
     r = await admin_client.patch("/api/auth/me", json={"video": None})
     assert r.json()["video"] is None

@@ -11,6 +11,7 @@ export const DEFAULT_VIDEO: VideoSettings = {
   pip_size: "m",
   pip_corner: "br",
   camera: true,
+  pause_mark: true,
 };
 
 const oneOf = <T>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -31,5 +32,6 @@ export function videoSettings(saved: Partial<VideoSettings> | null | undefined):
     pip_size: oneOf(s.pip_size, ["s", "m", "l"] as const, d.pip_size),
     pip_corner: oneOf(s.pip_corner, ["tl", "tr", "bl", "br"] as const, d.pip_corner),
     camera: bool(s.camera, d.camera),
+    pause_mark: bool(s.pause_mark, d.pause_mark),
   };
 }
