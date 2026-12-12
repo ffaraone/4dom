@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- F4 PR 0 spike (throw-away): open http://localhost:5173/spike/video.html in the dev server. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>4dom F4 video spike</title>
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 16px; }
+      pre { background: #f4f4f4; padding: 8px; white-space: pre-wrap; }
+      canvas { max-width: 480px; border: 1px solid #ccc; }
+    </style>
+  </head>
+  <body>
+    <h1>F4 video spike</h1>
+    <p>
+      <button id="run">Run all</button>
+      <label><input type="checkbox" id="live" checked /> include camera + microphone</label>
+    </p>
+    <div id="stage"></div>
+    <pre id="out">…</pre>
+    <div id="files"></div>
+    <script type="module" src="./video.tsx"></script>
+  </body>
+</html>

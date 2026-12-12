@@ -120,7 +120,9 @@
       "reset": "Borrar",
       "confirmReset": "¿Borrar todas las jugadas?",
       "moves": "Jugadas",
-      "resetTitle": "Reiniciar las jugadas"
+      "resetTitle": "Reiniciar las jugadas",
+      "autoPass": "Pasar automáticamente",
+      "autoPassHint": "Un jugador sin ficha que encaje pasa enseguida. Deshacer quita también estos pases."
     },
     "result": {
       "domino": "¡Dominó!",
@@ -131,7 +133,11 @@
       "winWentOut_one": "{{pair}} ganan {{count}} punto ({{player}} dominó).",
       "winWentOut_other": "{{pair}} ganan {{count}} puntos ({{player}} dominó).",
       "pipsLeft_one": "{{player}}: le queda {{count}} punto",
-      "pipsLeft_other": "{{player}}: le quedan {{count}} puntos"
+      "pipsLeft_other": "{{player}}: le quedan {{count}} puntos",
+      "pairPips_one": "{{pair}}: {{count}} punto",
+      "pairPips_other": "{{pair}}: {{count}} puntos",
+      "totalPips_one": "Total: {{count}} punto",
+      "totalPips_other": "Total: {{count}} puntos"
     },
     "display": {
       "theme": "Tema",
@@ -204,7 +210,8 @@
     "placeholder": "p. ej. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
     "clickToGive": "Haz clic en una ficha para dársela a <b>{{name}}</b>; otro clic se la quita.",
     "deal": "Repartir al azar",
-    "clear": "Vaciar las manos"
+    "clear": "Vaciar las manos",
+    "complete": "Dar las fichas restantes a {{name}}"
   },
   "table": {
     "opens": "sale",

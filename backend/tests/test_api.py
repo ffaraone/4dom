@@ -357,3 +357,43 @@ async def test_user_replay_settings(admin_client):
     }
     r = await admin_client.patch("/api/auth/me", json={"replay": None})
     assert r.json()["replay"] is None
+
+
+async def test_auto_pass_and_undo_together(admin_client):
+    r = await admin_client.post("/api/games", json={"title": "A", "hands": deal()})
+    gid = r.json()["id"]
+    url = f"/api/games/{gid}/moves"
+    for move in ({"tile": [3, 0]}, {"tile": [3, 1], "end": 0}, {"tile": [5, 0], "end": 1}):
+        assert (await admin_client.post(url, json={**move, "auto_pass": True})).status_code == 200
+    # west plays 6-1: south and east hold nothing that fits and pass at once
+    r = await admin_client.post(url, json={"tile": [6, 1], "end": 0, "auto_pass": True})
+    assert r.status_code == 200
+    body = r.json()
+    assert [m["tile"] for m in body["moves"][4:]] == [None, None]
+    assert body["state"]["current_seat"] == 2
+    assert body["state"]["forced_moves"] == [4, 5]
+    # undo takes back the passes with the move that caused them
+    r = await admin_client.delete(f"{url}/last", params={"auto_pass": True})
+    assert len(r.json()["moves"]) == 3
+    assert r.json()["state"]["current_seat"] == 3
+    # without auto_pass, one move at a time
+    await admin_client.post(url, json={"tile": [6, 1], "end": 0, "auto_pass": True})
+    r = await admin_client.delete(f"{url}/last")
+    assert len(r.json()["moves"]) == 5
+
+
+async def test_closed_game_shows_the_result_at_once(admin_client):
+    hands = [[[1, 1], [6, 6]], [[5, 5]], [[4, 4], [2, 2]], [[3, 3]]]
+    r = await admin_client.post(
+        "/api/games",
+        json={"title": "C", "hands": hands, "rules": {"require_full_hands": False}},
+    )
+    gid = r.json()["id"]
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": [1, 1]})
+    state = r.json()["state"]
+    assert state["status"] == "finished"
+    assert state["result"]["kind"] == "blocked"
+    assert state["result"]["winner_pair"] == 1
+    r = await admin_client.post(f"/api/games/{gid}/moves", json={})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "domino.finished"

@@ -120,7 +120,9 @@
       "reset": "Reset",
       "confirmReset": "Remove all moves?",
       "moves": "Moves",
-      "resetTitle": "Reset the moves"
+      "resetTitle": "Reset the moves",
+      "autoPass": "Pass automatically",
+      "autoPassHint": "A player who holds no tile that fits passes at once. Undo also takes back these passes."
     },
     "result": {
       "domino": "Domino!",
@@ -131,7 +133,11 @@
       "winWentOut_one": "{{pair}} win {{count}} point ({{player}} went out).",
       "winWentOut_other": "{{pair}} win {{count}} points ({{player}} went out).",
       "pipsLeft_one": "{{player}}: {{count}} pip left",
-      "pipsLeft_other": "{{player}}: {{count}} pips left"
+      "pipsLeft_other": "{{player}}: {{count}} pips left",
+      "pairPips_one": "{{pair}}: {{count}} pip",
+      "pairPips_other": "{{pair}}: {{count}} pips",
+      "totalPips_one": "Total: {{count}} pip",
+      "totalPips_other": "Total: {{count}} pips"
     },
     "display": {
       "theme": "Theme",
@@ -204,7 +210,8 @@
     "placeholder": "e.g. 6-6 6-4 5-3 3-3 2-1 1-0 0-0",
     "clickToGive": "Click a tile to give it to <b>{{name}}</b>; click again to take it back.",
     "deal": "Deal randomly",
-    "clear": "Clear hands"
+    "clear": "Clear hands",
+    "complete": "Give the remaining tiles to {{name}}"
   },
   "table": {
     "opens": "opens",

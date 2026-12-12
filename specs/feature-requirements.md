@@ -1,6 +1,6 @@
 # 4dom — Feature requirements
 
-Last updated: 2026-12-06
+Last updated: 2026-12-12
 
 ## Overview
 
@@ -140,7 +140,7 @@ A replay (F3) can be exported as a short video file. The user can optionally rec
 | F4.10 | Must | A preview before saving, with *retake* and *save*. |
 | F4.11 | Must | Nothing is uploaded unless the user saves to the server (F4.13). Plain download stays on the device. |
 | F4.12 | Should | A maximum length (proposed: 10 minutes), shown as a countdown. |
-| F4.13 | Could | Save the video to the game on the server, so it can be shared with a class (F7). Needs a storage limit per user and a retention policy. |
+| F4.13 | Must | Save the video to the game on the server, so it can be watched and downloaded again any number of times, and later shared with a class (F7). Needs a storage limit per user and a retention policy. |
 | F4.14 | Could | Draw on the table while recording (arrows, circles) to point at tiles. |
 
 **Acceptance criteria**
@@ -322,8 +322,8 @@ Arrows point from a feature to the ones that build on it.
 
 - [ ] Which scoring and match rules apply (target 100 or 200 points, how blocked hands are counted)? Needed for F3.9 and F5.6.
 - [x] Can hands be hidden while a hand is being recorded on the Play tab, or only on the Display tab? (F2) — Only on the Display tab: Setup and Play always show every hand (see [F2 design](design/F2-tile-visibility.md#decisions)).
-- [ ] Video: record in the browser and convert, or render on the server? (F4)
-- [ ] Are videos and session recordings kept on the server, and for how long? (F4.13, F7.14)
+- [x] Video: record in the browser and convert, or render on the server? (F4) — Encode MP4 in the browser (WebCodecs), with no conversion; the server stores the file (see [F4 design](design/F4-video-export.md#decisions)).
+- [x] Are videos and session recordings kept on the server, and for how long? (F4.13, F7.14) — Videos are kept on the server until deleted, with a 2 GB quota per user and 300 MB per file (see [F4 design](design/F4-video-export.md#decisions)). Session recordings (F7.14) will reuse the same storage.
 - [ ] Which language model turns coaching words into lessons, and who pays for its use? (F6.2)
 - [ ] Can teachers create student accounts, or do admins keep creating every account? (F7.1)
 - [ ] Self-hosted media server or a managed service, and how many people per session? (F7.10, F7.15)

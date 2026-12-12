@@ -302,6 +302,7 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
             )
         state.passes.append(move)
         state.consecutive_passes += 1
+        # with enforce_pass off, a full round of passes also closes the game
         state.current_seat = next_seat(move.seat)
         if state.consecutive_passes >= NUM_SEATS:
             _finish_blocked(state, rules)
@@ -367,9 +368,30 @@ def apply_move(state: GameState, move: Move, rules: Rules, index: int) -> GameSt
 
     if not hand:
         _finish_domino(state, move.seat)
+    elif not any(state.can_play(seat) for seat in range(NUM_SEATS)):
+        # the table is closed: nobody holds a tile that fits, no need to pass round
+        _finish_blocked(state, rules)
     else:
         state.current_seat = next_seat(move.seat)
     return state
+
+
+def auto_passes(state: GameState, rules: Rules, index: int) -> list[Move]:
+    """Pass for every player to move who holds no tile that fits, until one can play.
+
+    Applies the passes to ``state`` and returns them; ``index`` is the position of the first
+    one in the move list. Stops when the game ends (a full round of passes).
+    """
+    passes: list[Move] = []
+    while (
+        state.status == "playing"
+        and state.ends is not None
+        and not state.can_play(state.current_seat)
+    ):
+        move = Move(seat=state.current_seat)
+        apply_move(state, move, rules, index + len(passes))
+        passes.append(move)
+    return passes
 
 
 def _pips_per_seat(state: GameState) -> list[int]:

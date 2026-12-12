@@ -1,4 +1,4 @@
-import { Eraser, Shuffle } from "lucide-react";
+import { Eraser, Shuffle, WandSparkles } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { Trans, useTranslation } from "react-i18next";
@@ -38,6 +38,23 @@ export function shuffleDeal(): Tile[][] {
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   return [0, 1, 2, 3].map((s) => deck.slice(s * 7, s * 7 + 7));
+}
+
+/**
+ * The seat whose hand can be completed: the other three hold seven tiles each and this one
+ * fewer, so the tiles nobody holds are exactly what it is missing. Null otherwise.
+ */
+export function seatToComplete(hands: Tile[][]): number | null {
+  const short = [0, 1, 2, 3].filter((s) => hands[s].length !== 7);
+  return short.length === 1 && hands[short[0]].length < 7 ? short[0] : null;
+}
+
+/** The hands with the tiles nobody holds given to `seat`. */
+export function completeHand(hands: Tile[][], seat: number): Tile[][] {
+  const rest = ALL_TILES.filter((tile) => !hands.some((h) => h.some((x) => sameTile(x, tile))));
+  return hands.map((h, s) =>
+    s === seat ? [...h, ...rest].sort((a, b) => b[0] - a[0] || b[1] - a[1]) : h,
+  );
 }
 
 const SEAT_TINT = ["#2b4c7e", "#9b2e2e", "#3a6fb5", "#c24b4b"];
@@ -84,6 +101,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
     }
   }
 
+  const fillSeat = seatToComplete(hands);
   const unit = 22;
   return (
     <div className="hand-editor flex flex-col gap-3">
@@ -180,7 +198,7 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
       </svg>
       {error ? <p className="text-sm text-error-primary">{errorMessage(error)}</p> : null}
       {!disabled && (
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button
             color="secondary"
             size="sm"
@@ -189,6 +207,19 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
           >
             {t("hand.deal")}
           </Button>
+          {fillSeat !== null && (
+            <Button
+              color="secondary"
+              size="sm"
+              iconLeading={WandSparkles}
+              onPress={() => {
+                setError(null);
+                onChange({ hands: completeHand(hands, fillSeat) });
+              }}
+            >
+              {t("hand.complete", { name: players[fillSeat] || seatName(fillSeat) })}
+            </Button>
+          )}
           <Button
             color="secondary"
             size="sm"

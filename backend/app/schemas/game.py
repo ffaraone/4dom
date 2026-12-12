@@ -76,6 +76,10 @@ class MoveIn(BaseModel):
     tile: TileIn | None = Field(default=None, description="omit to pass")
     end: int | None = Field(default=None, ge=0, le=1)
     thinking: Thinking = Field(default="N", description="N none, S short, M mid, L large")
+    auto_pass: bool = Field(
+        default=False,
+        description="then pass for every following player who holds no tile that fits",
+    )
 
     @field_validator("tile")
     @classmethod

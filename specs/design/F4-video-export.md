@@ -1,0 +1,609 @@
+# F4 — Video export with commentator: design
+
+Status: approved · Last updated: 2026-12-12 · Requirements: [F4 in feature-requirements.md](../feature-requirements.md#f4--video-export-with-commentator)
+
+## Summary
+
+- **The video is made in the browser and kept on the server.** The browser encodes it to
+  **MP4 (H.264 + AAC)** with **WebCodecs** and writes the file with
+  [Mediabunny](https://mediabunny.dev/) (MPL-2.0, pure TypeScript, no WASM, no ffmpeg). The
+  server does no encoding. When the user saves, the finished MP4 is uploaded and stored with
+  the game, so it can be watched and downloaded again as often as needed (F4.13, now a
+  **Must**). Nothing is uploaded before the user presses *Save* (F4.11).
+- There are **two ways to make a video**, and they share one frame compositor:
+  - **Plain export** (F4.1–F4.6): the replay alone, with no commentator, so no camera and no
+    sound. It is rendered **offline**: F3's timeline already says what to draw at any time `t`
+    (`frameAt(t)`), so the exporter computes each frame at `t = 0, 1/30, 2/30 …`, draws it on
+    a canvas and hands it to the encoder with an exact timestamp. It does not have to wait for
+    the replay to play, so it is much faster than real time and cannot drift.
+  - **Commentary** (F4.7–F4.12) is recorded **live**, because a person is talking over it.
+    The Replay tab runs as usual, with the user's own clock, pauses and steps. On every
+    animation frame the compositor draws the current replay frame plus the camera PIP onto a
+    canvas, and the canvas and the microphone are encoded together into the same MP4.
+- The **compositor** (`domino/video/compose.ts`) does not use the live DOM. For each position
+  it rasterises the table SVG once (cached as an `ImageBitmap`), then each frame paints that
+  bitmap, the flying tile, the overlay (thinking glow, pass bubble), the info strip (names,
+  countdown, caption) and the PIP with the canvas 2D API. The flight pose comes from a pure
+  `flightPose(from, to, progress)` that `Table.tsx`'s Web Animation uses too, so the video
+  and the screen move the tile the same way.
+- Frame formats: **landscape 1920×1080** and **portrait 1080×1920**. In portrait the table is
+  drawn upright at full width, with the info strip and the PIP under it.
+- **Storage**: a new `videos` table for the metadata and the files on disk in a media
+  directory (outside Postgres), behind a small storage interface so S3-compatible storage can
+  come later. A per-user quota and a maximum file size are settings.
+- Ships in four pull requests: (0) a spike that checks encoding on the target browsers,
+  (1) plain export with download, (2) server storage and the game's video list,
+  (3) commentary. F4.14 (drawing) is left out. Docs and screenshots are left out until they
+  are requested.
+
+## Goals and non-goals
+
+Goals: requirements F4.1 to F4.13, and the three acceptance criteria.
+
+Non-goals:
+
+- **F4.14, drawing on the table** (Could). The compositor has a layer for it, but no UI.
+- **Sharing videos with other people.** A video is seen by the game's owner and admins, like
+  the game. Sharing with a class is F7.2 and F7.6.
+- **Sound effects** (a click when a tile lands). Not asked for.
+- **Encoding or converting on the server.** The server stores the bytes it gets. It checks
+  that they are MP4, but does not re-encode or make thumbnails (see
+  [Alternatives](#alternatives-considered)).
+- **Browsers that cannot encode H.264 or AAC.** They get a clear "not supported in this
+  browser" message instead of the buttons. There is no WebM, no Opus fallback and no
+  polyfill. Saved videos can still be watched and downloaded from any browser.
+
+## Current state
+
+| Area | Today | Change for F4 |
+| --- | --- | --- |
+| Replay timing | `buildTimeline` / `frameAt(t)` / `timeOf` in `playback.ts`, pure | Used as is. New `sliceTimeline(tl, a, b)` for the move range |
+| Table at a position | `snapshotAt(game, p)` (`timeline.ts`) + `DominoTable` | Rendered off screen to SVG markup with `renderToStaticMarkup`, as `scripts/render-sample.tsx` already does |
+| Tile flight | Web Animation inside `Flight` (`Table.tsx`), CSS `cubic-bezier(0.3, 0.7, 0.4, 1)` | The pose maths moves to a pure `flightPose()`, used by `Flight` and by the compositor |
+| SVG → raster | `downloadPng` (`export.ts`): SVG blob → `<img>` → canvas | Taken out as `rasterise(svg, w, h): Promise<ImageBitmap>`, used by PNG and video |
+| Downloads | `download(blob, name)` in `export.ts` (not exported) | Exported and reused |
+| Visibility | `effectiveVisibility(tab, saved, reveal)` | The video uses the Replay rule: the saved setting; in commentary, *reveal* too |
+| Move wording | "East plays 6-4 towards Ana" in `ReplayPanel` | Moved to a shared `describeMove()` for the captions (F4.6) |
+| Result text | `ResultSummary` component | Its text goes into a `resultLines()` function for the end card |
+| File storage | None: everything is in Postgres | New media directory + `videos` table (see [Server storage](#server-storage-f413)) |
+| User settings | `users.language`, `users.replay` | Adds `users.video` (see [User settings](#user-settings)) |
+
+## Encoding: what the browsers can do
+
+This is the main technical risk, so PR 0 measures it before any UI is built.
+
+| Need | API | Check at run time |
+| --- | --- | --- |
+| H.264 video, 1080p, 30 fps | `VideoEncoder` (WebCodecs), `avc1.640028` (High 4.0) | `VideoEncoder.isConfigSupported` |
+| AAC audio (commentary only) | `AudioEncoder`, `mp4a.40.2` | `AudioEncoder.isConfigSupported` |
+| Camera and canvas frames to the encoder | Mediabunny `CanvasSource`, `MediaStreamVideoTrackSource`, `MediaStreamAudioTrackSource` | Feature detection |
+| MP4 file | Mediabunny `Output` + `Mp4OutputFormat` (`fastStart: "in-memory"`, so phones can play it while it downloads) | — |
+
+- One `capabilities()` function runs these checks once and the UI follows from them. Plain
+  export needs H.264. Commentary needs H.264 **and** AAC. Without them the button is disabled
+  and the help text says why. Chrome on Linux, Firefox on Linux and open-source Chromium builds
+  have no AAC encoder (see [Spike results](#spike-results-pr-0)), so on those browsers only
+  plain export is offered. Open-source Chromium builds have no H.264 encoder either.
+- **A test recording before commentary.** `isConfigSupported` is not enough on its own: in
+  the spike, Firefox said yes to the encoders, but its microphone source never started. So the
+  set up view records one second of canvas and microphone with the chosen settings, and
+  offers *Record* only when both tracks produced packets.
+- **Bitrate**: a ceiling of 4 Mb/s. The encoder spends far less on a mostly flat table: the
+  spike measured about 0.85 Mb/s (6 MB a minute) for a plain export and 1.2 Mb/s (9 MB a
+  minute) with a moving camera picture, at 4 and 6 Mb/s alike. A 10-minute lesson is then
+  about 90 MB, under WhatsApp's limit of about 100 MB.
+- **Keyframes** every 2 s, so a phone, or the `<video>` player of a saved file, can seek.
+- PR 0's results are in [Spike results](#spike-results-pr-0). The browsers that could not be
+  run here (Safari, iOS, Android, Chrome on Windows and macOS) are still to be checked on
+  real devices.
+
+## Frame composition: `frontend/src/domino/video/compose.ts` (new)
+
+```ts
+export type Orientation = "landscape" | "portrait";
+export const FRAME = { landscape: [1920, 1080], portrait: [1080, 1920] } as const;
+
+export interface VideoOptions {
+  orientation: Orientation;
+  range: [from: number, to: number];      // positions a..b (0..N), F4.2
+  titleCard: boolean;                     // F4.5
+  endCard: boolean;                       // F4.5
+  captions: boolean;                      // F4.6
+  countdown: boolean;                     // the thinking countdown in the info strip
+}
+
+export interface FrameInput {
+  frame: Frame;                           // from playback.ts
+  visibility: Visibility;
+  pip?: { video: HTMLVideoElement; place: PipPlace };   // commentary only
+}
+
+/** Prepares the cached bitmaps for a game and paints one frame on a canvas. */
+export interface Compositor {
+  prepare(positions: number[]): Promise<void>;          // rasterise ahead of time
+  draw(ctx: CanvasRenderingContext2D, input: FrameInput): void;   // synchronous, < 5 ms
+  drawCard(ctx: CanvasRenderingContext2D, card: "title" | "end", progress: number): void;
+}
+export function createCompositor(game: Game, layout: LayoutSettings, opts: VideoOptions,
+                                 t: TFunction, format: Formatter): Compositor;
+```
+
+### Layers, bottom to top
+
+1. **Background**: the table theme's `bg` colour over the whole frame.
+2. **Table base** at position `p`: `DominoTable` rendered to markup for `snapshotAt(game, p)`
+   with the frame's visibility, and **without** the tile that is in flight, rasterised once
+   to an `ImageBitmap` at the size it is drawn at (no scaling blur). Cached per
+   `(position, visibility, flying index)`. A 28-move game needs about 60 bitmaps at about
+   8 MB each in GPU memory, so the cache keeps a window of ±3 positions and rasterises ahead
+   of playback.
+3. **Flying tile**: one bitmap per placed tile, drawn with `ctx.setTransform` from
+   `flightPose(from, to, progress)`. `from` is the hand slot, or the **middle slot for a
+   hidden hand**, as in F3, so the video gives away nothing the screen does not.
+4. **Overlay**: the glow behind the thinking seat's label and the "pass" bubble. They are
+   drawn on the canvas at the label positions that `DominoTable` already works out (exported
+   as a small `seatAnchors()` helper), not rasterised, so they can fade.
+5. **Info strip** (outside the table): player names by pair colour, "Move 12 of 28", the
+   thinking countdown (level letter in its colour, its translated legend, a bar that
+   empties), and the caption line. Drawn with canvas text in **Inter**: the page waits for
+   `document.fonts.load("600 32px 'Inter Variable'")` before it starts. An SVG drawn
+   through `<img>` cannot use the page's web fonts, so the strip is drawn on the canvas and
+   not inside the SVG.
+6. **PIP** (commentary): the camera `<video>` drawn into a rectangle or a circle (clip path),
+   with a thin border, at the chosen corner and size.
+7. **Recording marks** (commentary, on screen only, never in the file): the REC dot and the
+   remaining time.
+
+### Frame layout
+
+| | Landscape 1920×1080 | Portrait 1080×1920 |
+| --- | --- | --- |
+| Table | Left, fitted to 1440×1080 (the table is 24×14 plus hand bands, about 1.6:1) | Top area, full width 1080, about 680 high, upright |
+| Info strip | Right column, 480 wide | Under the table |
+| PIP default | Bottom right, over the info column, so it never covers tiles | Bottom area, centred, under the strip |
+| Title / end cards | Full frame | Full frame |
+
+The PIP can be put in any of the four corners (F4.9). In landscape the two right corners sit
+over the info column, and the left ones over the table's left band (west's hand). The
+preview shows this before recording.
+
+### Cards (F4.5)
+
+- **Title card**, 3 s: "4dom", the four player names by pair, the game's date
+  (`useFormat().date`), and "Moves 5–20" when the range is not the whole hand. Fades into the
+  first frame.
+- **End card**, 3 s: the result lines from `ResultSummary` (domino or blocked, winning pair,
+  points as the engine reports them). When the range ends before the hand ends, the end card
+  says "Position after move 20" instead of a result.
+- Both are in the exporting user's language (F1.6), through the `t` passed to the compositor.
+
+### Captions (F4.6)
+
+One line per move, shown in the info strip from the start of the move's *think* segment
+until the next one: "East plays 6-4 on Ana's side · thought: long" / "North passes". The
+wording comes from the same `describeMove()` as the Replay panel, plus the thinking legend.
+For a hidden hand, the caption names the tile only when it lands (the tile is public from
+then on), never during the think segment.
+
+## Plain export (F4.1–F4.6)
+
+### The range (F4.2)
+
+`sliceTimeline(tl, a, b)` keeps the segments of moves `a..b-1` and shifts them so that move
+`a`'s think segment starts at 0. The video shows position `a` first and ends on position `b`,
+held for 1.5 s (so the last tile can be seen) before the end card. The dialog shows the
+resulting length ("about 0:42") from `totalTime` of the slice plus the cards, and updates it
+as the range or the speed changes.
+
+### The render loop (`domino/video/exportVideo.ts`)
+
+```ts
+export async function exportVideo(
+  game: Game, layout: LayoutSettings, settings: ReplaySettings, opts: VideoOptions,
+  i18n: { t: TFunction; format: Formatter },
+  onProgress: (fraction: number) => void, signal: AbortSignal,
+): Promise<Blob>;
+```
+
+1. Build the timeline with the user's replay settings (speed, durations, uniform pace,
+   move time: F4.1), then slice it.
+2. `compositor.prepare()` for the first positions; an `OffscreenCanvas` at the frame size.
+3. For `k = 0 .. frames - 1`: `t = k / 30`; title card, then `frameAt(slice, t)`, then hold
+   and end card. Draw, then `canvasSource.add(t, 1/30)`. Every 15 frames: `await` the
+   encoder's queue (back pressure: no more than 30 frames waiting), report progress, check
+   `signal`.
+4. `output.finalize()` → `Blob` (`video/mp4`) → preview, with *Download* and *Save to the
+   game*.
+
+- **Progress and cancel (F4.4)**: a modal (`AppModal`) with a progress bar (frames done /
+  frames total), the time left, and *Cancel*, which aborts the signal and drops the output.
+  The page stays usable behind the modal, but the replay is paused.
+- **No audio track**: a plain export has no commentator, so there is nothing to hear.
+  Phones and WhatsApp play video-only MP4.
+- **Speed**: in the spike, with software encoders in a container, export ran at 2.7× real
+  time in Chrome and 1.8× in Firefox. A 20-move export at 2× (about 35 s of video) then takes
+  13 to 20 s, plus about 0.2 s per position to rasterise the table. Machines with hardware
+  encoders will be faster; the progress bar and *Cancel* matter.
+- The rendering runs in the main thread. Moving it to a worker would need the SVG rasterised
+  off the main thread, which `<img>` cannot do. It is not needed unless the spike says so.
+
+## Commentary (F4.7–F4.12)
+
+### Flow
+
+1. **Set up** (a *Record with commentary* button on the Replay tab opens a recording view
+   in place of the table, with the replay controls still beside it):
+   - *Camera and microphone* or *Microphone only* (F4.7). The browser's permission prompt
+     comes from `getUserMedia`. If the camera is refused or missing, the view says so and
+     continues with the microphone only (acceptance criterion). If the microphone is
+     refused, recording cannot start, and the view says why.
+   - Device pickers (camera, microphone) from `enumerateDevices`, after permission.
+   - PIP: shape (rectangle, circle), size (small, medium, large = 18%, 25%, 33% of the frame
+     height) and corner. The PIP can be **dragged** to a corner on the live preview, and it
+     snaps to the nearest one (F4.9).
+   - Orientation, range start, captions, countdown, cards: as in plain export.
+   - A microphone level meter (`AnalyserNode`), so the user sees that they are heard.
+   - The space left in the user's quota, and the longest recording that fits in it.
+2. **Record**: a 3-2-1 countdown, then recording starts at the range start, paused. The
+   commentator plays, pauses, steps and scrubs with the usual controls and keys (F4.8).
+   Whatever the canvas shows is what the file gets, pauses included. The REC dot, the
+   elapsed time and the time left out of 10:00 (F4.12) show over the view but are not drawn
+   into the file. At 10:00 the recording stops on its own, with a notice.
+3. **Stop** → **Preview** (F4.10): a `<video controls>` of the finished file in a modal, with
+   a title field (default: the game title and the date), *Retake* (discard, back to set up)
+   and *Save*. *Save* uploads the file to the game (see
+   [Server storage](#server-storage-f413)). *Download* is also there, for a copy on the
+   device without saving. Closing the modal asks for confirmation before it discards an
+   unsaved recording.
+
+### Recording pipeline (`domino/video/recordCommentary.ts`)
+
+- One `requestAnimationFrame` loop draws `compositor.draw()` with `clock.now()` (the F3
+  replay clock) and the camera `<video>` into a visible `<canvas>`, which **is** the view
+  the commentator watches. What they see is what is recorded.
+- Video: `canvas.captureStream(30)` → Mediabunny `MediaStreamVideoTrackSource` → H.264.
+  Audio: the microphone track (with `echoCancellation`, `noiseSuppression` on) →
+  `MediaStreamAudioTrackSource` → AAC.
+- **Sync** (acceptance criterion): both sources take their timestamps from the same media
+  clock, so voice, camera and table stay together. The replay clock is not used for
+  timestamps. The camera and the table are both in the canvas, so they cannot drift apart.
+  PR 3 checks sync with a test recording: clap in front of the camera while a tile lands,
+  then compare the audio peak and the frame over 10 minutes.
+- **The tab must stay visible.** Browsers slow `requestAnimationFrame` down in background
+  tabs, and the canvas would freeze. On `visibilitychange` to hidden the recording keeps the
+  audio, shows a warning on return, and the frozen frame stays in the file. This is said in
+  the set up view.
+- Memory: Mediabunny writes into an in-memory buffer target until the user saves. At the
+  measured 9 MB a minute, 10 minutes is about 90 MB. The recording still stops at
+  **10 minutes or 300 MB**, whichever comes first, in case a busy camera picture costs more.
+- **Table bitmaps for a live recording** are made before *Record*: about 0.2 s per position
+  (markup plus rasterising) in the spike, so a 28-move hand needs about 5 s at set up, and
+  about 6 MB of memory per position at 1440 px. On small screens the cache keeps a window of
+  positions around the current one instead. *Reveal* during a recording needs the other
+  visibility's bitmaps, so it is made in the background and applied when ready.
+- The draw loop uses `performance.now()`. The `requestAnimationFrame` timestamp can come
+  before the time recording started, which gave a negative time and a crash in the spike.
+- Wake lock (`navigator.wakeLock.request("screen")`) while recording, so a phone does not
+  sleep.
+- Camera, microphone and the canvas stream are stopped when the view closes, when the user
+  leaves the page, and after *Save* or *Retake*, so the camera light goes off.
+
+## Server storage (F4.13)
+
+Saved videos belong to a game. They can be played in the page and downloaded any number of
+times, by the game's owner and by admins, until someone deletes them.
+
+### Model: `Video` (`backend/app/models/video.py`)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | UUID, PK | Also the file name on disk |
+| `game_id` | FK `games.id`, `ondelete=CASCADE`, index | |
+| `owner_id` | FK `users.id`, `ondelete=CASCADE`, index | The user who saved it; counts in their quota |
+| `kind` | `"export"` \| `"commentary"` | |
+| `title` | `String(200)` | Editable |
+| `size` | `BigInteger` | Bytes, as written to disk |
+| `duration` | `Float` | Seconds, sent by the browser, checked against the file |
+| `width`, `height` | `Integer` | 1920×1080 or 1080×1920 |
+| `has_camera`, `has_audio` | `Boolean` | |
+| `range_from`, `range_to` | `Integer` | Positions a..b |
+| `language` | `String(16)` | The language of cards and captions |
+| `created_at` | `DateTime(tz)` | |
+
+Migration `0006_videos` adds the table and `users.video` (see [User settings](#user-settings)).
+`0005_closed_game_passes` is the latest today.
+
+### Files: `backend/app/core/storage.py`
+
+- A `Storage` protocol with `save(key, stream) -> size`, `open(key)`, `delete(key)` and
+  `path(key)`. The first implementation, `LocalStorage`, writes to `FOURDOM_MEDIA_DIR`
+  (default `media/` next to `backend/`), as `videos/<owner_id>/<video_id>.mp4`. An S3 backend
+  can be added later behind the same protocol.
+- `docker-compose.yaml`: the media directory is a bind mount like `pg_data/`, and it is added
+  to `.gitignore`. A backup of the app now means Postgres **and** the media directory; the
+  README says so.
+- The upload is written to a temporary file in the same directory and moved into place only
+  when it is complete and checked, so a broken upload never leaves a half file behind.
+
+### Endpoints (`backend/app/api/videos.py`)
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/games/{id}/videos` | The game's videos, newest first, plus the caller's `usage` and `quota` in bytes |
+| `POST /api/games/{id}/videos` | Upload: multipart with a `meta` JSON part (kind, title, duration, size, range, flags, language) and a `file` part. Returns the `VideoOut` |
+| `GET /api/videos/{id}` | One `VideoOut` |
+| `GET /api/videos/{id}/file` | The MP4, with `Range` support (Starlette's `FileResponse`), so the `<video>` player can seek. `?download=1` adds `Content-Disposition: attachment` with a file name from the title |
+| `PATCH /api/videos/{id}` | Change the title |
+| `DELETE /api/videos/{id}` | Delete the row and the file |
+
+- **Who can see what**: the same rule as games. The video's game must pass `_get_owned`, so
+  a non-admin gets **404** for a video of someone else's game. The file URL uses the session
+  cookie like every other API call, so a plain `<video src>` and `<a href download>` work
+  without a token in the URL.
+- **Checks on upload**, each with an `ApiError` code:
+  - `videos.too_large` (413): the declared or the real size is over `FOURDOM_VIDEO_MAX_MB`
+    (default 300, matching the recording limit). The body is read in chunks and the upload
+    is stopped as soon as it goes over, without waiting for the end.
+  - `videos.quota_exceeded` (413): the owner's total plus this file is over
+    `FOURDOM_VIDEO_QUOTA_MB` (default 2048). Admins have the same quota; the owner account
+    too, unless the setting is changed.
+  - `videos.not_mp4` (415): the file does not start with an MP4 `ftyp` box, or the declared
+    type is not `video/mp4`. The server reads the first bytes only; it does not decode the
+    video.
+  - `videos.not_found` (404).
+  The codes go in `API_ERROR_CODES`, `error-codes.json` is regenerated, and every locale gets
+  `errors.videos.*`.
+- **Deleting a game or a user** deletes its rows by cascade, but the database cannot delete
+  files. `DELETE /api/games/{id}` and the admin user delete therefore collect the video keys
+  first and delete the files after the commit. A CLI command, `cli.py prune-media`, deletes
+  files that have no row (left over after a crash), and is safe to run at any time.
+- **Proxy limits**: Vite's dev proxy streams the body. A production reverse proxy needs a
+  body size limit of at least `FOURDOM_VIDEO_MAX_MB`; the README says so.
+
+### Frontend
+
+- `api/types.ts`: `Video`, `VideoList` (`videos`, `usage`, `quota`). `client.ts`:
+  `api.videos.list(gameId)`, `upload(gameId, meta, blob, onProgress, signal)`, `rename`,
+  `remove`, `fileUrl(id, download?)`.
+- `upload` uses `XMLHttpRequest`, not `fetch`, because only XHR reports upload progress.
+  The preview modal shows the upload progress with *Cancel*. If the upload fails (network,
+  quota), the recording stays in memory, the error is shown with `errorMessage()`, and the
+  user can retry or download it.
+- **Videos section** on the Replay tab: the game's saved videos (title, kind, date, length,
+  size), each with *Play* (a modal with the `<video>` player), *Download*, *Rename* and
+  *Delete* (with `ConfirmDialog`). Under the list: "1.2 GB of 2 GB used".
+
+### Privacy
+
+- Nothing is uploaded until the user presses *Save* (F4.11). *Retake* and closing the preview
+  discard the recording on the device.
+- The camera starts only on the user's click in the set up view, never on page load. The REC
+  indicator is shown all through the recording (cross-cutting requirement).
+- A user can delete any of their videos at any time, and deleting a game or an account
+  deletes its videos and their files (cross-cutting requirement: "a way for a user to
+  delete their recordings").
+- Videos are kept until they are deleted. There is no automatic expiry in this version (see
+  [decision 9](#decisions)).
+
+## User settings
+
+The last choices are kept, so a teacher does not set up the PIP every time:
+
+- Model: `users.video: JSON | None` (`None` = defaults), in migration `0006_videos`.
+- Schema `VideoSettings` in `schemas/user.py`: `orientation: Literal["landscape", "portrait"]
+  = "landscape"`, `title_card: bool = True`, `end_card: bool = True`, `captions: bool =
+  False`, `countdown: bool = True`, `pip_shape: Literal["rect", "circle"] = "rect"`,
+  `pip_size: Literal["s", "m", "l"] = "m"`, `pip_corner: Literal["tl", "tr", "bl", "br"] =
+  "br"`, `camera: bool = True` (false = microphone only). Device IDs are **not** stored (they
+  change per device and browser); they stay in `localStorage`.
+- `PATCH /api/auth/me` with `video`, as for `replay`. Tests in `test_api.py`: default `null`,
+  a round trip, an unknown corner is rejected, `null` resets.
+- Frontend: `User.video` in `types.ts`, `client.ts`, `useVideoSettings()` like
+  `useReplaySettings()`, saved after a 500 ms debounce.
+- The range is **not** stored: it belongs to one video.
+
+## UI
+
+- **Replay tab**, new section *Video* in the panel: *Export video…* and *Record with
+  commentary…*, then the list of saved videos. The buttons are disabled, with the reason as
+  help text, when the browser cannot encode, or when the game has no moves. The list works
+  in every browser.
+- **Export dialog** (`AppModal`): range (two number fields with the scrubber's values, "from
+  move 0 to move 28", defaulting to the whole hand), orientation, title card, end card,
+  captions, countdown, a small preview of the first frame (drawn by the compositor), the
+  estimated length, and *Export*. Then the progress state (F4.4) in the same dialog, then
+  the preview with *Save to the game*, *Download* and *Close*.
+- **Recording view** (see [Flow](#flow)). On narrow screens the controls go under the canvas,
+  as the Replay tab already does.
+- Icons from `lucide-react` (`Video`, `Mic`, `Circle`, `Square`, `RotateCcw`, `Download`,
+  `Upload`, `Trash2`). Untitled UI base components for toggles, selects and progress bars.
+
+## i18n
+
+New keys in `en.json` and `es-ES.json` under `game.video.*`: section title, the two buttons,
+`unsupported`, `noAac`, every dialog label, `estimatedLength`, `progress`, `timeLeft`,
+`cancel`, `download`, `retake`, `save`, `uploading`, `uploadFailed`, `retry`,
+`discardConfirm`, `cameraDenied`, `micDenied`, `micOnly`, `keepVisible`, `limitReached`,
+`rec`, `list.*` (empty, kind, size, usage, rename, delete, deleteConfirm), the card texts
+(`titleRange`, `positionAfter`) and the caption template with the thinking legend. Plus
+`errors.videos.{too_large,quota_exceeded,not_mp4,not_found}`. Sizes go through `useFormat()`.
+The video itself uses the same catalogue, so the file is in the exporter's language (F1.6).
+Thinking letters stay untranslated (F1.9).
+
+## Work plan
+
+**PR 0 — spike (throw-away branch, findings go into this doc)**
+
+1. Add `mediabunny`. A test page (dev only) encodes 10 s of canvas frames at 1080p30 to MP4,
+   and 10 s of camera + microphone. Fill in the browser table: H.264 and AAC support,
+   encode speed, file size at 4 and 6 Mb/s. Play the files on iOS, Android and WhatsApp.
+2. Decide from the results: keep the plan, or change the bitrate and the limits.
+
+**PR 1 — plain export, download only**
+
+3. Refactor with no visible change: `flightPose()` out of `Flight`; `rasterise()` and
+   `download()` out of `export.ts`; `seatAnchors()`; `describeMove()` and `resultLines()`.
+   Tests: `flightPose` at 0, 0.5, 1 and the easing; `describeMove` per move kind.
+4. `sliceTimeline()` + tests in `playback.test.ts` (range at 0, at N, `a = b`, the first
+   frame shows position `a`, the last shows `b`).
+5. `capabilities()`, the compositor and `exportVideo()`. Tests in vitest (jsdom has no
+   canvas or WebCodecs, so these test the frame plan: frame count, which position and
+   segment each frame shows, card timing, that a hidden seat's flight starts from the middle
+   slot, and that captions name a hidden tile only after it lands).
+6. Backend `users.video` (in migration `0006_videos`, which PR 2 extends if PR 1 is merged
+   first, or a separate `0006_user_video` + `0007_videos`), schema, `PATCH /me`, tests;
+   `types.ts`, `client.ts`, README.
+7. Export dialog, progress, cancel, preview, download; i18n in both locales.
+8. A Playwright check in Chromium (not in CI, run by hand): export a 20-move game at 2×, read
+   the MP4 back with Mediabunny's `Input`, and check the duration, the frame count, the
+   codec and the size.
+
+**PR 2 — server storage**
+
+9. `Storage` + `LocalStorage`, settings (`FOURDOM_MEDIA_DIR`, `FOURDOM_VIDEO_MAX_MB`,
+   `FOURDOM_VIDEO_QUOTA_MB`) in `config.py` and `.env.example`, the compose mount,
+   `.gitignore`.
+10. `Video` model, migration, schemas, `videos.py` router, error codes, file clean-up on game
+    and user delete, `prune-media`. Tests in `test_api.py` with `FOURDOM_MEDIA_DIR` on a
+    `tmp_path`: upload and list; download with and without `Range`; 404 for another user's
+    video and for an admin it works; too large (declared and real); quota; not MP4; rename;
+    delete removes the file; deleting the game and the user removes the files; `prune-media`.
+11. Frontend: client with XHR upload, *Save to the game* in the preview, the Videos list with
+    play, download, rename, delete and usage; README API table.
+
+**PR 3 — commentary**
+
+12. Recording view: permissions, device pickers, mic meter, PIP placement with drag and snap,
+    quota shown.
+13. The one-second test recording in the set up view. `recordCommentary()`: canvas capture
+    + microphone, the 10-minute and 300 MB limits, visibility warning, wake lock, clean stop
+    of every track.
+14. Preview with title, retake, save (upload) and download; i18n.
+15. Manual checks: a 3-minute recording with camera, one with microphone only, one with the
+    camera refused; the clap test for sync; save, reload, play and download the saved file
+    twice; play it on iOS, Android and WhatsApp.
+
+Not in these PRs unless asked: the user guide (a new *Video* page and its `.es.md` twin,
+and a mention on the Replay page), screenshots, seed data.
+
+## Acceptance checks
+
+| Criterion | How it is checked |
+| --- | --- |
+| A 20-move export at 2× plays on iOS, Android and WhatsApp, with no drift | Exact frame timestamps from the offline loop (no audio in a plain export); the Playwright read-back; files played on the three targets |
+| Voice in sync with camera and replay for the whole commentary | Camera and table share the canvas; audio and video share the media clock; the clap test at 0, 5 and 10 min |
+| Denying the camera still allows a voice-only recording | Manual check; the set up view falls back to *microphone only* |
+| A saved video can be downloaded many times | API tests (download twice, `Range`); manual check after a reload |
+| Hand visibility applies in the video (F2.4) | Frame-plan test: hidden seats are backs, flight from the middle slot, no early caption |
+| Range, speed and thinking time are respected (F4.1, F4.2) | `sliceTimeline` tests; the read-back duration matches `totalTime` + cards |
+
+## Alternatives considered
+
+- **`MediaRecorder` on the canvas stream.** Simpler, but the output format depends on the
+  browser (WebM on Firefox and older Chrome), so it needs a conversion, and it can only
+  record in real time: a plain export of a 3-minute replay would take 3 minutes and break if
+  the tab were hidden. WebCodecs gives MP4 everywhere it exists, and offline rendering.
+- **ffmpeg.wasm.** About 30 MB to download, slow, and its H.264 encoder (x264) is GPL. Not
+  needed when WebCodecs is there.
+- **Server rendering with ffmpeg** (the other option in the requirements). Reliable MP4 on
+  any browser, but the backend would need a second table renderer (or a headless browser in
+  the image), CPU per export, and the camera and audio uploaded raw before the user has seen
+  the result. Now that the finished MP4 is uploaded anyway, the server only has to store it.
+- **Re-encoding uploads on the server** (to check them, to make smaller copies, or to make
+  thumbnails). Would need ffmpeg in the image. Not needed for F4. Can be added later if
+  storage becomes a cost.
+- **Storing videos in Postgres** (`bytea` or large objects). Simple to back up, but it bloats
+  the database and its backups, and streaming with `Range` is harder. The requirements ask
+  for storage outside Postgres.
+
+## Decisions
+
+Taken on 2026-12-12:
+
+1. **Encoding in the browser** with WebCodecs + Mediabunny (MPL-2.0: file-level copyleft,
+   fine as an unmodified npm dependency). The server stores the finished MP4 and does not
+   encode.
+2. **Videos are saved on the server** (F4.13 becomes a Must), so a recording can be
+   downloaded again any number of times. Upload only on *Save*.
+3. **Portrait**: the table stays upright at full width, with the info strip and the PIP
+   under it, instead of turning the table 90°.
+4. **Plain export**, the replay alone with no commentator, has no audio track.
+5. **Limit**: 10 minutes or 300 MB for commentary, whichever comes first.
+6. **Browsers without H.264 or AAC encoders** are refused, with a message: no Opus fallback
+   for now. They can still watch and download saved videos.
+7. **Both kinds can be saved**: plain exports and commentary recordings.
+8. **Limits**: 2 GB per user (`FOURDOM_VIDEO_QUOTA_MB`) and 300 MB per file
+   (`FOURDOM_VIDEO_MAX_MB`) by default.
+9. **Retention**: videos are kept until deleted, with no automatic expiry for now.
+10. **Who can delete**: the owner of the game and admins, as for the game itself.
+11. **Countdown in the video** (left open by F3 decision 4): shown in the info strip, on by
+    default, with a switch to hide it.
+12. **Settings on the user** (`users.video`), like `users.replay`; devices in `localStorage`.
+
+## Implementation notes
+
+### Spike results (PR 0)
+
+Run on 2026-12-12 with Mediabunny 1.66.7 (MPL-2.0), headless in the Playwright image
+(Linux, software rendering, fake camera and microphone), with the spike page
+`frontend/spike/video.html` and its runner `spike/run.py`. The page uses the real
+`DominoTable` and the replay fixture's first game.
+
+| | Chrome 158 (macOS, real camera and mic) | Chrome 159 (Linux) | Firefox 132 (Linux) | Chromium 131 (open source) | WebKit (Playwright, Linux) |
+| --- | --- | --- | --- | --- | --- |
+| H.264 encode, 1080p and 1080×1920 | Yes (hardware and software) | Yes (software) | Yes | **No** (VP8, VP9, AV1 only) | Page crashed; not Safari, not conclusive |
+| AAC encode | **Yes** | **No** | **No** | **No** | — |
+| Plain export, 10 s at 1080p30, 4 Mb/s | 1.6 s (6.3× real time), 1.70 MB | 3.7 s (2.7×), 1.06 MB | 5.6 s (1.8×), 0.99 MB | — | — |
+| Live canvas + camera + microphone | Works with AAC, 30 fps (after the fix below) | Works (with Opus, for the test only) | Video works at about 18 fps; the microphone source never starts | — | — |
+| Table markup + rasterise per position | 2 ms + 37 ms | 80 ms + 106 ms | 28 ms + 96 ms | — | — |
+| `MediaStreamTrackProcessor` | Yes | Yes | No (Mediabunny then needs an explicit `frameRate`) | Yes | — |
+
+- **Files**: MP4 with `ftyp`, `moov`, `mdat` in that order (fast start), H.264 High, level
+  4.0, exactly 30 fps, exact durations (10.000 s for 300 frames). `ffmpeg` decodes them with no
+  error. Chrome writes full-range colour (`yuvj420p`), Firefox limited range (`yuv420p`).
+  Check the Chrome files on iOS and in WhatsApp; if colours shift, set the video colour space
+  to limited range.
+- **Size**: the software encoder on Linux used about 0.85 Mb/s for a plain export and
+  1.2 Mb/s with a camera picture, whatever the ceiling. The hardware encoder on macOS follows
+  the ceiling more closely: 1.4 Mb/s at 4 Mb/s and 1.6 Mb/s at 6 Mb/s, so about 10 MB a minute
+  at 4 Mb/s. The spike's test frames change every 0.5 s, more often than a real replay, so these
+  are upper estimates. A 10-minute lesson stays around 100 MB. See
+  [Encoding](#encoding-what-the-browsers-can-do).
+- **20 fps on macOS.** The first macOS recording with the microphone came out at 20 fps
+  (160 frames in 8 s), while the one without the microphone that followed was at 30 fps.
+  The first run started before the camera's first frame (`camReady: 0`), and the 120 Hz
+  screen made the loop draw 120 times a second. The spike now waits for the camera's first
+  frame, draws at 30 fps, and records four times in a row (with audio, without, with audio
+  again, and with `latencyMode: "realtime"`), with a one-line summary per run. All four runs
+  are at 30 fps (240 frames in 8 s) on macOS and on Linux, with and without audio, so the
+  microphone was not the cause: the camera warm-up (350–420 ms here) and drawing at 120 Hz
+  were. **In the product**, the set up view waits for the camera's first frame
+  (`requestVideoFrameCallback`) before *Record* is enabled, and the draw loop is limited to
+  30 fps.
+- **Sync**: a 60 s live recording in Chrome had a video track of 59.967 s (1,799 frames) and
+  an audio track of 59.994 s, both starting at 0 (audio at −6.5 ms). The difference is less
+  than one frame and does not grow. The clap test on a real device is still in PR 3.
+- **Drawing cost**: making the table markup takes 30 to 80 ms per position (React development
+  build) and rasterising it to a 1440 px bitmap about 100 ms. Painting a frame from cached
+  bitmaps takes 0.1 ms in Chrome and 7 to 10 ms in Firefox.
+- **Audio start**: on macOS the audio track's first sample is 44–77 ms before the first video
+  frame. Both come from the same capture clock and players line them up by timestamp, so this
+  is when each track started, not an offset between them. The clap test in PR 3 confirms it.
+- **Consequences for the plan**: AAC is missing on Linux desktops, so commentary is refused
+  there (decision 6), and the set up view runs a one-second test recording. The bitrate
+  ceiling is 4 Mb/s. Bitmaps for a live recording are made before *Record*. The export
+  speed estimate is 13 to 20 s for a 35 s video, not "a few seconds".
+
+Still to run on real devices before PR 3 (open `/spike/video.html` on the dev server over
+HTTPS, press *Run all*, and keep the JSON and the files):
+
+- [x] Chrome on macOS: H.264 (hardware) and AAC; live recording at 30 fps with and without
+  audio.
+- [ ] Chrome on Windows (expected: H.264 and AAC through the system encoders).
+- [ ] Safari on macOS, Safari on iPhone.
+- [ ] Chrome on Android.
+- [ ] Play the exported and recorded files on iOS, Android and in WhatsApp.
+
+If AAC turns out to be missing on Safari or Android too, decision 6 has to be revisited
+(Opus in MP4, or encoding audio on the server).
+

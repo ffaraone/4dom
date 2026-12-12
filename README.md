@@ -198,8 +198,12 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update / delete     |
 | POST             | /api/games/{id}/moves        | play `{tile, end, thinking}` or pass `{thinking}` |
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
-| DELETE           | /api/games/{id}/moves/last   | undo the last move                              |
+| DELETE           | /api/games/{id}/moves/last   | undo the last move (see `auto_pass` below)      |
 | POST             | /api/games/{id}/moves/reset  | remove all moves                                |
+
+Moves take `auto_pass: true` to pass at once for every following player who holds no tile that
+fits; `DELETE …/moves/last?auto_pass=true` then takes those passes back with the move before
+them. A hand ends as soon as nobody can play (no round of passes needed).
 
 The full, interactive reference is served at `/api/docs` (OpenAPI).
 

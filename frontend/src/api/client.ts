@@ -107,11 +107,22 @@ export const api = {
     remove: (id: string) => request<void>(`/games/${id}`, { method: "DELETE" }),
     play: (
       id: string,
-      move: { tile?: Tile | null; end?: 0 | 1 | null; seat?: number; thinking?: Thinking },
+      move: {
+        tile?: Tile | null;
+        end?: 0 | 1 | null;
+        seat?: number;
+        thinking?: Thinking;
+        /** then pass for every following player who holds no tile that fits */
+        auto_pass?: boolean;
+      },
     ) => request<Game>(`/games/${id}/moves`, { method: "POST", body: json(move) }),
     updateMove: (id: string, index: number, data: { thinking: Thinking }) =>
       request<Game>(`/games/${id}/moves/${index}`, { method: "PATCH", body: json(data) }),
-    undo: (id: string) => request<Game>(`/games/${id}/moves/last`, { method: "DELETE" }),
+    /** With `autoPass`, the trailing automatic passes go together with the move before them. */
+    undo: (id: string, autoPass = false) =>
+      request<Game>(`/games/${id}/moves/last${autoPass ? "?auto_pass=true" : ""}`, {
+        method: "DELETE",
+      }),
     reset: (id: string) => request<Game>(`/games/${id}/moves/reset`, { method: "POST" }),
   },
 };

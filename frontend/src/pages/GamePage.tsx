@@ -58,6 +58,10 @@ type Tab = GameTab;
 const TABS: Tab[] = ["setup", "play", "display", "replay"];
 const isTab = (name: string | undefined): name is Tab => TABS.includes(name as Tab);
 
+/** localStorage key of the "pass automatically" choice of the Play tab. */
+const AUTO_PASS_KEY = "4dom.autoPass";
+const readAutoPass = () => globalThis.localStorage?.getItem(AUTO_PASS_KEY) === "1";
+
 /** Why the game has no state yet (incomplete setup), in the current language. */
 function stateErrorText(game: Game): string | null {
   if (!game.state_error) return null;
@@ -108,6 +112,8 @@ export function GamePage() {
   const setTab = (name: Tab) => navigate(`/games/${id}/${name}`, { replace: true });
   const [selected, setSelected] = useState<Tile | null>(null);
   const [thinking, setThinking] = useState<Thinking>("N");
+  /** pass for the players who hold no tile that fits, without a click */
+  const [autoPass, setAutoPassState] = useState(readAutoPass);
   const [draft, setDraft] = useState<{
     hands: Tile[][];
     players: string[];
@@ -182,14 +188,23 @@ export function GamePage() {
   };
 
   /** Play a tile or pass with the thinking level currently selected, then reset it to N. */
-  const playWith = (move: { tile?: Tile | null; end?: 0 | 1 | null }) =>
+  const playWith = (move: { tile?: Tile | null; end?: 0 | 1 | null }, auto = autoPass) =>
     run(async () => {
       // a forced move has no thinking time
       const level = game?.state?.forced ? "N" : thinking;
-      const g = await api.games.play(game!.id, { ...move, thinking: level });
+      const g = await api.games.play(game!.id, { ...move, thinking: level, auto_pass: auto });
       setThinking("N");
       return g;
     });
+
+  const setAutoPass = (on: boolean) => {
+    setAutoPassState(on);
+    globalThis.localStorage?.setItem(AUTO_PASS_KEY, on ? "1" : "0");
+    // the player to move may be stuck already: pass for them now
+    const st = game?.state;
+    if (on && st?.status === "playing" && st.ends && st.legal_moves.length === 0)
+      void playWith({ tile: null }, true);
+  };
 
   const cycleThinking = (index: number, current: Thinking | undefined) => {
     const next =
@@ -566,13 +581,21 @@ export function GamePage() {
                   )}
                 </>
               )}
+              {state && (
+                <Checkbox
+                  label={t("game.play.autoPass")}
+                  hint={t("game.play.autoPassHint")}
+                  isSelected={autoPass}
+                  onChange={setAutoPass}
+                />
+              )}
               <div className="flex gap-3">
                 <Button
                   color="secondary"
                   size="sm"
                   iconLeading={Undo2}
                   isDisabled={moveNo === 0}
-                  onPress={() => run(() => api.games.undo(game.id))}
+                  onPress={() => run(() => api.games.undo(game.id, autoPass))}
                 >
                   {t("game.play.undo")}
                 </Button>

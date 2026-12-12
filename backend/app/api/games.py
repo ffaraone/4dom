@@ -6,7 +6,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import DB, CurrentUser
 from app.core.errors import ApiError, domino_error
-from app.domino.engine import DominoError, Move, Rules, replay, state_to_dict
+from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.game import Game
 from app.models.user import UserRole
@@ -150,10 +150,13 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
     tile = tuple(payload.tile) if payload.tile else None
     move = Move(seat=seat, tile=tile, end=payload.end, thinking=payload.thinking)  # type: ignore[arg-type]
     try:
-        replay(hands, game.first_seat, [*moves, move], rules)
+        state = replay(hands, game.first_seat, [*moves, move], rules)
     except DominoError as exc:
         raise domino_error(status.HTTP_422_UNPROCESSABLE_CONTENT, exc) from exc
-    game.moves = [*game.moves, move.to_dict()]
+    added = [move]
+    if payload.auto_pass:
+        added += auto_passes(state, rules, len(moves) + 1)
+    game.moves = [*game.moves, *(m.to_dict() for m in added)]
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
@@ -185,11 +188,24 @@ async def update_move(
 
 
 @router.delete("/{game_id}/moves/last", response_model=GameOut)
-async def undo_move(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+async def undo_move(
+    game_id: uuid.UUID, db: DB, user: CurrentUser, auto_pass: bool = False
+) -> GameOut:
+    """Remove the last move. With ``auto_pass``, first remove the trailing passes of players
+    who held no tile that fits (the ones automatic passing adds), then the move before them."""
     game = await _get_owned(game_id, db, user)
     if not game.moves:
         raise ApiError(status.HTTP_409_CONFLICT, "games.no_move_to_undo", "no move to undo")
-    game.moves = game.moves[:-1]
+    keep = len(game.moves)
+    if auto_pass:
+        try:
+            state = replay(_hands(game), game.first_seat, _moves(game), _rules(game))
+            forced = set(state.forced_moves)
+        except DominoError:
+            forced = set()
+        while keep > 1 and game.moves[keep - 1].get("tile") is None and keep - 1 in forced:
+            keep -= 1
+    game.moves = game.moves[: keep - 1]
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
