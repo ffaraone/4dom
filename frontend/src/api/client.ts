@@ -1,6 +1,10 @@
 import type {
   Game,
+  GameScope,
   GameSummary,
+  Share,
+  SharePermission,
+  UserCard,
   Language,
   LayoutSettings,
   ReplaySettings,
@@ -104,6 +108,12 @@ function uploadVideo(
 
 const json = (body: unknown) => JSON.stringify(body);
 
+/** A query string from the values that are set. */
+function query(values: Record<string, string | number | boolean | undefined>): string {
+  const entries = Object.entries(values).filter(([, v]) => v !== undefined);
+  return new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
+}
+
 export const api = {
   auth: {
     providers: () => request<{ providers: string[] }>("/auth/providers"),
@@ -135,7 +145,7 @@ export const api = {
     deleteUser: (id: string) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
   },
   games: {
-    list: () => request<GameSummary[]>("/games"),
+    list: (scope: GameScope = "mine") => request<GameSummary[]>(`/games?scope=${scope}`),
     create: (data: { title: string; players?: string[]; hands?: Tile[][]; first_seat?: number }) =>
       request<Game>("/games", { method: "POST", body: json(data) }),
     get: (id: string) => request<Game>(`/games/${id}`),
@@ -160,16 +170,39 @@ export const api = {
         thinking?: Thinking;
         /** then pass for every following player who holds no tile that fits */
         auto_pass?: boolean;
+        /** the number of moves the page shows; 409 `games.stale` if someone changed it */
+        expected_moves?: number;
       },
     ) => request<Game>(`/games/${id}/moves`, { method: "POST", body: json(move) }),
     updateMove: (id: string, index: number, data: { thinking: Thinking }) =>
       request<Game>(`/games/${id}/moves/${index}`, { method: "PATCH", body: json(data) }),
     /** With `autoPass`, the trailing automatic passes go together with the move before them. */
-    undo: (id: string, autoPass = false) =>
-      request<Game>(`/games/${id}/moves/last${autoPass ? "?auto_pass=true" : ""}`, {
-        method: "DELETE",
+    undo: (id: string, autoPass = false, expectedMoves?: number) =>
+      request<Game>(
+        `/games/${id}/moves/last?${query({ auto_pass: autoPass || undefined, expected_moves: expectedMoves })}`,
+        { method: "DELETE" },
+      ),
+    reset: (id: string, expectedMoves?: number) =>
+      request<Game>(`/games/${id}/moves/reset?${query({ expected_moves: expectedMoves })}`, {
+        method: "POST",
       }),
-    reset: (id: string) => request<Game>(`/games/${id}/moves/reset`, { method: "POST" }),
+  },
+  shares: {
+    list: (gameId: string) => request<Share[]>(`/games/${gameId}/shares`),
+    /** Share with a user, or change the permission of an existing share. */
+    put: (gameId: string, userId: string, permission: SharePermission) =>
+      request<Share>(`/games/${gameId}/shares/${userId}`, {
+        method: "PUT",
+        body: json({ permission }),
+      }),
+    /** The owner removes a share; with the caller's own id, they leave the game. */
+    remove: (gameId: string, userId: string) =>
+      request<void>(`/games/${gameId}/shares/${userId}`, { method: "DELETE" }),
+  },
+  users: {
+    /** Active users by name; `q` matches name or username, ignoring case and accents. */
+    search: (q = "", limit = 20, offset = 0) =>
+      request<UserCard[]>(`/users?${query({ q: q || undefined, limit, offset })}`),
   },
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),

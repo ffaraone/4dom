@@ -8,13 +8,15 @@ environment on first start.
 import uuid
 
 from fastapi import APIRouter, status
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentAdmin, CurrentOwner
 from app.api.media import delete_files, take_user_videos
 from app.core.errors import ApiError
 from app.core.security import hash_password
+from app.models.game import Game
+from app.models.share import GameShare
 from app.models.user import User, UserRole
 from app.schemas.user import UserCreate, UserOut, UserUpdate
 
@@ -118,6 +120,13 @@ async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
     if user is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
     keys = await take_user_videos(db, user.id)
+    # the database cascades too; this also covers SQLite, which does not by default
+    their_games = select(Game.id).where(Game.owner_id == user.id)
+    await db.execute(
+        delete(GameShare).where(
+            or_(GameShare.user_id == user.id, GameShare.game_id.in_(their_games))
+        )
+    )
     await db.delete(user)
     await db.commit()
     delete_files(keys)

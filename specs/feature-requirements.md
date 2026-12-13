@@ -4,7 +4,7 @@ Last updated: 2026-12-12
 
 ## Overview
 
-4dom grows from a hand recorder into a place to watch, play and teach international domino for pairs, in seven features delivered in four phases. Each feature below has an ID (F1 to F7), user stories, numbered requirements (F1.1, F1.2, …) and acceptance criteria, so it can be split into issues as written.
+4dom grows from a hand recorder into a place to watch, play and teach international domino for pairs, in eight features delivered in four phases. Each feature below has an ID (F1 to F8), user stories, numbered requirements (F1.1, F1.2, …) and acceptance criteria, so it can be split into issues as written.
 
 Priorities: **Must** = required for the feature to ship; **Should** = expected, can slip to a follow-up; **Could** = nice to have.
 
@@ -14,11 +14,12 @@ Priorities: **Must** = required for the feature to ship; **Should** = expected, 
 | F2 | Tile visibility | Choose which players' hands are shown or hidden | 1 | none |
 | F3 | Replay | Play a hand back move by move with playback controls, speed and thinking time | 2 | F2 |
 | F4 | Video export | Export a replay as a short video, optionally with a commentator in picture-in-picture and audio | 2 | F3 |
+| F8 | Sharing, publishing and profiles | Share a game with users (view or edit), publish games and videos to everyone, user profiles and a people directory | 2 | F4 |
 | F5 | Play against robots | A user plays a live hand with up to three rule-based robots | 3 | engine |
 | F6 | Teachable robots | A human tells a robot which move was wrong and why; the robot changes its play | 3 | F5, F3 |
 | F7 | Teaching platform | Classes, lessons and live sessions with audio and video between teacher and students | 4 | F3, F5, F6 |
 
-Out of scope for this document: self sign-up (accounts stay admin-created), payments, and native mobile apps.
+Out of scope for this document: self sign-up (accounts stay admin-created), payments, and native mobile apps. F8 prepares for paid content (channels) without building it.
 
 ## F1 — Multi-language UI (Spanish first)
 
@@ -150,6 +151,72 @@ A replay (F3) can be exported as a short video file. The user can optionally rec
 - Denying the camera still allows a voice-only recording.
 
 **Technical note**: two options to decide in phase 2. Recording in the browser (canvas + `MediaRecorder`) needs no server work but produces WebM on most browsers, so it needs a conversion to MP4. Rendering on the server with `ffmpeg` gives reliable MP4 but cannot capture a live commentator by itself, so the browser would upload the camera and audio track and the server would merge them.
+
+## F8 — Sharing, publishing and profiles
+
+Users share their games with other users, publish games and videos for everyone, and get a
+public profile. Added after the original plan, in phase 2. Paid content (channels of
+lessons that other users pay to access) is a later phase; F8 must not make it harder.
+
+**User stories**
+
+- As a player, I share a hand with my partner so we can both look at it, or both record it.
+- As a teacher, I publish a game and my commentary video so every user can learn from it.
+- As a user, I find another player by name, see their photo and bio, and browse what they
+  have published.
+- As an admin, I can always see and, if needed, unpublish any content.
+- As a future creator, I will be able to put my lessons in a paid channel without
+  republishing them.
+
+**Requirements — sharing**
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F8.1 | Must | The owner shares a game with named users, each with *view* or *edit* permission, and changes or removes a share at any time. |
+| F8.2 | Must | A viewer sees the game, its replay and its videos and can export it to their device, but cannot change anything on the server. Display settings they change are not saved. |
+| F8.3 | Must | An editor does what the owner does (setup, moves, thinking, display, saving videos) except delete, share, publish and rename. |
+| F8.4 | Must | The games list has *My games* and *Shared with me*, with the owner and the permission on each shared game. |
+| F8.5 | Must | A user can leave a game shared with them. |
+| F8.6 | Must | Two editors cannot append a move to a position one of them has not seen: a stale move is refused and the page reloads the game. |
+
+**Requirements — publishing**
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F8.7 | Must | The owner publishes or unpublishes a game. A published game is visible to every user and read-only for anyone the owner has not given an edit share. |
+| F8.8 | Must | The owner publishes or unpublishes a saved video, with or without commentary, on its own: a published video of a private game can be watched without access to the game. |
+| F8.9 | Must | An *Explore* page lists published games and videos, newest first, with a search by title. |
+| F8.10 | Must | Unpublishing takes effect at once, video files included. |
+| F8.11 | Should | Video cards show a poster frame saved with the video. |
+
+**Requirements — people and profiles**
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F8.12 | Must | Every user has a profile: name, optional username, a bio (up to 500 characters) and a profile photo, all editable by the user except the username. |
+| F8.13 | Must | The photo is cropped square in the browser and re-encoded by the server, removing all metadata (location included). |
+| F8.14 | Must | A *People* page lists active users and searches them by name or username, ignoring case and accents. |
+| F8.15 | Must | A profile page shows the user's published games and videos. |
+| F8.16 | Must | E-mail addresses, roles and account status are visible to admins only. |
+| F8.17 | Should | A user copies a published game into their own games, keeping a link to the original. |
+
+**Requirements — admins and future channels**
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F8.18 | Must | Admins can unpublish any game or video. |
+| F8.19 | Must | Admins see and change all content, published, shared or private. |
+| F8.20 | Must | One access policy decides who sees what, for single items, lists and files, so paid channels can be added in one place. Published state is an audience (`private`, `public`, later `channel`), not a flag. |
+
+**Acceptance criteria**
+
+- A viewer's attempt to record a move gets 403, and a user with no share and no published
+  game gets 404, as today.
+- A stranger can watch a published commentary video of a private game, but opening the game
+  answers 404.
+- Searching "jose" finds "José".
+- An uploaded photo with GPS data in its EXIF is served without it.
+- After unpublishing, a stranger's next request for the video file fails.
 
 ## F5 — Play against robots
 
@@ -287,6 +354,7 @@ flowchart LR
   subgraph P2["Phase 2 · Replay and video"]
     F3["F3 Replay controls<br/>speed, thinking"]
     F4["F4 Video export<br/>commentator PIP"]
+    F8["F8 Sharing, publishing<br/>and profiles"]
   end
   subgraph P3["Phase 3 · Robots"]
     F5["F5 Play vs robots<br/>rule-based"]
@@ -297,6 +365,7 @@ flowchart LR
   end
   F2 --> F3
   F3 --> F4
+  F4 --> F8
   F3 --> F6
   F5 --> F6
   F3 --> F7
@@ -313,7 +382,8 @@ Arrows point from a feature to the ones that build on it.
 | Rules engine | Robots, replay and exercises all go through `engine.replay`; game state is still never stored. |
 | Hidden information | Any view that hides hands (F2, F5, F7) gets hidden tiles from the server only when they may be seen, not hidden by the page. |
 | Privacy | Camera, microphone and recordings need explicit consent, a visible recording indicator, and a way for a user to delete their recordings. |
-| Storage | Videos and session recordings need file storage outside Postgres, with a per-user limit. |
+| Storage | Videos, session recordings and profile photos need file storage outside Postgres, with a per-user limit. |
+| Access | Who sees what (owner, shares, published, admins, later paid channels) is decided by one policy on the server (F8.20), for items, lists and files alike. |
 | Live updates | F5.7 and F7 need WebSocket connections; the Vite dev server is not enough for production, so a production build behind the reverse proxy is required by phase 4. |
 | Cost | A language model (F6) and a media server (F7) are the first running costs beyond hosting. |
 | Docs and tests | Each feature updates the user guide in English and Spanish, and adds engine, API and geometry tests as in `AGENTS.md`. |
@@ -327,4 +397,6 @@ Arrows point from a feature to the ones that build on it.
 - [ ] Which language model turns coaching words into lessons, and who pays for its use? (F6.2)
 - [ ] Can teachers create student accounts, or do admins keep creating every account? (F7.1)
 - [ ] Self-hosted media server or a managed service, and how many people per session? (F7.10, F7.15)
+- [x] Sharing and publishing (F8): may editors save videos, may viewers see every hand, may a game be published before the hand ends, is every user listed in the directory, and who sets usernames? — Yes to all; usernames stay admin-set for now (see [F8 design](design/F8-social.md#decisions)).
+- [ ] Paid channels (after F8): which payment provider, which currency, and does it need self sign-up?
 - [ ] Is a Spanish-speaking domino player available to review the vocabulary and the starter robot rules? (F1.7, F5.10)

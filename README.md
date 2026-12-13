@@ -208,7 +208,7 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | PATCH            | /api/auth/me                 | change your own settings: `{language, replay, video}` |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
-| GET/POST         | /api/games                   | list / create games                             |
+| GET/POST         | /api/games                   | list (`?scope=mine\|shared\|all`, `all` for admins) / create games |
 | GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update / delete     |
 | POST             | /api/games/{id}/moves        | play `{tile, end, thinking}` or pass `{thinking}` |
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
@@ -217,10 +217,19 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET/POST         | /api/games/{id}/videos       | the game's saved videos and your space / save an MP4 (body: the file, metadata in the query) |
 | GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it / delete it and its file  |
 | GET              | /api/videos/{id}/file        | the MP4, with `Range` support; `?download=1` to save it |
+| GET              | /api/games/{id}/shares       | who the game is shared with (owner)             |
+| PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit}` or unshare (owner); a user removes their own share to leave |
+| GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `limit`, `offset` |
 
 Moves take `auto_pass: true` to pass at once for every following player who holds no tile that
 fits; `DELETE …/moves/last?auto_pass=true` then takes those passes back with the move before
 them. A hand ends as soon as nobody can play (no round of passes needed).
+
+Games can be shared with other users, read-only or for edit (F8). Every game carries `access`
+(`owner`, `edit` or `view`: what *you* may do) and `owner`. Who sees what is decided in one
+place, `backend/app/core/access.py`. Moves, undo and reset take an optional `expected_moves`
+(the number of moves you saw): when someone else changed the game meanwhile, the server
+answers 409 `games.stale` instead of applying the change to a position you never saw.
 
 The full, interactive reference is served at `/api/docs` (OpenAPI).
 

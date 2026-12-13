@@ -46,6 +46,8 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // a game shared read-only: the recording goes to the device only
+  const canSave = game.access !== "view";
   const abort = useRef<AbortController | null>(null);
   // keep the last result on screen while the dialog fades out
   const last = useRef(result);
@@ -115,12 +117,22 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
         icon={VideoIcon}
         title={t("game.video.studio.previewTitle")}
         description={t("game.video.studio.previewDescription")}
-        submitLabel={stage === "saved" ? t("common.close") : t("game.video.save")}
-        submitDisabled={stage === "uploading" || (stage === "idle" && !title.trim())}
+        submitLabel={
+          stage === "saved"
+            ? t("common.close")
+            : canSave
+              ? t("game.video.save")
+              : t("game.video.download")
+        }
+        submitDisabled={stage === "uploading" || (stage === "idle" && canSave && !title.trim())}
         cancelLabel={stage === "uploading" ? t("common.cancel") : t("game.video.studio.discard")}
         hideCancel={stage === "saved"}
         error={stage === "idle" ? error : undefined}
-        onSubmit={() => (stage === "saved" ? onDone() : save())}
+        onSubmit={() => {
+          if (stage === "saved") onDone();
+          else if (canSave) void save();
+          else if (shown) download(shown.blob, `${slug}-commentary.mp4`);
+        }}
       >
         {stage === "saved" ? (
           <p className="text-sm text-secondary" role="status">
@@ -151,22 +163,28 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
                   orientation === "portrait" ? "mx-auto max-h-96 rounded-lg" : "w-full rounded-lg"
                 }
               />
-              <Input
-                label={t("game.video.titleLabel")}
-                value={title}
-                onChange={setTitle}
-                maxLength={200}
-                hint={t("game.video.saveHelp")}
-              />
+              {canSave ? (
+                <Input
+                  label={t("game.video.titleLabel")}
+                  value={title}
+                  onChange={setTitle}
+                  maxLength={200}
+                  hint={t("game.video.saveHelp")}
+                />
+              ) : (
+                <p className="text-xs text-tertiary">{t("game.video.viewOnlyHelp")}</p>
+              )}
               <div className="flex flex-wrap gap-3">
-                <Button
-                  color="link-color"
-                  size="sm"
-                  iconLeading={Download}
-                  onPress={() => download(shown.blob, `${slug}-commentary.mp4`)}
-                >
-                  {t("game.video.downloadCopy")}
-                </Button>
+                {canSave && (
+                  <Button
+                    color="link-color"
+                    size="sm"
+                    iconLeading={Download}
+                    onPress={() => download(shown.blob, `${slug}-commentary.mp4`)}
+                  >
+                    {t("game.video.downloadCopy")}
+                  </Button>
+                )}
                 <Button color="link-color" size="sm" iconLeading={RotateCcw} onPress={onRetake}>
                   {t("game.video.studio.retake")}
                 </Button>

@@ -71,6 +71,16 @@ class VideoSettings(BaseModel):
     pause_mark: bool = True
 
 
+class UserCard(BaseModel):
+    """What every user may see of another user (F8.16): no e-mail, role or status."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    username: str | None = None
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -2,7 +2,8 @@
 
 The browser makes the MP4 (WebCodecs) and uploads it as the raw request body; the server
 checks the container, stores the file and keeps its metadata. A video is seen by whoever can
-see its game: the game's owner and admins.
+see its game (``core.access``): its owner, the users it is shared with, and admins. Editors
+save videos too; a video counts in the quota of the user who saved it.
 """
 
 import re
@@ -15,8 +16,8 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 
 from app.api.deps import DB, CurrentUser
-from app.api.games import _get_owned
 from app.api.media import delete_files
+from app.core.access import Access, get_game, get_video, video_access
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.mp4 import NotMp4, read_mp4
@@ -44,16 +45,10 @@ async def _usage(db: DB, user: User) -> int:
     return int(total or 0)
 
 
-async def _get_video(video_id: uuid.UUID, db: DB, user: User) -> Video:
-    video = await db.get(Video, video_id)
-    if video is None:
-        raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "video not found")
-    try:
-        await _get_owned(video.game_id, db, user)
-    except ApiError as exc:
-        # someone else's game: the video does not exist for this user
-        raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "video not found") from exc
-    return video
+def _out(video: Video, access: Access) -> VideoOut:
+    out = VideoOut.model_validate(video)
+    out.access = access.name  # type: ignore[assignment]
+    return out
 
 
 def _not_mp4(reason: str) -> ApiError:
@@ -83,12 +78,16 @@ def _quota_exceeded(usage: int, quota: int) -> ApiError:
 
 @router.get("/games/{game_id}/videos", response_model=VideoList)
 async def list_videos(game_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoList:
-    game = await _get_owned(game_id, db, user)
+    game, _ = await get_game(db, user, game_id, Access.view)
     query = select(Video).where(Video.game_id == game.id).order_by(Video.created_at.desc())
     videos = (await db.execute(query)).scalars().all()
     max_size, quota = _limits()
+    out = []
+    for v in videos:
+        access = await video_access(db, user, v, game)
+        out.append(_out(v, access or Access.view))
     return VideoList(
-        videos=[VideoOut.model_validate(v) for v in videos],
+        videos=out,
         usage=await _usage(db, user),
         quota=quota,
         max_size=max_size,
@@ -107,7 +106,7 @@ async def upload_video(
 ) -> VideoOut:
     """Save a video to the game. The body is the MP4 itself (``Content-Type: video/mp4``),
     the metadata is in the query string."""
-    game = await _get_owned(game_id, db, user)
+    game, _ = await get_game(db, user, game_id, Access.edit)
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if content_type != "video/mp4":
         raise _not_mp4(f"content type {content_type or 'missing'}")
@@ -164,12 +163,12 @@ async def upload_video(
         storage.delete(key)
         raise
     await db.refresh(video)
-    return VideoOut.model_validate(video)
+    return _out(video, Access.owner)
 
 
 @router.get("/videos/{video_id}", response_model=VideoOut)
-async def get_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
-    return VideoOut.model_validate(await _get_video(video_id, db, user))
+async def read_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
+    return _out(*await get_video(db, user, video_id, Access.view))
 
 
 def _file_name(title: str) -> str:
@@ -184,7 +183,7 @@ async def video_file(
 ) -> FileResponse:
     """The MP4. Answers ``Range`` requests, so a player can seek; ``?download=1`` asks the
     browser to save it."""
-    video = await _get_video(video_id, db, user)
+    video, _ = await get_video(db, user, video_id, Access.view)
     path = get_storage().path(_key(video))
     if not path.is_file():
         raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "video file missing")
@@ -201,16 +200,16 @@ async def video_file(
 async def rename_video(
     video_id: uuid.UUID, payload: VideoUpdate, db: DB, user: CurrentUser
 ) -> VideoOut:
-    video = await _get_video(video_id, db, user)
+    video, access = await get_video(db, user, video_id, Access.owner)
     video.title = payload.title
     await db.commit()
     await db.refresh(video)
-    return VideoOut.model_validate(video)
+    return _out(video, access)
 
 
 @router.delete("/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
-    video = await _get_video(video_id, db, user)
+    video, _ = await get_video(db, user, video_id, Access.owner)
     key = _key(video)
     await db.delete(video)
     await db.commit()

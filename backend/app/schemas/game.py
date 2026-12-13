@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domino.tiles import parse_tile
+from app.schemas.user import UserCard
 
 TileIn = list[int] | str
 
@@ -71,6 +72,18 @@ class GameUpdate(BaseModel):
 Thinking = Literal["N", "S", "M", "L"]
 
 
+# what the caller may do with a game (core.access.Access)
+GameAccess = Literal["owner", "edit", "view"]
+
+
+def _expected_moves():  # noqa: ANN201 - pydantic FieldInfo
+    return Field(
+        default=None,
+        ge=0,
+        description="the number of moves the client saw; 409 games.stale if it changed",
+    )
+
+
 class MoveIn(BaseModel):
     seat: int | None = Field(default=None, ge=0, le=3, description="defaults to the current seat")
     tile: TileIn | None = Field(default=None, description="omit to pass")
@@ -80,6 +93,7 @@ class MoveIn(BaseModel):
         default=False,
         description="then pass for every following player who holds no tile that fits",
     )
+    expected_moves: int | None = _expected_moves()
 
     @field_validator("tile")
     @classmethod
@@ -101,6 +115,10 @@ class GameSummary(BaseModel):
     move_count: int = 0
     created_at: datetime
     updated_at: datetime
+    access: GameAccess = "owner"
+    owner: UserCard | None = None
+    # the number of users it is shared with; only for its owner (and admins)
+    shared_count: int = 0
 
 
 class GameOut(BaseModel):
@@ -117,6 +135,8 @@ class GameOut(BaseModel):
     layout: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+    access: GameAccess = "owner"
+    owner: UserCard | None = None
     state: dict[str, Any] | None = None
     state_error: str | None = None
     # stable code + params of state_error, translated by the frontend

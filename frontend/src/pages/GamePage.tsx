@@ -10,6 +10,7 @@ import {
   FileImage,
   RotateCcw,
   Save,
+  Share2,
   Undo2,
 } from "lucide-react";
 import { Tabs } from "@/components/application/tabs/tabs";
@@ -19,7 +20,7 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { NativeSelect } from "@/components/base/select/select-native";
 import { Slider } from "@/components/base/slider/slider";
 import { cx } from "@/utils/cx";
-import { api } from "../api/client";
+import { ApiError, api } from "../api/client";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, THINKING_LEVELS, pairOf, sameTile, tileKey } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -28,6 +29,7 @@ import { HandEditor } from "../components/HandEditor";
 import { Notice } from "../components/Notice";
 import { ReplayPanel } from "../components/ReplayPanel";
 import { ResultSummary } from "../components/ResultSummary";
+import { ShareDialog } from "../components/ShareDialog";
 import {
   DominoTable,
   PAIR_COLORS,
@@ -59,7 +61,10 @@ const CommentaryStudio = lazy(() => import("../components/CommentaryStudio"));
 
 type Tab = GameTab;
 const TABS: Tab[] = ["setup", "play", "display", "replay"];
+/** a game shared read-only (F8.2): nothing to set up or record */
+const VIEW_TABS: Tab[] = ["display", "replay"];
 const isTab = (name: string | undefined): name is Tab => TABS.includes(name as Tab);
+const isStale = (e: unknown) => e instanceof ApiError && e.code === "games.stale";
 
 /** localStorage key of the "pass automatically" choice of the Play tab. */
 const AUTO_PASS_KEY = "4dom.autoPass";
@@ -110,7 +115,10 @@ export function GamePage() {
   const [error, setError] = useState<unknown>(null);
   /** the tab when the URL names none: Play once the hand has moves */
   const [defaultTab, setDefaultTab] = useState<Tab>("setup");
-  const tab: Tab = isTab(tabParam) ? tabParam : defaultTab;
+  const canEdit = game ? game.access !== "view" : true;
+  const isOwner = game?.access === "owner";
+  const tabs = canEdit ? TABS : VIEW_TABS;
+  const tab: Tab = isTab(tabParam) && tabs.includes(tabParam) ? tabParam : defaultTab;
   // the tab is in the URL (/games/:id/replay?move=12); a tab change is not a history step
   const setTab = (name: Tab) => navigate(`/games/${id}/${name}`, { replace: true });
   const [selected, setSelected] = useState<Tile | null>(null);
@@ -126,6 +134,7 @@ export function GamePage() {
   /** show every hand on the Display tab for now, without saving (F2.5) */
   const [reveal, setReveal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sharing, setSharing] = useState(false);
   /** the commentary recording view (F4.7) is open in place of the table */
   const [studio, setStudio] = useState(false);
   /** recording, or holding a recording not saved yet */
@@ -138,7 +147,8 @@ export function GamePage() {
       const g = await api.games.get(id);
       setGame(g);
       setDraft({ hands: g.hands, players: g.players, firstSeat: g.first_seat });
-      if (g.moves.length > 0 || g.state?.status === "playing") setDefaultTab("play");
+      if (g.access === "view") setDefaultTab(g.state ? "replay" : "display");
+      else if (g.moves.length > 0 || g.state?.status === "playing") setDefaultTab("play");
     } catch (e) {
       setError(e);
     }
@@ -147,6 +157,12 @@ export function GamePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // a viewer has no Setup or Play tab: a link to one opens the default tab instead
+  useEffect(() => {
+    if (game && isTab(tabParam) && !tabs.includes(tabParam))
+      navigate(`/games/${id}/${defaultTab}`, { replace: true });
+  }, [game, tabParam, tabs, defaultTab, id, navigate]);
 
   // reveal is a moment's look: it ends when the tab or the game changes
   useEffect(() => setReveal(false), [tab, id]);
@@ -214,7 +230,12 @@ export function GamePage() {
     run(async () => {
       // a forced move has no thinking time
       const level = game?.state?.forced ? "N" : thinking;
-      const g = await api.games.play(game!.id, { ...move, thinking: level, auto_pass: auto });
+      const g = await api.games.play(game!.id, {
+        ...move,
+        thinking: level,
+        auto_pass: auto,
+        expected_moves: game!.moves.length,
+      });
       setThinking("N");
       return g;
     });
@@ -238,6 +259,8 @@ export function GamePage() {
     try {
       apply(await fn());
     } catch (e) {
+      // someone else changed the game meanwhile (F8.6): show what it is now
+      if (isStale(e)) await load();
       setError(e);
     }
   };
@@ -248,7 +271,8 @@ export function GamePage() {
     if (!game) return;
     const next = { ...layout, ...patch };
     setGame({ ...game, layout: next });
-    void api.games.update(game.id, { layout: next }).catch(setError);
+    // a viewer's display choices are theirs alone, for this visit (F8.2)
+    if (game.access !== "view") void api.games.update(game.id, { layout: next }).catch(setError);
   };
 
   const dirty =
@@ -377,13 +401,17 @@ export function GamePage() {
           href="/"
           aria-label={t("game.back")}
         />
-        <input
-          className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
-          aria-label={t("game.titleLabel")}
-          value={game.title}
-          onChange={(e) => setGame({ ...game, title: e.target.value })}
-          onBlur={() => run(() => api.games.update(game.id, { title: game.title }))}
-        />
+        {isOwner ? (
+          <input
+            className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
+            aria-label={t("game.titleLabel")}
+            value={game.title}
+            onChange={(e) => setGame({ ...game, title: e.target.value })}
+            onBlur={() => run(() => api.games.update(game.id, { title: game.title }))}
+          />
+        ) : (
+          <h1 className="title px-2 py-1 text-xl font-semibold text-primary">{game.title}</h1>
+        )}
         {state ? (
           <Badge
             type="pill-color"
@@ -402,6 +430,22 @@ export function GamePage() {
           <Badge type="pill-color" size="md" color="warning">
             {t("game.setupIncomplete")}
           </Badge>
+        )}
+        {game.owner && game.owner.id !== user?.id && (
+          <Badge type="pill-color" size="md" color="gray">
+            {t(`game.ownedBy.${game.access}`, { name: game.owner.name })}
+          </Badge>
+        )}
+        {isOwner && (
+          <Button
+            color="secondary"
+            size="sm"
+            iconLeading={Share2}
+            className="ml-auto"
+            onPress={() => setSharing(true)}
+          >
+            {t("share.button")}
+          </Button>
         )}
       </header>
 
@@ -452,7 +496,7 @@ export function GamePage() {
             selectedKey={tab}
             onSelectionChange={(key) => setTab(key as Tab)}
             // the replay drives the recording: the other tabs wait until it is closed
-            disabledKeys={studio ? TABS.filter((name) => name !== "replay") : []}
+            disabledKeys={studio ? tabs.filter((name) => name !== "replay") : []}
           >
             <Tabs.List
               type="underline"
@@ -461,7 +505,7 @@ export function GamePage() {
               aria-label={t("game.tabsLabel")}
               className="tabs px-4 pt-3"
             >
-              {TABS.map((name) => (
+              {tabs.map((name) => (
                 <Tabs.Item key={name} id={name} label={t(`game.tabs.${name}`)} />
               ))}
             </Tabs.List>
@@ -476,7 +520,7 @@ export function GamePage() {
                         <button
                           type="button"
                           className="cursor-pointer font-semibold text-brand-secondary underline"
-                          onClick={() => run(() => api.games.reset(game.id))}
+                          onClick={() => run(() => api.games.reset(game.id, moveNo))}
                         />
                       ),
                     }}
@@ -641,7 +685,7 @@ export function GamePage() {
                   size="sm"
                   iconLeading={Undo2}
                   isDisabled={moveNo === 0}
-                  onPress={() => run(() => api.games.undo(game.id, autoPass))}
+                  onPress={() => run(() => api.games.undo(game.id, autoPass, moveNo))}
                 >
                   {t("game.play.undo")}
                 </Button>
@@ -725,6 +769,7 @@ export function GamePage() {
             </Tabs.Panel>
 
             <Tabs.Panel id="display" className="tab-body flex flex-col gap-5">
+              {!canEdit && <Notice>{t("game.display.viewOnly")}</Notice>}
               <NativeSelect
                 label={t("game.display.theme")}
                 value={layout.theme ?? "green"}
@@ -939,8 +984,9 @@ export function GamePage() {
             : null
         }
         onClose={() => setConfirmReset(false)}
-        onConfirm={() => run(() => api.games.reset(game.id))}
+        onConfirm={() => run(() => api.games.reset(game.id, moveNo))}
       />
+      {isOwner && <ShareDialog game={game} isOpen={sharing} onClose={() => setSharing(false)} />}
     </main>
   );
 }

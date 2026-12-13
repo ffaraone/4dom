@@ -27,16 +27,16 @@ it as SVG/PNG.
 | Path                          | Contents                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
-| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `media.py` (file clean-up), `deps.py` (auth deps) |
-| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `Video`             |
+| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `shares.py` (sharing a game), `users.py` (user directory), `media.py` (file clean-up), `deps.py` (auth deps) |
+| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare`, `Video` |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `mp4.py` (reads an MP4's header) |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `mp4.py` (reads an MP4's header) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx` |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx` |
 | `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
@@ -67,8 +67,12 @@ it as SVG/PNG.
   (`THINKING_LEVELS`) and `schemas/game.py` (`Thinking`) and mirrored in `frontend/src/api/types.ts`.
   Change all three together. The letters are **never translated**; only their legend is.
 - Mutating a JSON column in place needs `flag_modified(game, "<col>")`, or assign a new list.
-- Authorization: non-admins only see their own games. `_get_owned` returns **404** (not 403)
-  for other people's games. Owner-only actions use the `CurrentOwner` dependency.
+- Authorization of games and videos goes through `core/access.py` only (`get_game`,
+  `get_video` with the level needed: `view`, `edit` or `owner`). A user sees their own games,
+  games shared with them (`game_shares`) and, as admin, everything. No access answers **404**
+  (not 403); too little access answers 403 (`games.read_only`, `games.owner_only`). Do not
+  check `owner_id` in routers. Account actions reserved to the bootstrap admin use the
+  `CurrentOwner` dependency.
 
 ## Commands
 

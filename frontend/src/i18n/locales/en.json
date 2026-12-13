@@ -10,7 +10,8 @@
     "save": "Save",
     "open": "Open",
     "actions": "Actions",
-    "showPassword": "Show or hide the password"
+    "showPassword": "Show or hide the password",
+    "done": "Done"
   },
   "nav": {
     "games": "Games",
@@ -63,7 +64,8 @@
       "players": "Players",
       "opens": "Opens",
       "moves": "Moves",
-      "updated": "Updated"
+      "updated": "Updated",
+      "owner": "Owner"
     },
     "subtitle": "The hands you have recorded. Open one to set it up, play it move by move, or replay it.",
     "new": "New game",
@@ -79,7 +81,20 @@
     "emptyHint": "Create your first game to start recording a hand.",
     "deleteTitle": "Delete game",
     "count_one": "{{count}} game",
-    "count_other": "{{count}} games"
+    "count_other": "{{count}} games",
+    "scopeLabel": "Which games",
+    "scope": {
+      "mine": "My games",
+      "shared": "Shared with me",
+      "all": "All games"
+    },
+    "emptyShared": "Nothing shared with you yet",
+    "emptySharedHint": "When someone shares a game with you, it appears here.",
+    "sharedWith_one": "Shared with {{count}} person",
+    "sharedWith_other": "Shared with {{count}} people",
+    "leave": "Leave",
+    "leaveTitle": "Leave this game?",
+    "confirmLeave": "“{{title}}” will no longer be shared with you. {{name}} can share it again."
   },
   "game": {
     "back": "Back to games",
@@ -175,7 +190,8 @@
       "export": "Export",
       "png": "PNG (3×)",
       "svg": "SVG",
-      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size."
+      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size.",
+      "viewOnly": "This game is shared with you read-only. Changes here are only for you and are not saved."
     },
     "replay": {
       "controls": "Replay controls",
@@ -326,10 +342,16 @@
         "discard": "Discard",
         "discardTitle": "Discard the recording?",
         "discardMessage": "It is not saved and cannot be recovered."
-      }
+      },
+      "viewOnlyHelp": "This game is shared with you read-only: the video can be downloaded to this device, not saved to the game."
     },
     "titleLabel": "Game title",
-    "tabsLabel": "Game panel"
+    "tabsLabel": "Game panel",
+    "ownedBy": {
+      "owner": "Owner: {{name}}",
+      "edit": "Shared by {{name}} · can edit",
+      "view": "Shared by {{name}} · view only"
+    }
   },
   "hand": {
     "playerName": "{{seat}} player name",
@@ -436,7 +458,10 @@
       "locked": "Reset the moves before changing the hands, the opening player or the rules.",
       "move_not_found": "This move does not exist.",
       "no_move_to_undo": "There is no move to undo.",
-      "not_found": "This game does not exist, or it is not yours."
+      "not_found": "This game does not exist, or it is not yours.",
+      "owner_only": "Only the game's owner can do this.",
+      "read_only": "This game is shared with you read-only.",
+      "stale": "Someone else changed this game. It has been reloaded: check the position and try again."
     },
     "users": {
       "cannot_delete_self": "You cannot delete your own account.",
@@ -468,7 +493,32 @@
       "not_found": "This video does not exist any more.",
       "not_mp4": "This file is not an MP4 video.",
       "quota_exceeded": "There is not enough space left: {{used_mb}} MB of {{quota_mb}} MB are used. Delete a video to make room.",
-      "too_large": "The video is larger than {{max_mb}} MB."
+      "too_large": "The video is larger than {{max_mb}} MB.",
+      "owner_only": "Only the person who saved this video, or the game's owner, can do this."
+    },
+    "shares": {
+      "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
+      "not_found": "This game is not shared with that person."
     }
+  },
+  "share": {
+    "button": "Share",
+    "title": "Share this game",
+    "description": "People you add see “{{title}}” in their Shared with me list.",
+    "searchLabel": "Add people",
+    "searchPlaceholder": "Search by name or username",
+    "permissionLabel": "Permission for new people",
+    "permissionFor": "Permission for {{name}}",
+    "permission": {
+      "view": "Can view",
+      "edit": "Can edit"
+    },
+    "results": "People found",
+    "noResults": "Nobody found.",
+    "add": "Add",
+    "sharedWith": "Shared with",
+    "nobody": "Not shared with anyone yet.",
+    "remove": "Stop sharing with {{name}}",
+    "username": "@{{username}}"
   }
 }
