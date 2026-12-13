@@ -34,6 +34,7 @@ import { ResultSummary } from "../components/ResultSummary";
 import { ShareDialog } from "../components/ShareDialog";
 import { PublicBadge } from "../components/ContentCards";
 import { PublishDialog } from "../components/PublishDialog";
+import { GameAbout } from "../components/GameAbout";
 import {
   DominoTable,
   PAIR_COLORS,
@@ -498,46 +499,49 @@ export function GamePage() {
       </header>
 
       <div className="game-body">
-        <section className="board card flex flex-col gap-3 p-3">
-          {tab === "replay" && studio && state ? (
-            <Suspense fallback={<p className="text-sm text-tertiary">{t("common.loading")}</p>}>
-              <CommentaryStudio
-                game={game}
+        <div className="flex min-w-0 flex-col gap-5">
+          <section className="board card flex flex-col gap-3 p-3">
+            {tab === "replay" && studio && state ? (
+              <Suspense fallback={<p className="text-sm text-tertiary">{t("common.loading")}</p>}>
+                <CommentaryStudio
+                  game={game}
+                  layout={layout}
+                  timeline={timeline}
+                  snaps={snaps}
+                  clock={clock}
+                  visibility={visible}
+                  reveal={reveal && showHands && !visible.every(Boolean)}
+                  onClose={closeStudio}
+                  onSaved={savedVideo}
+                  onBusy={setStudioBusy}
+                />
+              </Suspense>
+            ) : (
+              <DominoTable
+                ref={svgRef}
+                game={
+                  tab === "setup" && draft
+                    ? { ...game, hands: draft.hands, players: draft.players }
+                    : game
+                }
+                state={
+                  tab === "replay" ? replayState : tab === "setup" && moveNo === 0 ? null : state
+                }
                 layout={layout}
-                timeline={timeline}
-                snaps={snaps}
-                clock={clock}
-                visibility={visible}
-                reveal={reveal && showHands && !visible.every(Boolean)}
-                onClose={closeStudio}
-                onSaved={savedVideo}
-                onBusy={setStudioBusy}
+                visibility={visibility}
+                replay={overlay}
+                interactive={tab === "play" && state?.status === "playing"}
+                selected={selected}
+                onSelectTile={pickTile}
+                onPlay={(tile, end) => playWith({ tile, end })}
+                onToggleTurn={toggleTurn}
               />
-            </Suspense>
-          ) : (
-            <DominoTable
-              ref={svgRef}
-              game={
-                tab === "setup" && draft
-                  ? { ...game, hands: draft.hands, players: draft.players }
-                  : game
-              }
-              state={
-                tab === "replay" ? replayState : tab === "setup" && moveNo === 0 ? null : state
-              }
-              layout={layout}
-              visibility={visibility}
-              replay={overlay}
-              interactive={tab === "play" && state?.status === "playing"}
-              selected={selected}
-              onSelectTile={pickTile}
-              onPlay={(tile, end) => playWith({ tile, end })}
-              onToggleTurn={toggleTurn}
-            />
-          )}
-          {stateError && <Notice>{stateError}</Notice>}
-          {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
-        </section>
+            )}
+            {stateError && <Notice>{stateError}</Notice>}
+            {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
+          </section>
+          <GameAbout game={game} canEdit={canEdit} onSaved={apply} />
+        </div>
 
         <aside className="panel card overflow-hidden">
           <Tabs

@@ -30,8 +30,23 @@ class RulesIn(BaseModel):
     require_full_hands: bool = True
 
 
+DESCRIPTION_MAX = 10_000
+
+
+def _clean_description(value: str | None) -> str | None:
+    """Markdown, kept as written but trimmed at both ends; an empty one is none."""
+    if value is None:
+        return None
+    return value.strip() or None
+
+
+def _description():  # noqa: ANN201 - pydantic FieldInfo
+    return Field(default=None, max_length=DESCRIPTION_MAX, description="Markdown; null clears it")
+
+
 class GameCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    description: str | None = _description()
     players: list[str] = Field(
         default=["South", "East", "North", "West"], min_length=4, max_length=4
     )
@@ -39,6 +54,8 @@ class GameCreate(BaseModel):
     first_seat: int = Field(default=0, ge=0, le=3)
     rules: RulesIn = RulesIn()
     layout: dict[str, Any] = {}
+
+    _description = field_validator("description")(_clean_description)
 
     @field_validator("hands")
     @classmethod
@@ -53,6 +70,8 @@ class GameCreate(BaseModel):
 
 class GameUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
+    # owner and editors (F8.23)
+    description: str | None = _description()
     players: list[str] | None = Field(default=None, min_length=4, max_length=4)
     hands: list[list[TileIn]] | None = Field(default=None, min_length=4, max_length=4)
     first_seat: int | None = Field(default=None, ge=0, le=3)
@@ -60,6 +79,8 @@ class GameUpdate(BaseModel):
     layout: dict[str, Any] | None = None
     # publish or unpublish (F8.7); the owner's
     audience: Audience | None = None
+
+    _description = field_validator("description")(_clean_description)
 
     @field_validator("hands")
     @classmethod
@@ -113,6 +134,8 @@ class GameSummary(BaseModel):
 
     id: uuid.UUID
     title: str
+    # the description as plain text, cut short (core.markdown.excerpt)
+    excerpt: str | None = None
     players: list[str]
     first_seat: int
     move_count: int = 0
@@ -144,6 +167,7 @@ class GameOut(BaseModel):
     id: uuid.UUID
     owner_id: uuid.UUID
     title: str
+    description: str | None = None
     players: list[str]
     hands: list[list[list[int]]]
     first_seat: int

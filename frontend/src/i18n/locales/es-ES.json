@@ -356,7 +356,18 @@
       "view": "Compartida por {{name}} · solo lectura"
     },
     "copy": "Hacer una copia",
-    "copiedFrom": "Copia de «{{title}}»"
+    "copiedFrom": "Copia de «{{title}}»",
+    "about": {
+      "title": "Sobre esta partida",
+      "edit": "Editar",
+      "more": "Ver más",
+      "less": "Ver menos",
+      "empty": "Añade una descripción: qué enseña esta mano, en qué fijarse, quién la jugó.",
+      "editTitle": "Descripción",
+      "editDescription": "La lee todo el que puede ver esta partida. Puedes cambiarla cuando quieras.",
+      "label": "Descripción",
+      "placeholder": "¿Qué enseña esta mano?"
+    }
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
@@ -540,7 +551,9 @@
     "searchPlaceholder": "Busca por nombre o usuario",
     "empty": "Nadie coincide con «{{query}}».",
     "loadMore": "Mostrar más",
-    "back": "Personas"
+    "back": "Personas",
+    "anyCountry": "Cualquier país",
+    "emptyCountry": "Todavía no hay nadie de este país."
   },
   "profile": {
     "edit": "Editar perfil",
@@ -572,7 +585,12 @@
     "nothingMine": {
       "games": "Aún no has publicado ninguna partida. Abre una y elige Publicar.",
       "videos": "Aún no has publicado ningún vídeo. Publica uno desde el menú Vídeos de su partida."
-    }
+    },
+    "city": "Ciudad",
+    "cityPlaceholder": "Dónde juegas",
+    "country": "País",
+    "countryPlaceholder": "Escribe para buscar",
+    "placeHelp": "Tu ciudad y tu país aparecen en tu perfil para todos los usuarios. Los dos son opcionales."
   },
   "publish": {
     "button": "Publicar",
@@ -609,5 +627,29 @@
       "games": "Todavía no se ha publicado ninguna partida.",
       "videos": "Todavía no se ha publicado ningún vídeo."
     }
+  },
+  "country": {
+    "clear": "Quitar el país"
+  },
+  "markdown": {
+    "mode": "Escribir o ver",
+    "write": "Escribir",
+    "preview": "Vista previa",
+    "toolbar": "Formato",
+    "tools": {
+      "bold": "Negrita (Ctrl+B)",
+      "italic": "Cursiva (Ctrl+I)",
+      "heading": "Título",
+      "bulleted": "Lista con viñetas",
+      "numbered": "Lista numerada",
+      "quote": "Cita",
+      "link": "Enlace (Ctrl+K)"
+    },
+    "boldText": "texto en negrita",
+    "italicText": "texto en cursiva",
+    "linkText": "texto del enlace",
+    "nothing": "Todavía no hay nada que mostrar.",
+    "help": "Markdown: **negrita**, _cursiva_, # título, - lista, [enlace](https://…). Las imágenes no se muestran.",
+    "count": "{{count}}/{{max}}"
   }
 }

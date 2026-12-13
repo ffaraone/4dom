@@ -1,6 +1,8 @@
 """Profiles (F8.12–F8.16): name and bio, profile photos, the directory and profile pages."""
 
+import importlib.util
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -62,6 +64,8 @@ async def test_profile_page(admin_client, people):
         "username",
         "avatar_url",
         "bio",
+        "city",
+        "country",
         "created_at",
         "published_games",
         "published_videos",
@@ -166,3 +170,46 @@ async def test_people_need_login(client):
     assert (await client.get("/api/users")).status_code == 401
     r = await client.put("/api/auth/me/avatar", files={"file": ("a.jpg", picture(), "image/jpeg")})
     assert r.status_code == 401
+
+
+async def test_city_and_country(admin_client, people):
+    r = await admin_client.patch("/api/auth/me", json={"city": "  San   Juan ", "country": "pr"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["city"], r.json()["country"]) == ("San Juan", "PR")
+    for bad in ("XX", "PRI", "12"):
+        r = await admin_client.patch("/api/auth/me", json={"country": bad})
+        assert r.status_code == 422, bad
+    r = await admin_client.patch("/api/auth/me", json={"city": "x" * 101})
+    assert r.status_code == 422
+
+    # everyone sees it, on the profile and in the directory, which filters by country
+    await login(admin_client, "editor")
+    await admin_client.patch("/api/auth/me", json={"city": "Madrid", "country": "ES"})
+    await login(admin_client, "viewer")
+    profile = (await admin_client.get(f"/api/users/{people['owner']}")).json()
+    assert (profile["city"], profile["country"]) == ("San Juan", "PR")
+    r = await admin_client.get("/api/users", params={"country": "es"})
+    assert [u["name"] for u in r.json()] == ["Edu Editor"]
+    assert r.json()[0]["city"] == "Madrid"
+    assert (await admin_client.get("/api/users", params={"country": "ESP"})).status_code == 422
+
+    # empty values clear them
+    await login(admin_client, "owner")
+    r = await admin_client.patch("/api/auth/me", json={"city": " ", "country": ""})
+    assert (r.json()["city"], r.json()["country"]) == (None, None)
+    r = await admin_client.patch("/api/auth/me", json={"city": "Ponce", "country": "PR"})
+    r = await admin_client.patch("/api/auth/me", json={"city": None, "country": None})
+    assert (r.json()["city"], r.json()["country"]) == (None, None)
+
+
+def test_frontend_countries_are_up_to_date():
+    script = Path(__file__).resolve().parents[1] / "scripts" / "export_countries.py"
+    spec = importlib.util.spec_from_file_location("export_countries", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    if not module.TARGET.exists():  # the backend alone, without the frontend checkout
+        return
+    assert module.TARGET.read_text(encoding="utf-8") == module.render(), (
+        "run `uv run python scripts/export_countries.py`"
+    )

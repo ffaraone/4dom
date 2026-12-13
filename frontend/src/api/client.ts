@@ -129,6 +129,8 @@ export const api = {
       video?: VideoSettings | null;
       name?: string;
       bio?: string | null;
+      city?: string | null;
+      country?: string | null;
     }) => request<User>("/auth/me", { method: "PATCH", body: json(data) }),
     /** A new profile photo (JPEG, PNG or WebP); the server crops and re-encodes it. */
     uploadAvatar: (photo: Blob) => {
@@ -167,6 +169,8 @@ export const api = {
       id: string,
       data: Partial<{
         title: string;
+        /** Markdown; owner and editors */
+        description: string | null;
         players: string[];
         hands: Tile[][];
         first_seat: number;
@@ -227,9 +231,12 @@ export const api = {
       request<Video[]>(`/explore/videos?${query({ q: q || undefined, owner, limit, offset })}`),
   },
   users: {
-    /** Active users by name; `q` matches name or username, ignoring case and accents. */
-    search: (q = "", limit = 20, offset = 0) =>
-      request<UserSummary[]>(`/users?${query({ q: q || undefined, limit, offset })}`),
+    /**
+     * Active users by name; `q` matches name or username, ignoring case and accents;
+     * `country` keeps one country's.
+     */
+    search: (q = "", limit = 20, offset = 0, country?: string) =>
+      request<UserSummary[]>(`/users?${query({ q: q || undefined, country, limit, offset })}`),
     get: (id: string) => request<UserProfile>(`/users/${id}`),
   },
   videos: {

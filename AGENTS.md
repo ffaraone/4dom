@@ -30,19 +30,19 @@ it as SVG/PNG.
 | `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
 | `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare`, `Video`; `Audience` (`private`/`public`, `audience.py`) |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `mp4.py` (reads an MP4's header) |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `mp4.py` (reads an MP4's header) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `PeoplePage`, `ProfilePage`, `ExplorePage` (also the published lists of a profile), `VideoPage`, `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PublishDialog.tsx` |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PublishDialog.tsx`, `CountryFlag.tsx` + `CountrySelect.tsx`, `GameAbout.tsx` (a game's description) with `MarkdownEditor.tsx` and `MarkdownView.tsx` (loaded on demand; never renders raw HTML or images) |
 | `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
 | `frontend/src/domino/`        | `layout.ts` (line geometry, bends), `geometry.ts` (hands and labels on the table), `flight.ts` (a tile's path to the line), `describe.ts` (moves and results in words), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
 | `frontend/src/domino/video/`  | Video (F4): `plan.ts` (what each frame shows, pure), `live.ts` (the same for a live commentary: cards, pause mark, range, PIP place; pure), `compose.ts` (draws frames on a canvas), `exportVideo.ts` (MP4 through WebCodecs + Mediabunny, loaded on demand), `recordCommentary.ts` (canvas + microphone to MP4), `poster.ts` (a saved video's picture), `capabilities.ts`, `settings.ts` |
-| `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` |
+| `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` and `countries.json`, `countries.ts` (names from `Intl`) |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
 | `specs/`                      | product specs: `feature-requirements.md` (planned features F1–F7, IDs used in issues), `design/` (one design doc per feature, e.g. `F1-i18n.md`) |
@@ -111,6 +111,8 @@ hygiene).
   `uv run python scripts/export_error_codes.py` and add `errors.<code>` to **every** locale
   (`test_errors.py` and `catalogue.test.ts` fail otherwise). Params carry data (seat numbers,
   tiles as lists), never English words.
+  The profile countries live in `core/countries.py`; after changing them run
+  `uv run python scripts/export_countries.py` (`test_profiles.py` checks the copy).
 - **TypeScript**: strict `tsc`, prettier (`frontend/.prettierrc`, with the Tailwind class
   sorter), function components and hooks.
 - **UI kit**: [Untitled UI React](https://www.untitledui.com/react) (MIT, built on React Aria

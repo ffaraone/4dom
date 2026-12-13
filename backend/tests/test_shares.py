@@ -225,7 +225,15 @@ async def test_user_directory(admin_client, people):
     assert r.status_code == 200
     names = [u["name"] for u in r.json()]
     assert names == sorted(names) and "Olga Owner" in names
-    assert set(r.json()[0]) == {"id", "name", "username", "avatar_url", "bio"}
+    assert set(r.json()[0]) == {
+        "id",
+        "name",
+        "username",
+        "avatar_url",
+        "bio",
+        "city",
+        "country",
+    }
 
     # accents and case do not matter; every word must match
     r = await admin_client.get("/api/users", params={"q": "JOSE"})

@@ -7,10 +7,11 @@ import { Input } from "@/components/base/input/input";
 import { Slider } from "@/components/base/slider/slider";
 import { type Crop, MAX_ZOOM, MIN_ZOOM, dragCrop, initialCrop, sourceSquare } from "@/utils/crop";
 import { api } from "../api/client";
-import { BIO_MAX, type User } from "../api/types";
+import { BIO_MAX, CITY_MAX, type User } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { UiError } from "../i18n/errors";
 import { AppModal } from "./AppModal";
+import { CountrySelect } from "./CountrySelect";
 import { UserAvatar } from "./UserAvatar";
 
 /** The side of the photo sent to the server, which makes its own 512 px copy. */
@@ -115,6 +116,8 @@ export function EditProfileDialog({ isOpen, onClose }: { isOpen: boolean; onClos
   const { user, updated } = useAuth();
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [city, setCity] = useState("");
+  const [country, setCountry] = useState<string | null>(null);
   /** a new picture to crop and upload */
   const [picked, setPicked] = useState<Picked | null>(null);
   const [crop, setCrop] = useState<Crop>({ cx: 0, cy: 0, zoom: 1 });
@@ -128,6 +131,8 @@ export function EditProfileDialog({ isOpen, onClose }: { isOpen: boolean; onClos
     if (!isOpen || !user) return;
     setName(user.name);
     setBio(user.bio ?? "");
+    setCity(user.city ?? "");
+    setCountry(user.country);
     setPicked(null);
     setRemovePhoto(false);
     setError(null);
@@ -167,7 +172,12 @@ export function EditProfileDialog({ isOpen, onClose }: { isOpen: boolean; onClos
       let next: User = user;
       if (picked) next = await api.auth.uploadAvatar(await cropToBlob(picked.image, crop));
       else if (removePhoto && user.avatar_url) next = await api.auth.deleteAvatar();
-      next = await api.auth.updateMe({ name: name.trim(), bio: bio.trim() || null });
+      next = await api.auth.updateMe({
+        name: name.trim(),
+        bio: bio.trim() || null,
+        city: city.trim() || null,
+        country,
+      });
       updated(next);
       onClose();
     } catch (e) {
@@ -250,6 +260,22 @@ export function EditProfileDialog({ isOpen, onClose }: { isOpen: boolean; onClos
           {t("profile.bioCount", { count: bio.length, max: BIO_MAX })}
         </span>
       </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label={t("profile.city")}
+          value={city}
+          onChange={setCity}
+          maxLength={CITY_MAX}
+          placeholder={t("profile.cityPlaceholder")}
+        />
+        <CountrySelect
+          label={t("profile.country")}
+          value={country}
+          onChange={setCountry}
+          placeholder={t("profile.countryPlaceholder")}
+        />
+      </div>
+      <p className="-mt-2 text-xs text-tertiary">{t("profile.placeHelp")}</p>
     </AppModal>
   );
 }

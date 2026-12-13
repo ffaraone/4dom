@@ -8,6 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { api } from "../api/client";
 import type { UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { Place } from "../components/CountryFlag";
 import { EditProfileDialog } from "../components/EditProfileDialog";
 import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
@@ -36,7 +37,14 @@ export function ProfilePage() {
   // your own profile follows your edits at once
   const shown =
     isMe && profile && user
-      ? { ...profile, name: user.name, bio: user.bio, avatar_url: user.avatar_url }
+      ? {
+          ...profile,
+          name: user.name,
+          bio: user.bio,
+          avatar_url: user.avatar_url,
+          city: user.city,
+          country: user.country,
+        }
       : profile;
 
   return (
@@ -62,6 +70,11 @@ export function ProfilePage() {
                     {t("share.username", { username: shown.username })}
                   </p>
                 )}
+                <Place
+                  city={shown.city}
+                  country={shown.country}
+                  className="mt-1 text-md text-secondary"
+                />
               </div>
               {isMe && (
                 <Button color="secondary" iconLeading={UserPen} onPress={() => setEditing(true)}>

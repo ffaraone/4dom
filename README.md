@@ -205,12 +205,12 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/auth/login              | e-mail or username + password (sets the cookie) |
 | GET              | /api/auth/{provider}/login   | start a Google/GitHub login                     |
 | GET              | /api/auth/me                 | current user                                    |
-| PATCH            | /api/auth/me                 | change your own settings and profile: `{language, replay, video, name, bio}` |
+| PATCH            | /api/auth/me                 | change your own settings and profile: `{language, replay, video, name, bio, city, country}` (`country`: ISO 3166-1 alpha-2) |
 | PUT/DELETE       | /api/auth/me/avatar          | a new profile photo (multipart `file`: JPEG, PNG or WebP; stored as a 512 px WebP) / remove it |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list (`?scope=mine\|shared\|all`, `all` for admins) / create games |
-| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update (owner for `title` and `audience: private\|public`) / delete |
+| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update (owner for `title` and `audience: private\|public`; owner and editors for `description`, Markdown) / delete |
 | POST             | /api/games/{id}/copy         | a private copy of a public game, or of one you may edit |
 | POST             | /api/games/{id}/moves        | play `{tile, end, thinking}` or pass `{thinking}` |
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
@@ -224,8 +224,8 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET              | /api/explore/videos          | published videos, the same                      |
 | GET              | /api/games/{id}/shares       | who the game is shared with (owner)             |
 | PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit}` or unshare (owner); a user removes their own share to leave |
-| GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `limit`, `offset` |
-| GET              | /api/users/{id}              | a profile: name, username, bio, photo URL, member since, published games and videos |
+| GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `country`, `limit`, `offset` |
+| GET              | /api/users/{id}              | a profile: name, username, bio, city, country, photo URL, member since, published games and videos |
 | GET              | /api/users/{id}/avatar       | the profile photo (WebP; its URL changes with every new photo) |
 
 Moves take `auto_pass: true` to pass at once for every following player who holds no tile that

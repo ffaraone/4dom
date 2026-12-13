@@ -53,12 +53,15 @@ async def list_users(
     db: DB,
     _user: CurrentUser,
     q: Annotated[str, Query(max_length=100)] = "",
+    country: Annotated[str | None, Query(pattern=r"^[A-Za-z]{2}$")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[UserSummary]:
     """Active users sorted by name; ``q`` matches the name or the username, ignoring case
-    and accents."""
+    and accents; ``country`` keeps the users of one country (F8.22)."""
     query = select(User).where(User.is_active.is_(True))
+    if country:
+        query = query.where(User.country == country.upper())
     for word in fold(q).split():
         query = query.where(User.name_search.contains(word, autoescape=True))
     query = query.order_by(User.name, User.id).limit(limit).offset(offset)
