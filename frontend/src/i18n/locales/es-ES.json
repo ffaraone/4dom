@@ -26,7 +26,8 @@
       "system": "Sistema"
     },
     "people": "Personas",
-    "profile": "Mi perfil"
+    "profile": "Mi perfil",
+    "explore": "Explorar"
   },
   "seats": {
     "south": "Sur",
@@ -353,7 +354,9 @@
       "owner": "Propietario: {{name}}",
       "edit": "Compartida por {{name}} · puedes editar",
       "view": "Compartida por {{name}} · solo lectura"
-    }
+    },
+    "copy": "Hacer una copia",
+    "copiedFrom": "Copia de «{{title}}»"
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
@@ -462,7 +465,7 @@
       "no_move_to_undo": "No hay ninguna jugada que deshacer.",
       "not_found": "Esta partida no existe o no es tuya.",
       "owner_only": "Solo el propietario de la partida puede hacer esto.",
-      "read_only": "Esta partida está compartida contigo en solo lectura.",
+      "read_only": "Solo puedes ver esta partida.",
       "stale": "Otra persona ha cambiado esta partida. Se ha vuelto a cargar: revisa la posición e inténtalo de nuevo."
     },
     "users": {
@@ -496,7 +499,9 @@
       "not_mp4": "Este archivo no es un vídeo MP4.",
       "quota_exceeded": "No queda espacio suficiente: se usan {{used_mb}} MB de {{quota_mb}} MB. Elimina un vídeo para hacer sitio.",
       "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
-      "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto."
+      "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto.",
+      "not_yours": "Solo quien guardó este vídeo puede hacer esto.",
+      "poster_invalid": "No se pudo leer la imagen del vídeo."
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
@@ -555,6 +560,54 @@
     "bioCount": "{{count}}/{{max}}",
     "noBio": "Todavía no hay biografía.",
     "noBioMine": "Todavía no has escrito tu biografía.",
-    "memberSince": "Miembro desde el {{date}}"
+    "memberSince": "Miembro desde el {{date}}",
+    "games_one": "{{count}} partida",
+    "games_other": "{{count}} partidas",
+    "videos_one": "{{count}} vídeo",
+    "videos_other": "{{count}} vídeos",
+    "nothing": {
+      "games": "No hay partidas publicadas.",
+      "videos": "No hay vídeos publicados."
+    },
+    "nothingMine": {
+      "games": "Aún no has publicado ninguna partida. Abre una y elige Publicar.",
+      "videos": "Aún no has publicado ningún vídeo. Publica uno desde el menú Vídeos de su partida."
+    }
+  },
+  "publish": {
+    "button": "Publicar",
+    "title": "Publicar",
+    "description": "Elige quién puede ver esta partida y los vídeos que guardaste de ella.",
+    "gameLabel": "Quién puede ver esta partida",
+    "private": "Privada",
+    "privateHint": "Solo tú, las personas con quienes la compartiste y los administradores.",
+    "public": "Pública",
+    "publicHint": "Todos los usuarios pueden encontrarla en Explorar y verla. Nadie más puede cambiarla.",
+    "unfinished": "Esta mano aún no ha terminado: todos verán las jugadas hechas y cada nueva cuando la añadas.",
+    "videos": "Tus vídeos de esta partida",
+    "videosHelp": "Publicar la partida no publica sus vídeos: marca los que todos pueden ver.",
+    "publish": "Publicar",
+    "unpublish": "Hacer privado"
+  },
+  "videoPage": {
+    "open": "Abrir la página del vídeo",
+    "meta": "{{date}} · {{length}}",
+    "game": "Partida: {{title}}"
+  },
+  "explore": {
+    "title": "Explorar",
+    "subtitle": "Partidas y vídeos publicados por los jugadores, los más recientes primero.",
+    "kindLabel": "Qué mostrar",
+    "kinds": {
+      "games": "Partidas",
+      "videos": "Vídeos"
+    },
+    "searchLabel": "Buscar por título",
+    "searchPlaceholder": "Buscar por título",
+    "noMatch": "Nada coincide con «{{query}}».",
+    "empty": {
+      "games": "Todavía no se ha publicado ninguna partida.",
+      "videos": "Todavía no se ha publicado ningún vídeo."
+    }
   }
 }

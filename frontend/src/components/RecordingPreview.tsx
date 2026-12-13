@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { api } from "../api/client";
+import { savePoster } from "../domino/video/poster";
 import type { Game, Language, Orientation } from "../api/types";
 import { download } from "../domino/export";
 import { useFormat } from "../i18n/format";
@@ -72,7 +73,7 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
     setProgress(0);
     setError(null);
     try {
-      await api.videos.upload(
+      const saved = await api.videos.upload(
         game.id,
         {
           kind: "commentary",
@@ -86,6 +87,8 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
         setProgress,
         controller.signal,
       );
+      // a still for the cards of Explore and profiles (F8.11)
+      await savePoster(saved.id, shown.blob);
       setStage("saved");
       onSaved();
     } catch (e) {

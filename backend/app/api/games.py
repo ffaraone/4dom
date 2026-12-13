@@ -1,21 +1,38 @@
 import uuid
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files, take_game_videos
-from app.core.access import Access, games_shared_with, get_game, is_admin, share_access
+from app.core.access import (
+    Access,
+    game_access,
+    games_shared_with,
+    get_game,
+    is_admin,
+    share_access,
+)
 from app.core.errors import ApiError, domino_error
 from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
+from app.models.audience import Audience
 from app.models.game import Game
 from app.models.share import GameShare
 from app.models.user import User
-from app.schemas.game import GameCreate, GameOut, GameSummary, GameUpdate, MoveIn, MoveUpdate
+from app.schemas.game import (
+    GameCreate,
+    GameOut,
+    GameRef,
+    GameSummary,
+    GameUpdate,
+    MoveIn,
+    MoveUpdate,
+)
 from app.schemas.user import UserCard
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -38,10 +55,20 @@ async def _owner_card(db: AsyncSession, game: Game) -> UserCard | None:
     return None if owner is None else UserCard.model_validate(owner)
 
 
-async def to_out(db: AsyncSession, game: Game, access: Access) -> GameOut:
+async def _copied_from(db: AsyncSession, user: User, game: Game) -> GameRef | None:
+    if game.copied_from_id is None:
+        return None
+    original = await db.get(Game, game.copied_from_id)
+    if original is None or await game_access(db, user, original) is None:
+        return None
+    return GameRef.model_validate(original)
+
+
+async def to_out(db: AsyncSession, game: Game, access: Access, user: User) -> GameOut:
     out = GameOut.model_validate(game)
     out.access = access.name  # type: ignore[assignment]
     out.owner = await _owner_card(db, game)
+    out.copied_from = await _copied_from(db, user, game)
     rules = _rules(game)
     try:
         out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), rules), rules)
@@ -92,7 +119,14 @@ async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[G
         if scope == "mine":
             query = query.where(Game.owner_id == user.id)
         rows = [(g, Access.owner) for g in (await db.execute(query)).scalars().all()]
+    return await summaries(db, rows)
 
+
+async def summaries(
+    db: AsyncSession, rows: list[tuple[Game, Access]], *, with_state: bool = False
+) -> list[GameSummary]:
+    """Game list rows, with owners and share counts. ``with_state`` adds how the hand stands
+    (a replay per game: for short pages such as Explore)."""
     owner_ids = {g.owner_id for g, _ in rows}
     owners = {}
     if owner_ids:
@@ -115,6 +149,13 @@ async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[G
         summary.access = access.name  # type: ignore[assignment]
         summary.owner = owners.get(g.owner_id)
         summary.shared_count = counts.get(g.id, 0)
+        if with_state:
+            try:
+                state = replay(_hands(g), g.first_seat, _moves(g), _rules(g))
+                summary.status = state.status
+                summary.result = state_to_dict(state, _rules(g))["result"]
+            except DominoError:
+                summary.status = None
         out.append(summary)
     return out
 
@@ -134,13 +175,13 @@ async def create_game(payload: GameCreate, db: DB, user: CurrentUser) -> GameOut
     db.add(game)
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, Access.owner)
+    return await to_out(db, game, Access.owner, user)
 
 
 @router.get("/{game_id}", response_model=GameOut)
 async def read_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
     game, access = await get_game(db, user, game_id, Access.view)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)
 
 
 @router.patch("/{game_id}", response_model=GameOut)
@@ -148,8 +189,10 @@ async def update_game(
     game_id: uuid.UUID, payload: GameUpdate, db: DB, user: CurrentUser
 ) -> GameOut:
     game, access = await get_game(db, user, game_id, Access.edit)
-    # renaming is the owner's; editors change everything else (F8.3)
-    if payload.title is not None and payload.title != game.title and access < Access.owner:
+    # renaming and publishing are the owner's; editors change everything else (F8.3)
+    renames = payload.title is not None and payload.title != game.title
+    publishes = payload.audience is not None and payload.audience != game.audience
+    if (renames or publishes) and access < Access.owner:
         raise ApiError(
             status.HTTP_403_FORBIDDEN, "games.owner_only", "only the game's owner can do this"
         )
@@ -173,9 +216,13 @@ async def update_game(
         game.rules = payload.rules.model_dump()
     if payload.layout is not None:
         game.layout = payload.layout
+    if payload.audience is not None:
+        game.audience = payload.audience
+        if payload.audience == Audience.public and game.published_at is None:
+            game.published_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)
 
 
 @router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -184,9 +231,34 @@ async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
     keys = await take_game_videos(db, game.id)
     # the database cascades too; this also covers SQLite, which does not by default
     await db.execute(delete(GameShare).where(GameShare.game_id == game.id))
+    await db.execute(update(Game).where(Game.copied_from_id == game.id).values(copied_from_id=None))
     await db.delete(game)
     await db.commit()
     delete_files(keys)
+
+
+@router.post("/{game_id}/copy", response_model=GameOut, status_code=status.HTTP_201_CREATED)
+async def copy_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    """A private copy for the caller (F8.17): setup, moves and display, not videos or shares.
+    For a published game, or one the caller may edit; a read-only share is not enough."""
+    game, access = await get_game(db, user, game_id, Access.view)
+    if access < Access.edit and game.audience != Audience.public:
+        raise ApiError(status.HTTP_403_FORBIDDEN, "games.read_only", "you can only view this game")
+    copy = Game(
+        owner_id=user.id,
+        title=game.title,
+        players=list(game.players),
+        hands=[list(h) for h in game.hands],
+        first_seat=game.first_seat,
+        rules=dict(game.rules),
+        moves=[dict(m) for m in game.moves],
+        layout=dict(game.layout),
+        copied_from_id=game.id,
+    )
+    db.add(copy)
+    await db.commit()
+    await db.refresh(copy)
+    return await to_out(db, copy, Access.owner, user)
 
 
 @router.post("/{game_id}/moves", response_model=GameOut)
@@ -220,7 +292,7 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)
 
 
 @router.patch("/{game_id}/moves/{index}", response_model=GameOut)
@@ -244,7 +316,7 @@ async def update_move(
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)
 
 
 @router.delete("/{game_id}/moves/last", response_model=GameOut)
@@ -274,7 +346,7 @@ async def undo_move(
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)
 
 
 @router.post("/{game_id}/moves/reset", response_model=GameOut)
@@ -287,4 +359,4 @@ async def reset_moves(
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return await to_out(db, game, access)
+    return await to_out(db, game, access, user)

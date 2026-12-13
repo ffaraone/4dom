@@ -56,7 +56,16 @@ async def test_profile_page(admin_client, people):
     assert r.status_code == 200
     body = r.json()
     assert body["name"] == "Olga Owner" and body["bio"] == "Teacher"
-    assert set(body) == {"id", "name", "username", "avatar_url", "bio", "created_at"}
+    assert set(body) == {
+        "id",
+        "name",
+        "username",
+        "avatar_url",
+        "bio",
+        "created_at",
+        "published_games",
+        "published_videos",
+    }
     assert (await admin_client.get(f"/api/users/{people['game']}")).status_code == 404
 
     # an inactive account is gone for users, still there for admins

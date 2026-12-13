@@ -1,8 +1,9 @@
-/** A user's profile (F8.15): photo, name and bio. Published games and videos come with F8 PR 3. */
+/** A user's profile (F8.15): photo, name, bio and what they published (F8.16). */
 import { ArrowLeft, UserPen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
+import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { api } from "../api/client";
 import type { UserProfile } from "../api/types";
@@ -12,6 +13,7 @@ import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
 import { UserAvatar } from "../components/UserAvatar";
 import { errorMessage } from "../i18n/errors";
+import { type ContentKind, PublishedList } from "./ExplorePage";
 import { useFormat } from "../i18n/format";
 
 export function ProfilePage() {
@@ -22,6 +24,7 @@ export function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState<ContentKind>("games");
   const isMe = user?.id === id;
 
   useEffect(() => {
@@ -77,6 +80,32 @@ export function ProfilePage() {
               {t("profile.memberSince", { date: fmt.date(shown.created_at) })}
             </p>
           </div>
+        </section>
+      )}
+      {shown && (
+        <section className="flex flex-col gap-4">
+          <ButtonGroup
+            size="sm"
+            aria-label={t("explore.kindLabel")}
+            disallowEmptySelection
+            selectedKeys={[kind]}
+            onSelectionChange={(keys) => {
+              const [next] = [...keys];
+              if (next) setKind(next as ContentKind);
+            }}
+          >
+            <ButtonGroupItem id="games">
+              {t("profile.games", { count: shown.published_games })}
+            </ButtonGroupItem>
+            <ButtonGroupItem id="videos">
+              {t("profile.videos", { count: shown.published_videos })}
+            </ButtonGroupItem>
+          </ButtonGroup>
+          <PublishedList
+            kind={kind}
+            owner={id}
+            empty={isMe ? t(`profile.nothingMine.${kind}`) : t(`profile.nothing.${kind}`)}
+          />
         </section>
       )}
       {isMe && <EditProfileDialog isOpen={editing} onClose={() => setEditing(false)} />}

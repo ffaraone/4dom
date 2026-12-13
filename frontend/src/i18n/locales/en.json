@@ -26,7 +26,8 @@
       "system": "System"
     },
     "people": "People",
-    "profile": "My profile"
+    "profile": "My profile",
+    "explore": "Explore"
   },
   "seats": {
     "south": "South",
@@ -353,7 +354,9 @@
       "owner": "Owner: {{name}}",
       "edit": "Shared by {{name}} · can edit",
       "view": "Shared by {{name}} · view only"
-    }
+    },
+    "copy": "Make a copy",
+    "copiedFrom": "Copied from “{{title}}”"
   },
   "hand": {
     "playerName": "{{seat}} player name",
@@ -462,7 +465,7 @@
       "no_move_to_undo": "There is no move to undo.",
       "not_found": "This game does not exist, or it is not yours.",
       "owner_only": "Only the game's owner can do this.",
-      "read_only": "This game is shared with you read-only.",
+      "read_only": "You can only view this game.",
       "stale": "Someone else changed this game. It has been reloaded: check the position and try again."
     },
     "users": {
@@ -496,7 +499,9 @@
       "not_mp4": "This file is not an MP4 video.",
       "quota_exceeded": "There is not enough space left: {{used_mb}} MB of {{quota_mb}} MB are used. Delete a video to make room.",
       "too_large": "The video is larger than {{max_mb}} MB.",
-      "owner_only": "Only the person who saved this video, or the game's owner, can do this."
+      "owner_only": "Only the person who saved this video, or the game's owner, can do this.",
+      "not_yours": "Only the person who saved this video can do this.",
+      "poster_invalid": "The video's picture could not be read."
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
@@ -555,6 +560,54 @@
     "bioCount": "{{count}}/{{max}}",
     "noBio": "No bio yet.",
     "noBioMine": "You have not written a bio yet.",
-    "memberSince": "Member since {{date}}"
+    "memberSince": "Member since {{date}}",
+    "games_one": "{{count}} game",
+    "games_other": "{{count}} games",
+    "videos_one": "{{count}} video",
+    "videos_other": "{{count}} videos",
+    "nothing": {
+      "games": "No published games.",
+      "videos": "No published videos."
+    },
+    "nothingMine": {
+      "games": "You have not published a game yet. Open one and choose Publish.",
+      "videos": "You have not published a video yet. Publish one from the Videos menu of its game."
+    }
+  },
+  "publish": {
+    "button": "Publish",
+    "title": "Publish",
+    "description": "Choose who can see this game and the videos you saved of it.",
+    "gameLabel": "Who can see this game",
+    "private": "Private",
+    "privateHint": "Only you, the people you shared it with and the admins.",
+    "public": "Public",
+    "publicHint": "Every user can find it in Explore and watch it. Nobody else can change it.",
+    "unfinished": "This hand is not finished yet: everyone will see the moves so far, and each new one as you add it.",
+    "videos": "Your videos of this game",
+    "videosHelp": "Publishing the game does not publish its videos: tick the ones everyone may watch.",
+    "publish": "Publish",
+    "unpublish": "Make private"
+  },
+  "videoPage": {
+    "open": "Open video page",
+    "meta": "{{date}} · {{length}}",
+    "game": "Game: {{title}}"
+  },
+  "explore": {
+    "title": "Explore",
+    "subtitle": "Games and videos published by the players, newest first.",
+    "kindLabel": "What to show",
+    "kinds": {
+      "games": "Games",
+      "videos": "Videos"
+    },
+    "searchLabel": "Search by title",
+    "searchPlaceholder": "Search by title",
+    "noMatch": "Nothing matches “{{query}}”.",
+    "empty": {
+      "games": "No game has been published yet.",
+      "videos": "No video has been published yet."
+    }
   }
 }

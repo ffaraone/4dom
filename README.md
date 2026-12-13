@@ -210,18 +210,22 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list (`?scope=mine\|shared\|all`, `all` for admins) / create games |
-| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update / delete     |
+| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update (owner for `title` and `audience: private\|public`) / delete |
+| POST             | /api/games/{id}/copy         | a private copy of a public game, or of one you may edit |
 | POST             | /api/games/{id}/moves        | play `{tile, end, thinking}` or pass `{thinking}` |
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
 | DELETE           | /api/games/{id}/moves/last   | undo the last move (see `auto_pass` below)      |
 | POST             | /api/games/{id}/moves/reset  | remove all moves                                |
 | GET/POST         | /api/games/{id}/videos       | the game's saved videos and your space / save an MP4 (body: the file, metadata in the query) |
-| GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it / delete it and its file  |
+| GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it or publish it (`{title, audience}`; publishing: whoever saved it) / delete it and its files |
 | GET              | /api/videos/{id}/file        | the MP4, with `Range` support; `?download=1` to save it |
+| GET/PUT          | /api/videos/{id}/poster      | the video's picture / set it (raw JPEG, PNG or WebP body; stored as a JPEG, 960 px wide at most) |
+| GET              | /api/explore/games           | published games, newest first: `?q=` (title), `owner`, `limit`, `offset` |
+| GET              | /api/explore/videos          | published videos, the same                      |
 | GET              | /api/games/{id}/shares       | who the game is shared with (owner)             |
 | PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit}` or unshare (owner); a user removes their own share to leave |
 | GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `limit`, `offset` |
-| GET              | /api/users/{id}              | a profile: name, username, bio, photo URL, member since |
+| GET              | /api/users/{id}              | a profile: name, username, bio, photo URL, member since, published games and videos |
 | GET              | /api/users/{id}/avatar       | the profile photo (WebP; its URL changes with every new photo) |
 
 Moves take `auto_pass: true` to pass at once for every following player who holds no tile that

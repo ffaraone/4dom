@@ -10,7 +10,7 @@ from app.core.security import hash_password
 from app.core.storage import get_storage
 from app.db import session
 from app.models.user import User, UserRole
-from app.models.video import Video, video_key
+from app.models.video import Video, video_keys
 
 cli = typer.Typer(help="4dom maintenance commands")
 
@@ -54,9 +54,9 @@ async def prune_media_files(dry_run: bool = False, min_age: float = 3600) -> lis
     kept, so an upload in progress is never touched."""
     storage = get_storage()
     async with session.SessionLocal() as db:
-        rows = (await db.execute(select(Video.owner_id, Video.id))).all()
+        videos = (await db.execute(select(Video))).scalars().all()
         avatars = (await db.execute(select(User.avatar_key))).scalars().all()
-    known = {video_key(owner_id, video_id) for owner_id, video_id in rows}
+    known = {key for video in videos for key in video_keys(video)}
     known |= {key for key in avatars if key}
     removed = []
     stored = [*storage.keys("videos"), *storage.keys("avatars")]

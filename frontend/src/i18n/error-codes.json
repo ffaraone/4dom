@@ -44,7 +44,9 @@
     "users.username_taken",
     "videos.not_found",
     "videos.not_mp4",
+    "videos.not_yours",
     "videos.owner_only",
+    "videos.poster_invalid",
     "videos.quota_exceeded",
     "videos.too_large"
   ],

@@ -2,9 +2,21 @@
  * The videos saved to a game (F4.13), on the Replay tab: play, download, rename, delete, and
  * the space the user has left. Works in every browser, even one that cannot make videos.
  */
-import { Download, Film, Mic, Pencil, Play, Trash2, Video as VideoIcon } from "lucide-react";
+import {
+  Download,
+  ExternalLink,
+  Film,
+  Globe,
+  GlobeLock,
+  Mic,
+  Pencil,
+  Play,
+  Trash2,
+  Video as VideoIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { Badge } from "@/components/base/badges/badges";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Input } from "@/components/base/input/input";
@@ -13,6 +25,7 @@ import type { Video, VideoList } from "../api/types";
 import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 import { AppModal, ConfirmDialog } from "./AppModal";
+import { PublicBadge } from "./ContentCards";
 import { formatLength } from "./VideoExportDialog";
 
 /** Save a file the server sends as an attachment, without leaving the page. */
@@ -56,6 +69,8 @@ export function SavedVideos({
   const { t } = useTranslation();
   const fmt = useFormat();
   const { list, error, reload } = useVideoList(gameId, version);
+  const navigate = useNavigate();
+  const [actionError, setActionError] = useState<unknown>(null);
   const [playing, setPlaying] = useState<Video | null>(null);
   const [renaming, setRenaming] = useState<Video | null>(null);
   const [deleting, setDeleting] = useState<Video | null>(null);
@@ -64,7 +79,13 @@ export function SavedVideos({
   if (!list) return <p className="text-xs text-tertiary">{t("common.loading")}</p>;
 
   const onAction = (video: Video, key: string | number) => {
-    if (key === "play") setPlaying(video);
+    if (key === "open") navigate(`/videos/${video.id}`);
+    else if (key === "publish" || key === "unpublish")
+      api.videos
+        .setAudience(video.id, key === "publish" ? "public" : "private")
+        .then(() => reload())
+        .catch(setActionError);
+    else if (key === "play") setPlaying(video);
     else if (key === "download") downloadUrl(api.videos.fileUrl(video.id, true));
     else if (key === "rename") setRenaming(video);
     else if (key === "delete") setDeleting(video);
@@ -106,6 +127,7 @@ export function SavedVideos({
                   </span>
                 </span>
               </button>
+              {v.audience === "public" && <PublicBadge />}
               <Badge type="pill-color" color={v.kind === "commentary" ? "brand" : "gray"} size="sm">
                 {t(`game.video.list.kind.${v.kind}`)}
               </Badge>
@@ -114,6 +136,17 @@ export function SavedVideos({
                 <Dropdown.Popover className="w-min">
                   <Dropdown.Menu aria-label={t("common.actions")} onAction={(k) => onAction(v, k)}>
                     <Dropdown.Item id="play" icon={Play} label={t("game.video.list.play")} />
+                    <Dropdown.Item id="open" icon={ExternalLink} label={t("videoPage.open")} />
+                    {v.can_publish &&
+                      (v.audience === "public" ? (
+                        <Dropdown.Item
+                          id="unpublish"
+                          icon={GlobeLock}
+                          label={t("publish.unpublish")}
+                        />
+                      ) : (
+                        <Dropdown.Item id="publish" icon={Globe} label={t("publish.publish")} />
+                      ))}
                     <Dropdown.Item id="download" icon={Download} label={t("game.video.download")} />
                     {v.access === "owner" && (
                       <Dropdown.Item
@@ -138,6 +171,9 @@ export function SavedVideos({
         </p>
       )}
 
+      {actionError ? (
+        <p className="text-xs text-error-primary">{errorMessage(actionError)}</p>
+      ) : null}
       <PlayerDialog video={playing} onClose={() => setPlaying(null)} />
       <RenameDialog
         video={renaming}

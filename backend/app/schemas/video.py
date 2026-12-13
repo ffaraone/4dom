@@ -5,7 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.i18n import Language
+from app.models.audience import Audience
 from app.models.video import VideoKind
+from app.schemas.game import GameRef
+from app.schemas.user import UserCard
 
 # the highest position a game can reach, generously (28 tiles plus passes)
 _MAX_POSITION = 400
@@ -32,9 +35,12 @@ class VideoMeta(BaseModel):
 
 
 class VideoUpdate(BaseModel):
+    """Rename, publish or unpublish (F8.8)."""
+
     model_config = ConfigDict(extra="forbid")
 
-    title: str = Field(min_length=1, max_length=200)
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    audience: Audience | None = None
 
 
 class VideoOut(BaseModel):
@@ -57,6 +63,15 @@ class VideoOut(BaseModel):
     created_at: datetime
     # what the caller may do: "owner" renames and deletes, "view" watches and downloads
     access: Literal["owner", "view"] = "owner"
+    # the caller may publish it: they saved it (or are an admin)
+    can_publish: bool = False
+    audience: Audience = Audience.private
+    published_at: datetime | None = None
+    has_poster: bool = False
+    poster_url: str | None = None
+    owner: UserCard | None = None
+    # its game, when the caller may open it (a public video of a private game: None)
+    game: GameRef | None = None
 
 
 class VideoList(BaseModel):

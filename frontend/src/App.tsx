@@ -1,4 +1,4 @@
-import { LayoutGrid, LogOut, ShieldCheck, UserRound, Users } from "lucide-react";
+import { Compass, LayoutGrid, LogOut, ShieldCheck, UserRound, Users } from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Button as AriaButton } from "react-aria-components";
@@ -23,8 +23,10 @@ import { AdminPage } from "./pages/AdminPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { LoginPage } from "./pages/LoginPage";
+import { ExplorePage } from "./pages/ExplorePage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { VideoPage } from "./pages/VideoPage";
 import { UserAvatar } from "./components/UserAvatar";
 
 function NavItem({
@@ -106,6 +108,7 @@ function Shell() {
             <Logo />
           </NavLink>
           <NavItem to="/" icon={LayoutGrid} label={t("nav.games")} />
+          <NavItem to="/explore" icon={Compass} label={t("nav.explore")} />
           <NavItem to="/people" icon={Users} label={t("nav.people")} />
           {user.role === "admin" && (
             <NavItem to="/admin" icon={ShieldCheck} label={t("nav.backoffice")} />
@@ -138,6 +141,8 @@ export default function App() {
                 <Route path="/" element={<GamesPage />} />
                 <Route path="/games/:id" element={<GamePage />} />
                 <Route path="/games/:id/:tab" element={<GamePage />} />
+                <Route path="/explore" element={<ExplorePage />} />
+                <Route path="/videos/:id" element={<VideoPage />} />
                 <Route path="/people" element={<PeoplePage />} />
                 <Route path="/people/:id" element={<ProfilePage />} />
                 <Route path="/admin" element={<AdminOnly />} />

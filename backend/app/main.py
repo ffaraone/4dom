@@ -4,7 +4,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api import admin, auth, games, shares, users, videos
+from app.api import admin, auth, explore, games, shares, users, videos
 from app.bootstrap import ensure_bootstrap_admin
 from app.core.config import get_settings
 from app.db.session import SessionLocal
@@ -49,6 +49,7 @@ api.include_router(shares.router)
 api.include_router(users.router)
 api.include_router(users.me_router)
 api.include_router(videos.router)
+api.include_router(explore.router)
 
 
 @api.get("/health", tags=["meta"])

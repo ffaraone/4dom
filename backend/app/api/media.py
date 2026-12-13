@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import get_storage
 from app.models.game import Game
-from app.models.video import Video, video_key
+from app.models.video import Video, video_keys
 
 
 def delete_files(keys: Iterable[str]) -> None:
@@ -23,7 +23,7 @@ def delete_files(keys: Iterable[str]) -> None:
 
 async def _take(db: AsyncSession, which) -> list[str]:  # noqa: ANN001 - a SQL condition
     videos = (await db.execute(select(Video).where(which))).scalars()
-    keys = [video_key(v.owner_id, v.id) for v in videos]
+    keys = [key for v in videos for key in video_keys(v)]
     # the database cascades too; deleting here also covers SQLite, which does not by default
     await db.execute(delete(Video).where(which))
     return keys

@@ -1,4 +1,5 @@
 import type {
+  Audience,
   Game,
   GameScope,
   GameSummary,
@@ -171,9 +172,13 @@ export const api = {
         first_seat: number;
         rules: Rules;
         layout: LayoutSettings;
+        /** publish or unpublish (the owner) */
+        audience: Audience;
       }>,
     ) => request<Game>(`/games/${id}`, { method: "PATCH", body: json(data) }),
     remove: (id: string) => request<void>(`/games/${id}`, { method: "DELETE" }),
+    /** A private copy of a published game, or of one you may edit (F8.17). */
+    copy: (id: string) => request<Game>(`/games/${id}/copy`, { method: "POST" }),
     play: (
       id: string,
       move: {
@@ -212,6 +217,15 @@ export const api = {
     remove: (gameId: string, userId: string) =>
       request<void>(`/games/${gameId}/shares/${userId}`, { method: "DELETE" }),
   },
+  /** Published games and videos, newest first (F8.9); `owner` narrows to one user's. */
+  explore: {
+    games: (q = "", owner?: string, limit = 24, offset = 0) =>
+      request<GameSummary[]>(
+        `/explore/games?${query({ q: q || undefined, owner, limit, offset })}`,
+      ),
+    videos: (q = "", owner?: string, limit = 24, offset = 0) =>
+      request<Video[]>(`/explore/videos?${query({ q: q || undefined, owner, limit, offset })}`),
+  },
   users: {
     /** Active users by name; `q` matches name or username, ignoring case and accents. */
     search: (q = "", limit = 20, offset = 0) =>
@@ -221,8 +235,19 @@ export const api = {
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),
     upload: uploadVideo,
+    get: (id: string) => request<Video>(`/videos/${id}`),
     rename: (id: string, title: string) =>
       request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ title }) }),
+    /** publish or unpublish: for whoever saved it, and admins */
+    setAudience: (id: string, audience: Audience) =>
+      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience }) }),
+    /** a still of the video for cards (JPEG) */
+    uploadPoster: (id: string, poster: Blob) =>
+      request<Video>(`/videos/${id}/poster`, {
+        method: "PUT",
+        body: poster,
+        headers: { "Content-Type": poster.type || "image/jpeg" },
+      }),
     remove: (id: string) => request<void>(`/videos/${id}`, { method: "DELETE" }),
     /** The file, for `<video src>`; with `download`, the browser saves it. */
     fileUrl: (id: string, download = false) =>

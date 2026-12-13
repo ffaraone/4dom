@@ -6,9 +6,12 @@ published game, later a paid channel) changes this module and nothing else.
 Levels are ordered: ``owner`` includes ``edit``, which includes ``view``.
 
 - Admins are ``owner`` of everything (F8.19).
-- A game's owner is ``owner``; a share gives ``view`` or ``edit`` (F8.1).
-- A video is ``owner`` for the user who saved it and for its game's owner; anyone else who
-  can see the game can watch its videos (``view``).
+- A game's owner is ``owner``; a share gives ``view`` or ``edit`` (F8.1). Those are *grants*.
+- A public game is ``view`` for everyone else (F8.7): publishing never grants ``edit``.
+- A video is ``owner`` for the user who saved it and for its game's owner; anyone with a
+  grant on the game can watch it (``view``). A public game does not open its private videos:
+  a video is seen without a grant only when it is public itself (F8.8).
+- Publishing a video is for the user who saved it (their face and voice) and admins.
 
 No access at all answers 404, as if the item did not exist; too little access answers 403.
 """
@@ -21,6 +24,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
+from app.models.audience import Audience
 from app.models.game import Game
 from app.models.share import GameShare, SharePermission
 from app.models.user import User, UserRole
@@ -30,7 +34,7 @@ from app.models.video import Video
 class Access(enum.IntEnum):
     view = 1
     edit = 2
-    owner = 3  # delete, rename, share (later: publish)
+    owner = 3  # delete, rename, share, publish
 
 
 _SHARE_ACCESS = {SharePermission.view: Access.view, SharePermission.edit: Access.edit}
@@ -40,12 +44,22 @@ def is_admin(user: User) -> bool:
     return user.role == UserRole.admin
 
 
-async def game_access(db: AsyncSession, user: User, game: Game) -> Access | None:
+async def _game_grant(db: AsyncSession, user: User, game: Game) -> Access | None:
+    """What the user holds on the game in their own right: ownership, admin or a share."""
     if is_admin(user) or game.owner_id == user.id:
         return Access.owner
     share = await db.get(GameShare, (game.id, user.id))
     if share is not None:
         return _SHARE_ACCESS[share.permission]
+    return None
+
+
+async def game_access(db: AsyncSession, user: User, game: Game) -> Access | None:
+    grant = await _game_grant(db, user, game)
+    if grant is not None:
+        return grant
+    if game.audience == Audience.public:
+        return Access.view
     return None
 
 
@@ -55,12 +69,24 @@ async def video_access(
     if is_admin(user) or video.owner_id == user.id:
         return Access.owner
     game = game or await db.get(Game, video.game_id)
-    if game is None:
-        return None
-    on_game = await game_access(db, user, game)
-    if on_game is None:
-        return None
-    return Access.owner if on_game == Access.owner else Access.view
+    grant = None if game is None else await _game_grant(db, user, game)
+    if grant is not None:
+        return Access.owner if grant == Access.owner else Access.view
+    if video.audience == Audience.public:
+        return Access.view
+    return None
+
+
+def may_publish_video(user: User, video: Video) -> bool:
+    return is_admin(user) or video.owner_id == user.id
+
+
+def public_games() -> Select:
+    return select(Game).where(Game.audience == Audience.public)
+
+
+def public_videos() -> Select:
+    return select(Video).where(Video.audience == Audience.public)
 
 
 def _not_found() -> ApiError:
@@ -69,9 +95,7 @@ def _not_found() -> ApiError:
 
 def _too_little(have: Access, need: Access) -> ApiError:
     if have == Access.view:
-        return ApiError(
-            status.HTTP_403_FORBIDDEN, "games.read_only", "this game is shared with you read-only"
-        )
+        return ApiError(status.HTTP_403_FORBIDDEN, "games.read_only", "you can only view this game")
     return ApiError(
         status.HTTP_403_FORBIDDEN, "games.owner_only", "only the game's owner can do this"
     )
