@@ -378,7 +378,11 @@ export function ReplayPanel({
             </p>
           )
         )}
-        <SavedVideos gameId={game.id} version={savedVersion + videosVersion} />
+        <SavedVideos
+          gameId={game.id}
+          version={savedVersion + videosVersion}
+          canSave={game.access !== "view"}
+        />
       </div>
 
       <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>

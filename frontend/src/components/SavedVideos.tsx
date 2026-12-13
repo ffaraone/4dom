@@ -43,7 +43,16 @@ export function useVideoList(gameId: string, version: number) {
   return { list, error, reload };
 }
 
-export function SavedVideos({ gameId, version }: { gameId: string; version: number }) {
+export function SavedVideos({
+  gameId,
+  version,
+  canSave = true,
+}: {
+  gameId: string;
+  version: number;
+  /** false on a game shared read-only: no quota to show */
+  canSave?: boolean;
+}) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const { list, error, reload } = useVideoList(gameId, version);
@@ -106,8 +115,16 @@ export function SavedVideos({ gameId, version }: { gameId: string; version: numb
                   <Dropdown.Menu aria-label={t("common.actions")} onAction={(k) => onAction(v, k)}>
                     <Dropdown.Item id="play" icon={Play} label={t("game.video.list.play")} />
                     <Dropdown.Item id="download" icon={Download} label={t("game.video.download")} />
-                    <Dropdown.Item id="rename" icon={Pencil} label={t("game.video.list.rename")} />
-                    <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
+                    {v.access === "owner" && (
+                      <Dropdown.Item
+                        id="rename"
+                        icon={Pencil}
+                        label={t("game.video.list.rename")}
+                      />
+                    )}
+                    {v.access === "owner" && (
+                      <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
+                    )}
                   </Dropdown.Menu>
                 </Dropdown.Popover>
               </Dropdown.Root>
@@ -115,9 +132,11 @@ export function SavedVideos({ gameId, version }: { gameId: string; version: numb
           ))}
         </ul>
       )}
-      <p className="text-xs text-tertiary">
-        {t("game.video.list.usage", { used: fmt.size(list.usage), quota: fmt.size(list.quota) })}
-      </p>
+      {canSave && (
+        <p className="text-xs text-tertiary">
+          {t("game.video.list.usage", { used: fmt.size(list.usage), quota: fmt.size(list.quota) })}
+        </p>
+      )}
 
       <PlayerDialog video={playing} onClose={() => setPlaying(null)} />
       <RenameDialog

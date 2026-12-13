@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -54,6 +55,8 @@ class VideoOut(BaseModel):
     range_to: int
     language: Language
     created_at: datetime
+    # what the caller may do: "owner" renames and deletes, "view" watches and downloads
+    access: Literal["owner", "view"] = "owner"
 
 
 class VideoList(BaseModel):

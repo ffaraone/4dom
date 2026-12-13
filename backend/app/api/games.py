@@ -1,17 +1,22 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, status
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files, take_game_videos
+from app.core.access import Access, games_shared_with, get_game, is_admin, share_access
 from app.core.errors import ApiError, domino_error
 from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.game import Game
-from app.models.user import UserRole
+from app.models.share import GameShare
+from app.models.user import User
 from app.schemas.game import GameCreate, GameOut, GameSummary, GameUpdate, MoveIn, MoveUpdate
+from app.schemas.user import UserCard
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -28,8 +33,15 @@ def _rules(game: Game) -> Rules:
     return Rules.from_dict(game.rules)
 
 
-def to_out(game: Game) -> GameOut:
+async def _owner_card(db: AsyncSession, game: Game) -> UserCard | None:
+    owner = await db.get(User, game.owner_id)
+    return None if owner is None else UserCard.model_validate(owner)
+
+
+async def to_out(db: AsyncSession, game: Game, access: Access) -> GameOut:
     out = GameOut.model_validate(game)
+    out.access = access.name  # type: ignore[assignment]
+    out.owner = await _owner_card(db, game)
     rules = _rules(game)
     try:
         out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), rules), rules)
@@ -50,23 +62,59 @@ def _forced_thinking(move: int) -> ApiError:
     )
 
 
-async def _get_owned(game_id: uuid.UUID, db: DB, user) -> Game:
-    game = await db.get(Game, game_id)
-    if game is None or (game.owner_id != user.id and user.role != UserRole.admin):
-        raise ApiError(status.HTTP_404_NOT_FOUND, "games.not_found", "game not found")
-    return game
+def _check_expected(game: Game, expected: int | None) -> None:
+    """Refuse a change made on a position the client no longer has (F8.6): another editor
+    added or removed moves since the client loaded the game."""
+    if expected is not None and expected != len(game.moves):
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "games.stale",
+            "the game changed since it was loaded",
+            moves=len(game.moves),
+        )
+
+
+Scope = Literal["mine", "shared", "all"]
 
 
 @router.get("", response_model=list[GameSummary])
-async def list_games(db: DB, user: CurrentUser) -> list[GameSummary]:
-    query = select(Game).order_by(Game.updated_at.desc())
-    if user.role != UserRole.admin:
-        query = query.where(Game.owner_id == user.id)
-    games = (await db.execute(query)).scalars().all()
+async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[GameSummary]:
+    """``mine``: the user's own games; ``shared``: games shared with them; ``all``: every
+    game (admins only)."""
+    rows: list[tuple[Game, Access]]
+    if scope == "shared":
+        query = games_shared_with(user).order_by(Game.updated_at.desc())
+        rows = [(g, share_access(p)) for g, p in (await db.execute(query)).all()]
+    else:
+        if scope == "all" and not is_admin(user):
+            raise ApiError(status.HTTP_403_FORBIDDEN, "auth.admin_only", "admin only")
+        query = select(Game).order_by(Game.updated_at.desc())
+        if scope == "mine":
+            query = query.where(Game.owner_id == user.id)
+        rows = [(g, Access.owner) for g in (await db.execute(query)).scalars().all()]
+
+    owner_ids = {g.owner_id for g, _ in rows}
+    owners = {}
+    if owner_ids:
+        found = await db.execute(select(User).where(User.id.in_(owner_ids)))
+        owners = {u.id: UserCard.model_validate(u) for u in found.scalars()}
+    owned_ids = [g.id for g, a in rows if a == Access.owner]
+    counts: dict[uuid.UUID, int] = {}
+    if owned_ids:
+        query = (
+            select(GameShare.game_id, func.count())
+            .where(GameShare.game_id.in_(owned_ids))
+            .group_by(GameShare.game_id)
+        )
+        counts = {gid: n for gid, n in (await db.execute(query)).all()}
+
     out = []
-    for g in games:
+    for g, access in rows:
         summary = GameSummary.model_validate(g)
         summary.move_count = len(g.moves)
+        summary.access = access.name  # type: ignore[assignment]
+        summary.owner = owners.get(g.owner_id)
+        summary.shared_count = counts.get(g.id, 0)
         out.append(summary)
     return out
 
@@ -86,19 +134,25 @@ async def create_game(payload: GameCreate, db: DB, user: CurrentUser) -> GameOut
     db.add(game)
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, Access.owner)
 
 
 @router.get("/{game_id}", response_model=GameOut)
-async def get_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
-    return to_out(await _get_owned(game_id, db, user))
+async def read_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    game, access = await get_game(db, user, game_id, Access.view)
+    return await to_out(db, game, access)
 
 
 @router.patch("/{game_id}", response_model=GameOut)
 async def update_game(
     game_id: uuid.UUID, payload: GameUpdate, db: DB, user: CurrentUser
 ) -> GameOut:
-    game = await _get_owned(game_id, db, user)
+    game, access = await get_game(db, user, game_id, Access.edit)
+    # renaming is the owner's; editors change everything else (F8.3)
+    if payload.title is not None and payload.title != game.title and access < Access.owner:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "games.owner_only", "only the game's owner can do this"
+        )
     setup_fields = {"hands", "first_seat", "rules"}
     changed = payload.model_dump(exclude_unset=True)
     if game.moves and setup_fields & changed.keys():
@@ -121,13 +175,15 @@ async def update_game(
         game.layout = payload.layout
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, access)
 
 
 @router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
-    game = await _get_owned(game_id, db, user)
+    game, _ = await get_game(db, user, game_id, Access.owner)
     keys = await take_game_videos(db, game.id)
+    # the database cascades too; this also covers SQLite, which does not by default
+    await db.execute(delete(GameShare).where(GameShare.game_id == game.id))
     await db.delete(game)
     await db.commit()
     delete_files(keys)
@@ -135,7 +191,8 @@ async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
 
 @router.post("/{game_id}/moves", response_model=GameOut)
 async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUser) -> GameOut:
-    game = await _get_owned(game_id, db, user)
+    game, access = await get_game(db, user, game_id, Access.edit, lock=True)
+    _check_expected(game, payload.expected_moves)
     hands, moves, rules = _hands(game), _moves(game), _rules(game)
     try:
         state = replay(hands, game.first_seat, moves, rules)
@@ -163,7 +220,7 @@ async def play_move(game_id: uuid.UUID, payload: MoveIn, db: DB, user: CurrentUs
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, access)
 
 
 @router.patch("/{game_id}/moves/{index}", response_model=GameOut)
@@ -171,7 +228,7 @@ async def update_move(
     game_id: uuid.UUID, index: int, payload: MoveUpdate, db: DB, user: CurrentUser
 ) -> GameOut:
     """Change the thinking level recorded for an existing move (1-based index)."""
-    game = await _get_owned(game_id, db, user)
+    game, access = await get_game(db, user, game_id, Access.edit)
     if not 1 <= index <= len(game.moves):
         raise ApiError(status.HTTP_404_NOT_FOUND, "games.move_not_found", "move not found")
     if payload.thinking != "N":
@@ -187,16 +244,21 @@ async def update_move(
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, access)
 
 
 @router.delete("/{game_id}/moves/last", response_model=GameOut)
 async def undo_move(
-    game_id: uuid.UUID, db: DB, user: CurrentUser, auto_pass: bool = False
+    game_id: uuid.UUID,
+    db: DB,
+    user: CurrentUser,
+    auto_pass: bool = False,
+    expected_moves: int | None = None,
 ) -> GameOut:
     """Remove the last move. With ``auto_pass``, first remove the trailing passes of players
     who held no tile that fits (the ones automatic passing adds), then the move before them."""
-    game = await _get_owned(game_id, db, user)
+    game, access = await get_game(db, user, game_id, Access.edit, lock=True)
+    _check_expected(game, expected_moves)
     if not game.moves:
         raise ApiError(status.HTTP_409_CONFLICT, "games.no_move_to_undo", "no move to undo")
     keep = len(game.moves)
@@ -212,14 +274,17 @@ async def undo_move(
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, access)
 
 
 @router.post("/{game_id}/moves/reset", response_model=GameOut)
-async def reset_moves(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
-    game = await _get_owned(game_id, db, user)
+async def reset_moves(
+    game_id: uuid.UUID, db: DB, user: CurrentUser, expected_moves: int | None = None
+) -> GameOut:
+    game, access = await get_game(db, user, game_id, Access.edit, lock=True)
+    _check_expected(game, expected_moves)
     game.moves = []
     flag_modified(game, "moves")
     await db.commit()
     await db.refresh(game)
-    return to_out(game)
+    return await to_out(db, game, access)

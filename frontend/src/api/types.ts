@@ -94,6 +94,8 @@ export interface Video {
   range_to: number;
   language: Language;
   created_at: string;
+  /** what the caller may do: `owner` renames and deletes, `view` watches and downloads */
+  access: "owner" | "view";
 }
 
 /** What the browser tells the server about a video it uploads. */
@@ -186,6 +188,27 @@ export interface MoveRecord {
   thinking?: Thinking;
 }
 
+/** What every user may see of another user: no e-mail, role or status. */
+export interface UserCard {
+  id: string;
+  name: string;
+  username: string | null;
+}
+
+/** What the caller may do with a game: `owner` everything; `edit` all but delete, rename and
+ * share; `view` look, replay and export only. */
+export type GameAccess = "owner" | "edit" | "view";
+export type SharePermission = "view" | "edit";
+
+export interface Share {
+  user: UserCard;
+  permission: SharePermission;
+  created_at: string;
+}
+
+/** `mine`: own games; `shared`: shared with me; `all`: every game (admins). */
+export type GameScope = "mine" | "shared" | "all";
+
 export interface Game {
   id: string;
   owner_id: string;
@@ -198,6 +221,8 @@ export interface Game {
   layout: LayoutSettings;
   created_at: string;
   updated_at: string;
+  access: GameAccess;
+  owner: UserCard | null;
   state: GameState | null;
   state_error: string | null;
   /** stable code and params of state_error, translated by the UI */
@@ -213,6 +238,10 @@ export interface GameSummary {
   move_count: number;
   created_at: string;
   updated_at: string;
+  access: GameAccess;
+  owner: UserCard | null;
+  /** the number of users it is shared with; only for its owner */
+  shared_count: number;
 }
 
 /** Seat ids, also the catalogue keys of their names (`seats.<key>`, `seatsShort.<key>`). */

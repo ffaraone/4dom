@@ -82,6 +82,8 @@ export function VideoExportDialog({
   const { user, setVideo } = useAuth();
   const video = videoSettings(user?.video);
   const n = game.moves.length;
+  // a game shared read-only: the video goes to the device only
+  const canSave = game.access !== "view";
 
   const [range, setRange] = useState<[number, number]>([0, n]);
   const [stage, setStage] = useState<Stage>("options");
@@ -229,8 +231,10 @@ export function VideoExportDialog({
   };
 
   const submit = () => {
-    if (stage === "done") void save();
-    else if (stage === "saved") close();
+    if (stage === "done") {
+      if (canSave) void save();
+      else if (result) download(result.blob, filename);
+    } else if (stage === "saved") close();
     else if (stage === "options" || stage === "error") void start();
   };
 
@@ -238,7 +242,7 @@ export function VideoExportDialog({
     options: t("game.video.start"),
     error: t("game.video.start"),
     running: t("game.video.start"),
-    done: t("game.video.save"),
+    done: canSave ? t("game.video.save") : t("game.video.download"),
     uploading: t("game.video.save"),
     saved: t("common.close"),
   }[stage];
@@ -270,7 +274,9 @@ export function VideoExportDialog({
       description={t("game.video.exportDescription")}
       submitLabel={submitLabel}
       submitDisabled={
-        stage === "running" || stage === "uploading" || (stage === "done" && !title.trim())
+        stage === "running" ||
+        stage === "uploading" ||
+        (stage === "done" && canSave && !title.trim())
       }
       cancelLabel={stage === "done" ? t("common.close") : undefined}
       hideCancel={stage === "saved"}
@@ -400,22 +406,28 @@ export function VideoExportDialog({
                   : "w-full rounded-lg"
               }
             />
-            <Input
-              label={t("game.video.titleLabel")}
-              value={title}
-              onChange={setTitle}
-              maxLength={200}
-              hint={t("game.video.saveHelp")}
-            />
-            <Button
-              color="link-color"
-              size="sm"
-              className="self-start"
-              iconLeading={Download}
-              onPress={() => download(result.blob, filename)}
-            >
-              {t("game.video.downloadCopy")}
-            </Button>
+            {canSave ? (
+              <>
+                <Input
+                  label={t("game.video.titleLabel")}
+                  value={title}
+                  onChange={setTitle}
+                  maxLength={200}
+                  hint={t("game.video.saveHelp")}
+                />
+                <Button
+                  color="link-color"
+                  size="sm"
+                  className="self-start"
+                  iconLeading={Download}
+                  onPress={() => download(result.blob, filename)}
+                >
+                  {t("game.video.downloadCopy")}
+                </Button>
+              </>
+            ) : (
+              <p className="text-xs text-tertiary">{t("game.video.viewOnlyHelp")}</p>
+            )}
           </div>
         )
       )}

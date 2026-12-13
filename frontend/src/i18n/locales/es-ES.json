@@ -10,7 +10,8 @@
     "save": "Guardar",
     "open": "Abrir",
     "actions": "Acciones",
-    "showPassword": "Mostrar u ocultar la contraseña"
+    "showPassword": "Mostrar u ocultar la contraseña",
+    "done": "Hecho"
   },
   "nav": {
     "games": "Partidas",
@@ -63,7 +64,8 @@
       "players": "Jugadores",
       "opens": "Sale",
       "moves": "Jugadas",
-      "updated": "Actualizada"
+      "updated": "Actualizada",
+      "owner": "Propietario"
     },
     "subtitle": "Las manos que has registrado. Abre una para prepararla, jugarla jugada a jugada o repetirla.",
     "new": "Nueva partida",
@@ -79,7 +81,20 @@
     "emptyHint": "Crea tu primera partida para empezar a registrar una mano.",
     "deleteTitle": "Eliminar partida",
     "count_one": "{{count}} partida",
-    "count_other": "{{count}} partidas"
+    "count_other": "{{count}} partidas",
+    "scopeLabel": "Qué partidas",
+    "scope": {
+      "mine": "Mis partidas",
+      "shared": "Compartidas conmigo",
+      "all": "Todas las partidas"
+    },
+    "emptyShared": "Todavía no te han compartido nada",
+    "emptySharedHint": "Cuando alguien comparta una partida contigo, aparecerá aquí.",
+    "sharedWith_one": "Compartida con {{count}} persona",
+    "sharedWith_other": "Compartida con {{count}} personas",
+    "leave": "Salir",
+    "leaveTitle": "¿Salir de esta partida?",
+    "confirmLeave": "«{{title}}» dejará de estar compartida contigo. {{name}} puede volver a compartirla."
   },
   "game": {
     "back": "Volver a las partidas",
@@ -175,7 +190,8 @@
       "export": "Exportar",
       "png": "PNG (3×)",
       "svg": "SVG",
-      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla."
+      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla.",
+      "viewOnly": "Esta partida está compartida contigo en solo lectura. Lo que cambies aquí es solo para ti y no se guarda."
     },
     "replay": {
       "controls": "Controles de la repetición",
@@ -326,10 +342,16 @@
         "discard": "Descartar",
         "discardTitle": "¿Descartar la grabación?",
         "discardMessage": "No está guardada y no se puede recuperar."
-      }
+      },
+      "viewOnlyHelp": "Esta partida está compartida contigo en solo lectura: puedes descargar el vídeo en este dispositivo, pero no guardarlo en la partida."
     },
     "titleLabel": "Título de la partida",
-    "tabsLabel": "Panel de la partida"
+    "tabsLabel": "Panel de la partida",
+    "ownedBy": {
+      "owner": "Propietario: {{name}}",
+      "edit": "Compartida por {{name}} · puedes editar",
+      "view": "Compartida por {{name}} · solo lectura"
+    }
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
@@ -436,7 +458,10 @@
       "locked": "Borra las jugadas antes de cambiar las manos, el jugador que sale o las reglas.",
       "move_not_found": "Esta jugada no existe.",
       "no_move_to_undo": "No hay ninguna jugada que deshacer.",
-      "not_found": "Esta partida no existe o no es tuya."
+      "not_found": "Esta partida no existe o no es tuya.",
+      "owner_only": "Solo el propietario de la partida puede hacer esto.",
+      "read_only": "Esta partida está compartida contigo en solo lectura.",
+      "stale": "Otra persona ha cambiado esta partida. Se ha vuelto a cargar: revisa la posición e inténtalo de nuevo."
     },
     "users": {
       "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
@@ -468,7 +493,32 @@
       "not_found": "Este vídeo ya no existe.",
       "not_mp4": "Este archivo no es un vídeo MP4.",
       "quota_exceeded": "No queda espacio suficiente: se usan {{used_mb}} MB de {{quota_mb}} MB. Elimina un vídeo para hacer sitio.",
-      "too_large": "El vídeo ocupa más de {{max_mb}} MB."
+      "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
+      "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto."
+    },
+    "shares": {
+      "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
+      "not_found": "Esta partida no está compartida con esa persona."
     }
+  },
+  "share": {
+    "button": "Compartir",
+    "title": "Compartir esta partida",
+    "description": "Las personas que añadas verán «{{title}}» en su lista Compartidas conmigo.",
+    "searchLabel": "Añadir personas",
+    "searchPlaceholder": "Busca por nombre o usuario",
+    "permissionLabel": "Permiso para las personas nuevas",
+    "permissionFor": "Permiso de {{name}}",
+    "permission": {
+      "view": "Puede ver",
+      "edit": "Puede editar"
+    },
+    "results": "Personas encontradas",
+    "noResults": "No se ha encontrado a nadie.",
+    "add": "Añadir",
+    "sharedWith": "Compartida con",
+    "nobody": "Todavía no está compartida con nadie.",
+    "remove": "Dejar de compartir con {{name}}",
+    "username": "@{{username}}"
   }
 }

@@ -3,9 +3,20 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    event,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.search import fold
 from app.db.base import Base
 
 
@@ -21,6 +32,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     username: Mapped[str | None] = mapped_column(String(50), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(200))
+    # name and username folded for search (core.search.fold); kept up to date on every save
+    name_search: Mapped[str] = mapped_column(String(260), default="", server_default="")
     role: Mapped[UserRole] = mapped_column(Enum(UserRole, name="user_role"), default=UserRole.user)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # the bootstrap admin; the only account allowed to create, promote and delete accounts
@@ -37,6 +50,16 @@ class User(Base):
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+
+def search_text(name: str, username: str | None) -> str:
+    return fold(f"{name} {username or ''}".strip())
+
+
+@event.listens_for(User, "before_insert")
+@event.listens_for(User, "before_update")
+def _fill_name_search(_mapper, _connection, user: User) -> None:  # noqa: ANN001
+    user.name_search = search_text(user.name, user.username)
 
 
 class OAuthAccount(Base):
