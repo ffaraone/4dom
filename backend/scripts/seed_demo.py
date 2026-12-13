@@ -31,6 +31,12 @@ ADMIN_EMAIL = os.environ.get("FOURDOM_ADMIN_EMAIL", "admin@example.com")
 ADMIN_PASSWORD = os.environ.get("FOURDOM_ADMIN_PASSWORD", "admin1234")  # nosec B105: dev default
 r = c.post("/auth/login", json={"identifier": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
 r.raise_for_status()
+# a bearer token, not the cookie: with FOURDOM_COOKIE_SECURE=true it is Secure, and httpx
+# does not send it back over plain http
+c.cookies.clear()
+c.headers["Authorization"] = (
+    f"Bearer {r.cookies[os.environ.get('FOURDOM_COOKIE_NAME', 'access_token')]}"
+)
 
 # more accounts for the backoffice screenshot (idempotent: fixes usernames on re-runs)
 for u in [

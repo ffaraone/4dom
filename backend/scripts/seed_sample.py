@@ -272,8 +272,16 @@ def check(r: httpx.Response) -> dict:
 
 
 def login(base: str, email: str, password: str) -> httpx.Client:
+    """A client logged in with a bearer token: with ``FOURDOM_COOKIE_SECURE=true`` the session
+    cookie is ``Secure``, and httpx does not send it back over plain http."""
     c = httpx.Client(base_url=base, timeout=60)
-    check(c.post("/auth/login", json={"identifier": email, "password": password}))
+    r = c.post("/auth/login", json={"identifier": email, "password": password})
+    check(r)
+    token = r.cookies.get(os.environ.get("FOURDOM_COOKIE_NAME", "access_token"))
+    if not token:
+        fail("the login answered without a session cookie")
+    c.cookies.clear()
+    c.headers["Authorization"] = f"Bearer {token}"
     return c
 
 
