@@ -7,6 +7,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Place } from "../components/CountryFlag";
 import { CountrySelect } from "../components/CountrySelect";
+import { RatingLine } from "../components/StarRating";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { api } from "../api/client";
 import type { UserSummary } from "../api/types";
@@ -34,6 +35,7 @@ export function PersonCard({ person }: { person: UserSummary }) {
           </span>
         )}
         <Place city={person.city} country={person.country} className="text-sm text-tertiary" />
+        {person.rating.count > 0 && <RatingLine rating={person.rating} />}
         {person.bio && <span className="line-clamp-2 text-sm text-secondary">{person.bio}</span>}
       </span>
     </Link>

@@ -1,5 +1,6 @@
 import type {
   Audience,
+  ExploreSort,
   Game,
   GameScope,
   GameSummary,
@@ -183,6 +184,11 @@ export const api = {
     remove: (id: string) => request<void>(`/games/${id}`, { method: "DELETE" }),
     /** A private copy of a published game, or of one you may edit (F8.17). */
     copy: (id: string) => request<Game>(`/games/${id}/copy`, { method: "POST" }),
+    /** Rate a public game 1–5 stars (F8.26); `null` removes your rating. */
+    rate: (id: string, stars: number | null) =>
+      stars === null
+        ? request<Game>(`/games/${id}/rating`, { method: "DELETE" })
+        : request<Game>(`/games/${id}/rating`, { method: "PUT", body: json({ stars }) }),
     play: (
       id: string,
       move: {
@@ -211,11 +217,14 @@ export const api = {
   },
   shares: {
     list: (gameId: string) => request<Share[]>(`/games/${gameId}/shares`),
-    /** Share with a user, or change the permission of an existing share. */
-    put: (gameId: string, userId: string, permission: SharePermission) =>
+    /**
+     * Share with a user, or change the permission of an existing share. `coAuthor` credits
+     * an editor as an author (F8.25); left out, it is kept (a view share drops it).
+     */
+    put: (gameId: string, userId: string, permission: SharePermission, coAuthor?: boolean) =>
       request<Share>(`/games/${gameId}/shares/${userId}`, {
         method: "PUT",
-        body: json({ permission }),
+        body: json({ permission, co_author: coAuthor }),
       }),
     /** The owner removes a share; with the caller's own id, they leave the game. */
     remove: (gameId: string, userId: string) =>
@@ -223,12 +232,15 @@ export const api = {
   },
   /** Published games and videos, newest first (F8.9); `owner` narrows to one user's. */
   explore: {
-    games: (q = "", owner?: string, limit = 24, offset = 0) =>
+    /** `owner` also finds the games they co-author */
+    games: (q = "", owner?: string, limit = 24, offset = 0, sort: ExploreSort = "newest") =>
       request<GameSummary[]>(
-        `/explore/games?${query({ q: q || undefined, owner, limit, offset })}`,
+        `/explore/games?${query({ q: q || undefined, owner, sort, limit, offset })}`,
       ),
-    videos: (q = "", owner?: string, limit = 24, offset = 0) =>
-      request<Video[]>(`/explore/videos?${query({ q: q || undefined, owner, limit, offset })}`),
+    videos: (q = "", owner?: string, limit = 24, offset = 0, sort: ExploreSort = "newest") =>
+      request<Video[]>(
+        `/explore/videos?${query({ q: q || undefined, owner, sort, limit, offset })}`,
+      ),
   },
   users: {
     /**
@@ -248,6 +260,11 @@ export const api = {
     /** publish or unpublish: for whoever saved it, and admins */
     setAudience: (id: string, audience: Audience) =>
       request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience }) }),
+    /** Rate a public video 1–5 stars; `null` removes your rating. */
+    rate: (id: string, stars: number | null) =>
+      stars === null
+        ? request<Video>(`/videos/${id}/rating`, { method: "DELETE" })
+        : request<Video>(`/videos/${id}/rating`, { method: "PUT", body: json({ stars }) }),
     /** a still of the video for cards (JPEG) */
     uploadPoster: (id: string, poster: Blob) =>
       request<Video>(`/videos/${id}/poster`, {

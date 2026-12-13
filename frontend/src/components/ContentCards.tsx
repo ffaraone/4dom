@@ -7,6 +7,7 @@ import { Badge } from "@/components/base/badges/badges";
 import type { GameSummary, Video } from "../api/types";
 import { resultText } from "../domino/describe";
 import { useFormat } from "../i18n/format";
+import { RatingLine } from "./StarRating";
 import { UserAvatar } from "./UserAvatar";
 import { formatLength } from "./VideoExportDialog";
 
@@ -23,19 +24,22 @@ export function PublicBadge({ size = "sm" }: { size?: "sm" | "md" }) {
   );
 }
 
-function Byline({
-  owner,
-  date,
-}: {
-  owner: { name: string; avatar_url: string | null } | null;
-  date: string | null;
-}) {
+type Person = { id?: string; name: string; avatar_url: string | null };
+
+/** The authors' faces and names, and when it was published. */
+export function Byline({ people, date }: { people: Person[]; date: string | null }) {
   const fmt = useFormat();
   return (
     <span className="flex min-w-0 items-center gap-2 text-xs text-tertiary">
-      {owner && <UserAvatar user={owner} size="xs" />}
+      {people.length > 0 && (
+        <span className="flex shrink-0 -space-x-1.5">
+          {people.slice(0, 3).map((p, i) => (
+            <UserAvatar key={p.id ?? i} user={p} size="xs" className="ring-2 ring-bg-primary" />
+          ))}
+        </span>
+      )}
       <span className="truncate">
-        {owner?.name}
+        {fmt.list(people.map((p) => p.name))}
         {date && ` · ${fmt.date(date)}`}
       </span>
     </span>
@@ -59,8 +63,9 @@ export function GameCard({ game }: { game: GameSummary }) {
       <span className="truncate text-sm text-secondary">{game.players.join(" · ")}</span>
       <span className="line-clamp-2 text-sm text-tertiary">{state}</span>
       {game.excerpt && <span className="line-clamp-3 text-sm text-secondary">{game.excerpt}</span>}
-      <span className="mt-auto pt-1">
-        <Byline owner={game.owner} date={game.published_at} />
+      <span className="mt-auto flex flex-col gap-2 pt-1">
+        {game.rating.count > 0 && <RatingLine rating={game.rating} />}
+        <Byline people={game.authors} date={game.published_at} />
       </span>
     </Link>
   );
@@ -91,8 +96,9 @@ export function VideoCard({ video }: { video: Video }) {
             {t(`game.video.list.kind.${video.kind}`)}
           </Badge>
         </span>
-        <span className="mt-auto">
-          <Byline owner={video.owner} date={video.published_at} />
+        <span className="mt-auto flex flex-col gap-2">
+          {video.rating.count > 0 && <RatingLine rating={video.rating} />}
+          <Byline people={video.owner ? [video.owner] : []} date={video.published_at} />
         </span>
       </span>
     </Link>

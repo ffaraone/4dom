@@ -28,15 +28,15 @@ it as SVG/PNG.
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
 | `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
-| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare`, `Video`; `Audience` (`private`/`public`, `audience.py`) |
+| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare` (with `co_author`), `Video`, `GameRating`, `VideoRating`; `Audience` (`private`/`public`, `audience.py`) |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `mp4.py` (reads an MP4's header) |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `PeoplePage`, `ProfilePage`, `ExplorePage` (also the published lists of a profile), `VideoPage`, `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PublishDialog.tsx`, `CountryFlag.tsx` + `CountrySelect.tsx`, `GameAbout.tsx` (a game's description) with `MarkdownEditor.tsx` and `MarkdownView.tsx` (loaded on demand; never renders raw HTML or images) |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PublishDialog.tsx`, `CountryFlag.tsx` + `CountrySelect.tsx`, `StarRating.tsx` (stars to read and to give), `GameAbout.tsx` (a game's authors, rating and description) with `MarkdownEditor.tsx` and `MarkdownView.tsx` (loaded on demand; never renders raw HTML or images) |
 | `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
@@ -70,7 +70,8 @@ it as SVG/PNG.
 - Authorization of games and videos goes through `core/access.py` only (`get_game`,
   `get_video` with the level needed: `view`, `edit` or `owner`). A user sees their own games,
   games shared with them (`game_shares`), public games and videos (`audience`, view only) and,
-  as admin, everything. No access answers **404**
+  as admin, everything. Who may rate (public items, never their authors: owner, co-authors,
+  the video's saver) is decided there too. No access answers **404**
   (not 403); too little access answers 403 (`games.read_only`, `games.owner_only`). Do not
   check `owner_id` in routers. Account actions reserved to the bootstrap admin use the
   `CurrentOwner` dependency.

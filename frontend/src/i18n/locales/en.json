@@ -353,7 +353,8 @@
     "ownedBy": {
       "owner": "Owner: {{name}}",
       "edit": "Shared by {{name}} · can edit",
-      "view": "Shared by {{name}} · view only"
+      "view": "Shared by {{name}} · view only",
+      "public": "By {{name}} · view only"
     },
     "copy": "Make a copy",
     "copiedFrom": "Copied from “{{title}}”",
@@ -366,7 +367,10 @@
       "editTitle": "Description",
       "editDescription": "Everyone who can see this game reads it. You can change it at any time.",
       "label": "Description",
-      "placeholder": "What does this hand teach?"
+      "placeholder": "What does this hand teach?",
+      "by_one": "Author",
+      "by_other": "Authors",
+      "none": "No description."
     }
   },
   "hand": {
@@ -516,12 +520,17 @@
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
-      "not_found": "This game is not shared with that person."
+      "not_found": "This game is not shared with that person.",
+      "co_author_needs_edit": "Only someone who can edit the game can be a co-author."
     },
     "avatar": {
       "invalid_image": "This is not a JPEG, PNG or WebP picture, or it is too large (at most 4096 pixels a side).",
       "too_large": "The photo is larger than {{max_mb}} MB.",
       "unreadable": "This picture cannot be opened. Try a JPEG or PNG file."
+    },
+    "ratings": {
+      "not_public": "Only published games and videos can be rated.",
+      "own_content": "You cannot rate your own games and videos."
     }
   },
   "share": {
@@ -542,7 +551,9 @@
     "sharedWith": "Shared with",
     "nobody": "Not shared with anyone yet.",
     "remove": "Stop sharing with {{name}}",
-    "username": "@{{username}}"
+    "username": "@{{username}}",
+    "coAuthor": "Co-author",
+    "coAuthorHint": "Shown with you as an author, and shares the game's rating. A co-author cannot rate it."
   },
   "people": {
     "title": "People",
@@ -614,7 +625,7 @@
   },
   "explore": {
     "title": "Explore",
-    "subtitle": "Games and videos published by the players, newest first.",
+    "subtitle": "Games and videos published by the players.",
     "kindLabel": "What to show",
     "kinds": {
       "games": "Games",
@@ -626,6 +637,11 @@
     "empty": {
       "games": "No game has been published yet.",
       "videos": "No video has been published yet."
+    },
+    "sortLabel": "Order",
+    "sorts": {
+      "newest": "Newest",
+      "rating": "Best rated"
     }
   },
   "country": {
@@ -651,5 +667,17 @@
     "nothing": "Nothing to preview yet.",
     "help": "Markdown: **bold**, _italic_, # heading, - list, [link](https://…). Pictures are not shown.",
     "count": "{{count}}/{{max}}"
+  },
+  "rating": {
+    "title": "Rating",
+    "stars": "{{value}} out of 5 stars",
+    "none": "No ratings yet",
+    "count_one": "({{n}} rating)",
+    "count_other": "({{n}} ratings)",
+    "give_one": "{{count}} star",
+    "give_other": "{{count}} stars",
+    "rateThis": "Rate it",
+    "yours": "Your rating",
+    "remove": "Remove my rating"
   }
 }

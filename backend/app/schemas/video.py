@@ -8,6 +8,7 @@ from app.core.i18n import Language
 from app.models.audience import Audience
 from app.models.video import VideoKind
 from app.schemas.game import GameRef
+from app.schemas.rating import ItemRating
 from app.schemas.user import UserCard
 
 # the highest position a game can reach, generously (28 tiles plus passes)
@@ -72,6 +73,7 @@ class VideoOut(BaseModel):
     owner: UserCard | None = None
     # its game, when the caller may open it (a public video of a private game: None)
     game: GameRef | None = None
+    rating: ItemRating = ItemRating()
 
 
 class VideoList(BaseModel):

@@ -15,16 +15,18 @@ from sqlalchemy import func, select
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files
-from app.core.access import is_admin
+from app.core.access import authored_by, is_admin
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.images import NotAnImage, avatar_webp
+from app.core.ratings import user_ratings
 from app.core.search import fold
 from app.core.storage import get_storage
 from app.models.audience import Audience
 from app.models.game import Game
 from app.models.user import User
 from app.models.video import Video
+from app.schemas.rating import RatingSummary
 from app.schemas.user import UserOut, UserProfile, UserSummary
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -65,18 +67,25 @@ async def list_users(
     for word in fold(q).split():
         query = query.where(User.name_search.contains(word, autoescape=True))
     query = query.order_by(User.name, User.id).limit(limit).offset(offset)
-    return [UserSummary.model_validate(u) for u in (await db.execute(query)).scalars()]
+    users = [UserSummary.model_validate(u) for u in (await db.execute(query)).scalars()]
+    ratings = await user_ratings(db, [u.id for u in users])
+    for u in users:
+        u.rating = ratings.get(u.id, RatingSummary())
+    return users
 
 
 @router.get("/{user_id}", response_model=UserProfile)
 async def get_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser) -> UserProfile:
     user = await _visible_user(db, viewer, user_id)
     out = UserProfile.model_validate(user)
-    for model, field in ((Game, "published_games"), (Video, "published_videos")):
-        count = select(func.count()).where(
-            model.owner_id == user.id, model.audience == Audience.public
-        )
-        setattr(out, field, await db.scalar(count) or 0)
+    # their own and co-authored games (F8.25)
+    games = select(func.count()).where(authored_by(user.id), Game.audience == Audience.public)
+    out.published_games = await db.scalar(games) or 0
+    videos = select(func.count()).where(
+        Video.owner_id == user.id, Video.audience == Audience.public
+    )
+    out.published_videos = await db.scalar(videos) or 0
+    out.rating = (await user_ratings(db, [user.id])).get(user.id, RatingSummary())
     return out
 
 

@@ -1,6 +1,6 @@
 /**
- * A game's description (F8.23, F8.24): rendered under the table for everyone who can see the
- * game, long ones folded; the owner and editors write it in a modal.
+ * Under the table: who made the game (F8.25), its rating (F8.27) and its description (F8.23,
+ * F8.24), long ones folded. The owner and editors write the description in a modal.
  */
 import { ChevronDown, ChevronUp, FilePen, NotebookPen } from "lucide-react";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -8,7 +8,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/base/buttons/button";
 import { api } from "../api/client";
 import { DESCRIPTION_MAX, type Game } from "../api/types";
+import { errorMessage } from "../i18n/errors";
 import { AppModal } from "./AppModal";
+import { Byline } from "./ContentCards";
+import { RatingPanel } from "./StarRating";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 const MarkdownView = lazy(() => import("./MarkdownView"));
@@ -48,7 +51,16 @@ export function GameAbout({
     return () => observer.disconnect();
   }, [text]);
 
-  if (!text && !canEdit) return null;
+  const [rateError, setRateError] = useState<unknown>(null);
+  const showRating = game.audience === "public" || game.rating.count > 0;
+  const rate = async (stars: number | null) => {
+    setRateError(null);
+    try {
+      onSaved(await api.games.rate(game.id, stars));
+    } catch (e) {
+      setRateError(e);
+    }
+  };
 
   const edit = () => {
     setDraft(text ?? "");
@@ -71,7 +83,22 @@ export function GameAbout({
 
   return (
     <section className="card flex flex-col gap-3 p-4 sm:p-5" aria-labelledby="game-about">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-medium text-tertiary">
+          {t("game.about.by", { count: game.authors.length })}
+        </span>
+        <Byline people={game.authors} date={null} />
+      </div>
+      {showRating && (
+        <div className="border-t border-secondary pt-3">
+          <RatingPanel
+            rating={game.rating}
+            onRate={rate}
+            error={rateError ? errorMessage(rateError) : null}
+          />
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-3 border-t border-secondary pt-3">
         <h2 id="game-about" className="text-md font-semibold text-primary">
           {t("game.about.title")}
         </h2>
@@ -107,6 +134,8 @@ export function GameAbout({
             </Button>
           )}
         </>
+      ) : !canEdit ? (
+        <p className="text-sm text-tertiary italic">{t("game.about.none")}</p>
       ) : (
         <button
           type="button"

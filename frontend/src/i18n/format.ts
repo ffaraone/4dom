@@ -6,6 +6,10 @@ export function formatters(locale: string) {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const number = new Intl.NumberFormat(locale);
+  const decimal = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const list = new Intl.ListFormat(locale, { style: "long", type: "conjunction" });
   const percent = new Intl.NumberFormat(locale, { style: "percent" });
   const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
@@ -22,6 +26,8 @@ export function formatters(locale: string) {
     date: (d: Date | string) => date.format(new Date(d)),
     dateTime: (d: Date | string) => dateTime.format(new Date(d)),
     number: (n: number) => number.format(n),
+    /** one decimal: 4.5 → "4,5" in Spanish; for averages */
+    decimal: (n: number) => decimal.format(n),
     list: (items: string[]) => list.format(items),
     /** 0.42 → "42 %" in the locale's style */
     percent: (fraction: number) => percent.format(fraction),
