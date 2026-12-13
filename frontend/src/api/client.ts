@@ -4,7 +4,8 @@ import type {
   GameSummary,
   Share,
   SharePermission,
-  UserCard,
+  UserProfile,
+  UserSummary,
   Language,
   LayoutSettings,
   ReplaySettings,
@@ -59,10 +60,13 @@ function toError(status: number, statusText: string, body: unknown): ApiError {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // a form (a file upload) gets its multipart Content-Type, with the boundary, from the browser
+  const type: Record<string, string> =
+    init.body instanceof FormData ? {} : { "Content-Type": "application/json" };
   const res = await fetch(`/api${path}`, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
     ...init,
+    credentials: "include",
+    headers: { ...type, ...(init.headers ?? {}) },
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
@@ -122,7 +126,16 @@ export const api = {
       language?: Language | null;
       replay?: ReplaySettings | null;
       video?: VideoSettings | null;
+      name?: string;
+      bio?: string | null;
     }) => request<User>("/auth/me", { method: "PATCH", body: json(data) }),
+    /** A new profile photo (JPEG, PNG or WebP); the server crops and re-encodes it. */
+    uploadAvatar: (photo: Blob) => {
+      const form = new FormData();
+      form.append("file", photo, "avatar.jpg");
+      return request<User>("/auth/me/avatar", { method: "PUT", body: form });
+    },
+    deleteAvatar: () => request<User>("/auth/me/avatar", { method: "DELETE" }),
     login: (identifier: string, password: string) =>
       request<User>("/auth/login", { method: "POST", body: json({ identifier, password }) }),
     logout: () => request<void>("/auth/logout", { method: "POST" }),
@@ -202,7 +215,8 @@ export const api = {
   users: {
     /** Active users by name; `q` matches name or username, ignoring case and accents. */
     search: (q = "", limit = 20, offset = 0) =>
-      request<UserCard[]>(`/users?${query({ q: q || undefined, limit, offset })}`),
+      request<UserSummary[]>(`/users?${query({ q: q || undefined, limit, offset })}`),
+    get: (id: string) => request<UserProfile>(`/users/${id}`),
   },
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),

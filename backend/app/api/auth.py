@@ -101,6 +101,10 @@ async def update_me(payload: MeUpdate, db: DB, user: CurrentUser) -> UserOut:
         user.replay = payload.replay.model_dump() if payload.replay else None
     if "video" in payload.model_fields_set:
         user.video = payload.video.model_dump() if payload.video else None
+    if payload.name is not None:
+        user.name = payload.name
+    if "bio" in payload.model_fields_set:
+        user.bio = payload.bio
     await db.commit()
     await db.refresh(user)
     return user_out(user)

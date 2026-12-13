@@ -1,6 +1,6 @@
 # F8 — Sharing, publishing and profiles: design
 
-Status: in progress (PR 1) · Last updated: 2026-12-12 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
+Status: in progress (PR 1 merged, PR 2) · Last updated: 2026-12-12 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
 
 ## Summary
 
@@ -405,3 +405,22 @@ Confirmed on 2026-12-12:
 - Deleting a game or a user deletes the shares explicitly as well, for SQLite.
 - Fixed on the way: `NativeSelect` (Untitled UI) labelled every select by its own id, so an
   `aria-label` was ignored and the label and the select shared one id.
+
+### PR 2: profiles and people
+
+- `User` gains `bio`, `avatar_key` and `avatar_version`; `avatar_url` is a model property
+  (`/api/users/<id>/avatar?v=<version>`), so every schema built from a user carries it.
+- The photo endpoints live in `api/users.py` (`me_router` for `/auth/me/avatar`). Uploads are
+  multipart; at most `FOURDOM_AVATAR_MAX_MB` (5) before re-encoding. `core/images.py` refuses
+  anything but JPEG, PNG or WebP and anything over 4096 px a side before decoding, turns the
+  picture upright (EXIF), centre-crops it square and writes a 512 px WebP with no metadata,
+  keeping transparency.
+- The browser crops first (`utils/crop.ts`, tested; drag and zoom on a canvas, no new
+  dependency) and uploads a 512 px JPEG; the server's crop is a fallback for API clients.
+- `prune-media` also removes photo files no user points to. Deleting a user deletes their
+  photo.
+- Inactive users are left out of the directory and their profiles answer 404, except to
+  admins.
+- The profile page has no content lists yet: published games and videos come with PR 3.
+- Test fixtures shared across modules (`media`, `people`) moved to `tests/conftest.py`, and
+  helpers to `tests/helpers.py`.

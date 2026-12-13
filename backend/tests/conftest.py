@@ -15,10 +15,12 @@ from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool, StaticPool  # noqa: E402
 
+from app.core.config import get_settings  # noqa: E402
 from app.db import session as session_module  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.helpers import PASSWORD, PEOPLE, deal, login  # noqa: E402
 
 
 @pytest.fixture
@@ -65,3 +67,37 @@ async def admin_client(client):
     )
     assert r.status_code == 200, r.text
     return client
+
+
+@pytest.fixture
+def media(tmp_path):
+    """Saved files go to a temporary directory; the video limits are restored after."""
+    settings = get_settings()
+    saved = settings.media_dir, settings.video_max_mb, settings.video_quota_mb
+    settings.media_dir = tmp_path
+    yield tmp_path
+    settings.media_dir, settings.video_max_mb, settings.video_quota_mb = saved
+
+
+@pytest.fixture
+async def people(admin_client) -> dict[str, str]:
+    """Four users (id by role) and a game of ``owner`` shared with ``editor`` and ``viewer``;
+    the client is logged in as ``owner``. The game id is under ``"game"``."""
+    ids = {}
+    for who, (email, name) in PEOPLE.items():
+        r = await admin_client.post(
+            "/api/admin/users", json={"email": email, "name": name, "password": PASSWORD}
+        )
+        assert r.status_code == 201, r.text
+        ids[who] = r.json()["id"]
+    await login(admin_client, "owner")
+    r = await admin_client.post("/api/games", json={"title": "Shared hand", "hands": deal()})
+    assert r.status_code == 201, r.text
+    ids["game"] = r.json()["id"]
+    for who, permission in (("editor", "edit"), ("viewer", "view")):
+        r = await admin_client.put(
+            f"/api/games/{ids['game']}/shares/{ids[who]}", json={"permission": permission}
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["permission"] == permission
+    return ids

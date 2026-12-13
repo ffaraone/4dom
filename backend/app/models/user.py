@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Integer,
     String,
     UniqueConstraint,
     event,
@@ -41,6 +42,11 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # UI language (app.core.i18n.SUPPORTED_LANGUAGES); None until the user picks one
     language: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    # profile (F8.12): a short plain-text bio and a photo in the media storage
+    bio: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # bumped on every change of the photo: part of its URL, so browsers may cache it forever
+    avatar_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # replay settings (schemas.user.ReplaySettings); None = the defaults
     replay: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # video export choices (schemas.user.VideoSettings); None = the defaults
@@ -50,6 +56,12 @@ class User(Base):
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+    @property
+    def avatar_url(self) -> str | None:
+        if not self.avatar_key:
+            return None
+        return f"/api/users/{self.id}/avatar?v={self.avatar_version}"
 
 
 def search_text(name: str, username: str | None) -> str:

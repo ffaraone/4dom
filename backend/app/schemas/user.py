@@ -79,6 +79,38 @@ class UserCard(BaseModel):
     id: uuid.UUID
     name: str
     username: str | None = None
+    # the profile photo, or None (the UI shows initials)
+    avatar_url: str | None = None
+
+
+class UserSummary(UserCard):
+    """A user in the directory."""
+
+    bio: str | None = None
+
+
+class UserProfile(UserSummary):
+    created_at: datetime
+
+
+BIO_MAX = 500
+
+
+def _clean_bio(value: str | None) -> str | None:
+    """Plain text, trimmed; an empty bio is no bio."""
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _clean_name(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = " ".join(value.split())
+    if not value:
+        raise ValueError("the name cannot be empty")
+    return value
 
 
 class UserOut(BaseModel):
@@ -93,6 +125,8 @@ class UserOut(BaseModel):
     is_owner: bool = False
     created_at: datetime
     has_password: bool = False
+    bio: str | None = None
+    avatar_url: str | None = None
     language: Language | None = None
     replay: ReplaySettings | None = None
     video: VideoSettings | None = None
@@ -130,6 +164,12 @@ class MeUpdate(BaseModel):
     language: Language | None = None
     replay: ReplaySettings | None = None
     video: VideoSettings | None = None
+    # the profile (F8.12); the username stays with the admins
+    name: str | None = Field(default=None, max_length=200)
+    bio: str | None = Field(default=None, max_length=BIO_MAX)
+
+    _name = field_validator("name")(_clean_name)
+    _bio = field_validator("bio")(_clean_bio)
 
 
 class LoginRequest(BaseModel):

@@ -205,7 +205,8 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | POST             | /api/auth/login              | e-mail or username + password (sets the cookie) |
 | GET              | /api/auth/{provider}/login   | start a Google/GitHub login                     |
 | GET              | /api/auth/me                 | current user                                    |
-| PATCH            | /api/auth/me                 | change your own settings: `{language, replay, video}` |
+| PATCH            | /api/auth/me                 | change your own settings and profile: `{language, replay, video, name, bio}` |
+| PUT/DELETE       | /api/auth/me/avatar          | a new profile photo (multipart `file`: JPEG, PNG or WebP; stored as a 512 px WebP) / remove it |
 | GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
 | PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
 | GET/POST         | /api/games                   | list (`?scope=mine\|shared\|all`, `all` for admins) / create games |
@@ -220,6 +221,8 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET              | /api/games/{id}/shares       | who the game is shared with (owner)             |
 | PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit}` or unshare (owner); a user removes their own share to leave |
 | GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `limit`, `offset` |
+| GET              | /api/users/{id}              | a profile: name, username, bio, photo URL, member since |
+| GET              | /api/users/{id}/avatar       | the profile photo (WebP; its URL changes with every new photo) |
 
 Moves take `auto_pass: true` to pass at once for every following player who holds no tile that
 fits; `DELETE …/moves/last?auto_pass=true` then takes those passes back with the move before

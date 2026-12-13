@@ -1,15 +1,21 @@
-import { LayoutGrid, LogOut, ShieldCheck } from "lucide-react";
+import { LayoutGrid, LogOut, ShieldCheck, UserRound, Users } from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { Button as AriaButton } from "react-aria-components";
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useNavigate,
+} from "react-router-dom";
 import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
-import { Avatar } from "@/components/base/avatar/avatar";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { RouteProvider } from "@/providers/router-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import { cx } from "@/utils/cx";
-import { initials } from "@/utils/initials";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { LanguageSelect, ThemeSelect } from "./components/LanguageSelect";
 import { Logo } from "./components/Logo";
@@ -17,6 +23,9 @@ import { AdminPage } from "./pages/AdminPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
 import { LoginPage } from "./pages/LoginPage";
+import { PeoplePage } from "./pages/PeoplePage";
+import { ProfilePage } from "./pages/ProfilePage";
+import { UserAvatar } from "./components/UserAvatar";
 
 function NavItem({
   to,
@@ -49,6 +58,7 @@ function NavItem({
 function AccountMenu() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   if (!user) return null;
   return (
     <Dropdown.Root>
@@ -56,17 +66,21 @@ function AccountMenu() {
         aria-label={t("nav.account")}
         className="flex cursor-pointer items-center gap-2 rounded-full outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <Avatar size="sm" initials={initials(user.name)} />
+        <UserAvatar user={user} />
       </AriaButton>
       <Dropdown.Popover className="w-64">
         <div className="flex items-center gap-3 border-b border-secondary px-4 py-3">
-          <Avatar size="md" initials={initials(user.name)} />
+          <UserAvatar user={user} size="md" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-primary">{user.name}</p>
             <p className="truncate text-sm text-tertiary">{user.email}</p>
           </div>
         </div>
-        <Dropdown.Menu aria-label={t("nav.account")} onAction={() => void logout()}>
+        <Dropdown.Menu
+          aria-label={t("nav.account")}
+          onAction={(key) => (key === "profile" ? navigate(`/people/${user.id}`) : void logout())}
+        >
+          <Dropdown.Item id="profile" icon={UserRound} label={t("nav.profile")} />
           <Dropdown.Item id="logout" icon={LogOut} label={t("nav.signOut")} />
         </Dropdown.Menu>
       </Dropdown.Popover>
@@ -92,6 +106,7 @@ function Shell() {
             <Logo />
           </NavLink>
           <NavItem to="/" icon={LayoutGrid} label={t("nav.games")} />
+          <NavItem to="/people" icon={Users} label={t("nav.people")} />
           {user.role === "admin" && (
             <NavItem to="/admin" icon={ShieldCheck} label={t("nav.backoffice")} />
           )}
@@ -123,6 +138,8 @@ export default function App() {
                 <Route path="/" element={<GamesPage />} />
                 <Route path="/games/:id" element={<GamePage />} />
                 <Route path="/games/:id/:tab" element={<GamePage />} />
+                <Route path="/people" element={<PeoplePage />} />
+                <Route path="/people/:id" element={<ProfilePage />} />
                 <Route path="/admin" element={<AdminOnly />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

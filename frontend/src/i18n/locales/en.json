@@ -24,7 +24,9 @@
       "light": "Light",
       "dark": "Dark",
       "system": "System"
-    }
+    },
+    "people": "People",
+    "profile": "My profile"
   },
   "seats": {
     "south": "South",
@@ -499,6 +501,11 @@
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
       "not_found": "This game is not shared with that person."
+    },
+    "avatar": {
+      "invalid_image": "This is not a JPEG, PNG or WebP picture, or it is too large (at most 4096 pixels a side).",
+      "too_large": "The photo is larger than {{max_mb}} MB.",
+      "unreadable": "This picture cannot be opened. Try a JPEG or PNG file."
     }
   },
   "share": {
@@ -520,5 +527,34 @@
     "nobody": "Not shared with anyone yet.",
     "remove": "Stop sharing with {{name}}",
     "username": "@{{username}}"
+  },
+  "people": {
+    "title": "People",
+    "subtitle": "Everyone who uses the app. Open a profile to see who they are.",
+    "searchLabel": "Search people",
+    "searchPlaceholder": "Search by name or username",
+    "empty": "Nobody matches “{{query}}”.",
+    "loadMore": "Show more",
+    "back": "People"
+  },
+  "profile": {
+    "edit": "Edit profile",
+    "editTitle": "Edit your profile",
+    "editDescription": "Everyone who uses the app sees your photo, name and bio.",
+    "photo": "Photo",
+    "photoHelp": "A JPEG, PNG or WebP picture. You choose the square to keep; the location and other details in the file are removed.",
+    "addPhoto": "Add a photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "cropLabel": "Your photo: drag to move it",
+    "cropHelp": "Drag the picture to place it, and zoom with the slider.",
+    "zoom": "Zoom",
+    "name": "Name",
+    "bio": "Bio",
+    "bioPlaceholder": "A few words about you and your domino",
+    "bioCount": "{{count}}/{{max}}",
+    "noBio": "No bio yet.",
+    "noBioMine": "You have not written a bio yet.",
+    "memberSince": "Member since {{date}}"
   }
 }

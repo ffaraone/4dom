@@ -9,7 +9,7 @@ import pytest
 from app.cli import prune_media_files
 from app.core.config import get_settings
 from app.core.mp4 import NotMp4, read_mp4
-from tests.test_api import deal
+from tests.helpers import deal
 
 MB = 1024 * 1024
 
@@ -38,15 +38,6 @@ def mp4(
 
 
 META = {"kind": "export", "title": "Lesson 1", "range_from": 0, "range_to": 12, "language": "en"}
-
-
-@pytest.fixture
-def media(tmp_path):
-    settings = get_settings()
-    saved = settings.media_dir, settings.video_max_mb, settings.video_quota_mb
-    settings.media_dir = tmp_path
-    yield tmp_path
-    settings.media_dir, settings.video_max_mb, settings.video_quota_mb = saved
 
 
 def files(root) -> list:
