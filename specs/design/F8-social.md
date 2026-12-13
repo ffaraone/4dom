@@ -1,6 +1,6 @@
 # F8 — Sharing, publishing and profiles: design
 
-Status: in progress (PR 1–4 merged, PR 5) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
+Status: in progress (PR 1–5 merged, PR 6) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
 
 ## Summary
 
@@ -418,18 +418,21 @@ count; profiles and people cards show the user rating.
 - Creates (logging in as the bootstrap admin, then as each sample user):
   - 12 users `@sample.example` with password `sample-pass`, usernames, bios, cities and
     countries (Spain, Cuba, Puerto Rico, Dominican Republic, Venezuela, Mexico, USA…), and
-    generated profile pictures (Pillow: initials on a coloured background, no real faces);
+    generated profile pictures (Pillow: a domino tile on a coloured background, no real faces);
   - about 25 games dealt at random and played to the end by a simple robot (legal moves from
     the API's state, random thinking levels), with Markdown descriptions;
   - shares (view and edit) and co-authors;
   - about two thirds of the games published, some videos (a short committed sample clip,
-    `scripts/sample/clip.mp4`, about 30 KB, with a generated poster), some of them public;
+    `scripts/sample/clip.mp4`, 4 s and about 8 KB, with a generated poster drawn in DejaVu Sans,
+    which the app image has, so accents show), some of them public;
   - ratings from other users on public games and videos, skewed so the *Best rated* order
     is interesting.
 - `--seed N` makes the run reproducible; `--lang es-ES` writes Spanish titles and
   descriptions.
-- Idempotent per user: an existing sample user is skipped. `--reset` first deletes every
+- A second run stops with a message when the sample users are there (it does not skip them
+  one by one, which would leave half-made data). `--reset` first deletes every
   `@sample.example` account (games, videos and files go with them).
+- About one game in nine is left unfinished, so drafts show up too.
 - Safety: refuses to run unless `API_BASE` is on `localhost`, `127.0.0.1` or the compose
   service name, or `--allow-remote` is given.
 
@@ -522,7 +525,10 @@ New keys under `share.*`, `publish.*`, `people.*`, `profile.*`, `explore.*` and
 ### PR 6 — sample data
 
 1. `scripts/seed_sample.py`, `scripts/sample/clip.mp4`, `make sample`.
-2. Check it on the throw-away stack (twice, to check it is idempotent, and with `--reset`).
+2. Check it on the throw-away stack (twice, to check the second run stops, and with `--reset`).
+3. `docker-compose.screenshots.yaml` gives the throw-away stack its own media folder (tmpfs):
+   it mounts the repository, so it used to write to, and could clean, the dev stack's
+   `./media`.
 
 User guide pages to update once the feature is ready (not before, per `AGENTS.md`): the
 games list, the game page (sharing, read-only mode), saved videos, and new pages for People,

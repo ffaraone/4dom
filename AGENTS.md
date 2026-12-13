@@ -89,6 +89,7 @@ make test          # backend: ruff check, ruff format --check, pytest (Postgres)
 make format        # ruff --fix + ruff format
 make bandit        # security lint
 make seed          # demo data (stack must be up)
+make sample        # richer sample data (stack must be up); args="--reset --lang es-ES"
 make docs-build    # mkdocs build --strict
 make screenshots   # docs/screenshots (en + es) on a throw-away stack
 
@@ -159,6 +160,12 @@ hygiene).
 
 ## Gotchas
 
+- `docker-compose.screenshots.yaml` (the throw-away stack) mounts the repository but keeps
+  its media in a tmpfs. Never point it at `./media`, and never prune or delete files there
+  from a throw-away database: they are the dev stack's files.
+- `scripts/seed_sample.py` (`make sample`) loads `@sample.example` users and their content
+  through the API; a second run stops, `--reset` deletes them first. `seed_demo.py` stays as
+  it is for the screenshots.
 - Only port 5173 is published. Vite proxies `/api` to the backend, so `FOURDOM_BACKEND_URL`
   (used to build OAuth callback URLs) is normally the **frontend** URL.
 - OAuth providers are registered at import time of `app/api/auth.py`, only when both client id

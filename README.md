@@ -129,6 +129,7 @@ account. GitHub works the same way, with the callback `/api/auth/github/callback
 | `make format`  | `ruff --fix` + `ruff format` (frontend: `npm run format`)                  |
 | `make bandit`  | security lint of the backend                                               |
 | `make seed`    | demo accounts (`maria`, `jose`) and three example games                    |
+| `make sample`  | richer sample data: 12 users, ~25 games, shares, published games and videos, ratings (`args="--reset --lang es-ES"`) |
 | `make bash`    | a shell in the dev image                                                   |
 | `make screenshots` | regenerate the user-guide screenshots (English and Spanish)            |
 | `make docs-serve` | user guide with live reload on <http://localhost:8001>                  |
@@ -185,7 +186,7 @@ backend/
   app/core/         settings (FOURDOM_*), security (bcrypt, JWT), error codes, languages,
                     storage.py (saved files), mp4.py (reads an MP4's duration and tracks)
   alembic/          migrations
-  scripts/          seed_demo.py, screenshots.py, export_error_codes.py
+  scripts/          seed_demo.py, seed_sample.py (+ sample/clip.mp4), screenshots.py, export_*.py
   tests/            pytest: engine + API
 frontend/
   src/pages/        Login, Games, Game (setup / play / display tabs), Admin
