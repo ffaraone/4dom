@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { Place } from "../components/CountryFlag";
+import { CountrySelect } from "../components/CountrySelect";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { api } from "../api/client";
 import type { UserSummary } from "../api/types";
@@ -31,6 +33,7 @@ export function PersonCard({ person }: { person: UserSummary }) {
             {t("share.username", { username: person.username })}
           </span>
         )}
+        <Place city={person.city} country={person.country} className="text-sm text-tertiary" />
         {person.bio && <span className="line-clamp-2 text-sm text-secondary">{person.bio}</span>}
       </span>
     </Link>
@@ -41,6 +44,7 @@ export function PeoplePage() {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const [query, setQuery] = useState(search.get("q") ?? "");
+  const [country, setCountry] = useState<string | null>(search.get("country"));
   const [people, setPeople] = useState<UserSummary[] | null>(null);
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -49,10 +53,10 @@ export function PeoplePage() {
 
   useEffect(() => {
     const id = setTimeout(() => {
-      setSearch(q ? { q } : {}, { replace: true });
+      setSearch({ ...(q ? { q } : {}), ...(country ? { country } : {}) }, { replace: true });
       setError(null);
       api.users
-        .search(q, PAGE_SIZE)
+        .search(q, PAGE_SIZE, 0, country ?? undefined)
         .then((list) => {
           setPeople(list);
           setMore(list.length === PAGE_SIZE);
@@ -60,13 +64,13 @@ export function PeoplePage() {
         .catch(setError);
     }, SEARCH_DELAY);
     return () => clearTimeout(id);
-  }, [q, setSearch]);
+  }, [q, country, setSearch]);
 
   const loadMore = async () => {
     if (!people) return;
     setLoadingMore(true);
     try {
-      const next = await api.users.search(q, PAGE_SIZE, people.length);
+      const next = await api.users.search(q, PAGE_SIZE, people.length, country ?? undefined);
       setPeople([...people, ...next]);
       setMore(next.length === PAGE_SIZE);
     } catch (e) {
@@ -79,14 +83,22 @@ export function PeoplePage() {
   return (
     <Page>
       <PageHeader title={t("people.title")} description={t("people.subtitle")} />
-      <div className="max-w-md">
-        <Input
-          icon={Search}
-          aria-label={t("people.searchLabel")}
-          placeholder={t("people.searchPlaceholder")}
-          value={query}
-          onChange={setQuery}
-          autoFocus
+      <div className="flex flex-wrap gap-3">
+        <div className="w-full max-w-md">
+          <Input
+            icon={Search}
+            aria-label={t("people.searchLabel")}
+            placeholder={t("people.searchPlaceholder")}
+            value={query}
+            onChange={setQuery}
+            autoFocus
+          />
+        </div>
+        <CountrySelect
+          className="w-full max-w-64"
+          value={country}
+          onChange={setCountry}
+          placeholder={t("people.anyCountry")}
         />
       </div>
       {error ? <p className="text-sm text-error-primary">{errorMessage(error)}</p> : null}
@@ -95,7 +107,9 @@ export function PeoplePage() {
       ) : people.length === 0 ? (
         <div className="card flex flex-col items-center gap-4 px-6 py-12 text-center">
           <FeaturedIcon icon={SearchX} color="gray" theme="modern" size="lg" />
-          <p className="text-md font-semibold text-primary">{t("people.empty", { query: q })}</p>
+          <p className="text-md font-semibold text-primary">
+            {q ? t("people.empty", { query: q }) : t("people.emptyCountry")}
+          </p>
         </div>
       ) : (
         <>

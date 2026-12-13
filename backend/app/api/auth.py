@@ -103,8 +103,9 @@ async def update_me(payload: MeUpdate, db: DB, user: CurrentUser) -> UserOut:
         user.video = payload.video.model_dump() if payload.video else None
     if payload.name is not None:
         user.name = payload.name
-    if "bio" in payload.model_fields_set:
-        user.bio = payload.bio
+    for field in ("bio", "city", "country"):
+        if field in payload.model_fields_set:
+            setattr(user, field, getattr(payload, field))
     await db.commit()
     await db.refresh(user)
     return user_out(user)

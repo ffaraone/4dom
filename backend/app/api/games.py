@@ -18,6 +18,7 @@ from app.core.access import (
     share_access,
 )
 from app.core.errors import ApiError, domino_error
+from app.core.markdown import excerpt
 from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.audience import Audience
@@ -146,6 +147,7 @@ async def summaries(
     for g, access in rows:
         summary = GameSummary.model_validate(g)
         summary.move_count = len(g.moves)
+        summary.excerpt = excerpt(g.description)
         summary.access = access.name  # type: ignore[assignment]
         summary.owner = owners.get(g.owner_id)
         summary.shared_count = counts.get(g.id, 0)
@@ -165,6 +167,7 @@ async def create_game(payload: GameCreate, db: DB, user: CurrentUser) -> GameOut
     game = Game(
         owner_id=user.id,
         title=payload.title,
+        description=payload.description,
         players=payload.players,
         hands=payload.hands,
         first_seat=payload.first_seat,
@@ -206,6 +209,8 @@ async def update_game(
         )
     if payload.title is not None:
         game.title = payload.title
+    if "description" in payload.model_fields_set:
+        game.description = payload.description
     if payload.players is not None:
         game.players = payload.players
     if payload.hands is not None:
@@ -247,6 +252,7 @@ async def copy_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
     copy = Game(
         owner_id=user.id,
         title=game.title,
+        description=game.description,
         players=list(game.players),
         hands=[list(h) for h in game.hands],
         first_seat=game.first_seat,

@@ -45,6 +45,9 @@ class User(Base):
     # profile (F8.12): a short plain-text bio and a photo in the media storage
     bio: Mapped[str | None] = mapped_column(String(500), nullable=True)
     avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # where they play (F8.21): a free-text city and an ISO 3166-1 alpha-2 code (core.countries)
+    city: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True, index=True)
     # bumped on every change of the photo: part of its URL, so browsers may cache it forever
     avatar_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # replay settings (schemas.user.ReplaySettings); None = the defaults

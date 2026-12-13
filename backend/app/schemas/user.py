@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.countries import COUNTRIES
 from app.core.i18n import Language
 from app.models.user import UserRole
 
@@ -87,6 +88,8 @@ class UserSummary(UserCard):
     """A user in the directory."""
 
     bio: str | None = None
+    city: str | None = None
+    country: str | None = None
 
 
 class UserProfile(UserSummary):
@@ -97,6 +100,23 @@ class UserProfile(UserSummary):
 
 
 BIO_MAX = 500
+CITY_MAX = 100
+
+
+def _clean_city(value: str | None) -> str | None:
+    """One line, single spaces; an empty city is no city."""
+    if value is None:
+        return None
+    return " ".join(value.split()) or None
+
+
+def _check_country(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    code = value.strip().upper()
+    if code not in COUNTRIES:
+        raise ValueError("not an ISO 3166-1 alpha-2 country code")
+    return code
 
 
 def _clean_bio(value: str | None) -> str | None:
@@ -129,6 +149,8 @@ class UserOut(BaseModel):
     created_at: datetime
     has_password: bool = False
     bio: str | None = None
+    city: str | None = None
+    country: str | None = None
     avatar_url: str | None = None
     language: Language | None = None
     replay: ReplaySettings | None = None
@@ -170,9 +192,14 @@ class MeUpdate(BaseModel):
     # the profile (F8.12); the username stays with the admins
     name: str | None = Field(default=None, max_length=200)
     bio: str | None = Field(default=None, max_length=BIO_MAX)
+    # where they play (F8.21); null or "" clears them
+    city: str | None = Field(default=None, max_length=CITY_MAX)
+    country: str | None = Field(default=None, max_length=8)
 
     _name = field_validator("name")(_clean_name)
     _bio = field_validator("bio")(_clean_bio)
+    _city = field_validator("city")(_clean_city)
+    _country = field_validator("country")(_check_country)
 
 
 class LoginRequest(BaseModel):

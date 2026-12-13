@@ -31,10 +31,17 @@ export interface User {
   /** the profile (F8.12) */
   bio: string | null;
   avatar_url: string | null;
+  /** where they play (F8.21): free text, and an ISO 3166-1 alpha-2 code */
+  city: string | null;
+  country: string | null;
 }
 
 /** The longest bio, in characters (`BIO_MAX` in backend/app/schemas/user.py). */
 export const BIO_MAX = 500;
+/** The longest city name (`CITY_MAX` in backend/app/schemas/user.py). */
+export const CITY_MAX = 100;
+/** The longest game description (`DESCRIPTION_MAX` in backend/app/schemas/game.py). */
+export const DESCRIPTION_MAX = 10_000;
 
 /** Replay playback speeds (F3.2). Mirrors `ReplaySettings.speed` in backend/app/schemas/user.py. */
 export const SPEEDS = [0.5, 1, 1.5, 2, 4] as const;
@@ -226,6 +233,8 @@ export interface UserCard {
 /** A user in the directory. */
 export interface UserSummary extends UserCard {
   bio: string | null;
+  city: string | null;
+  country: string | null;
 }
 
 export interface UserProfile extends UserSummary {
@@ -252,6 +261,8 @@ export interface Game {
   id: string;
   owner_id: string;
   title: string;
+  /** Markdown (F8.23) */
+  description: string | null;
   players: string[];
   hands: Tile[][];
   first_seat: number;
@@ -277,6 +288,8 @@ export interface Game {
 export interface GameSummary {
   id: string;
   title: string;
+  /** the description as plain text, cut short */
+  excerpt: string | null;
   players: string[];
   first_seat: number;
   move_count: number;

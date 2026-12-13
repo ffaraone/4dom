@@ -58,6 +58,7 @@ export function GameCard({ game }: { game: GameSummary }) {
       <span className="truncate text-md font-semibold text-primary">{game.title}</span>
       <span className="truncate text-sm text-secondary">{game.players.join(" · ")}</span>
       <span className="line-clamp-2 text-sm text-tertiary">{state}</span>
+      {game.excerpt && <span className="line-clamp-3 text-sm text-secondary">{game.excerpt}</span>}
       <span className="mt-auto pt-1">
         <Byline owner={game.owner} date={game.published_at} />
       </span>

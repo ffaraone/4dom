@@ -208,6 +208,23 @@ lessons that other users pay to access) is a later phase; F8 must not make it ha
 | F8.19 | Must | Admins see and change all content, published, shared or private. |
 | F8.20 | Must | One access policy decides who sees what, for single items, lists and files, so paid channels can be added in one place. Published state is an audience (`private`, `public`, later `channel`), not a flag. |
 
+**Requirements — profile location, game descriptions, ratings and sample data** (added
+2026-12-13)
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F8.21 | Must | A profile has an optional city (free text) and an optional country (chosen from a list). The country shows as a flag with its name, on the profile and on people cards. |
+| F8.22 | Should | The People page filters by country. |
+| F8.23 | Must | A game has an optional description in Markdown (up to 10,000 characters), written in an editor with a toolbar and a preview. The owner and editors change it at any time, moves or not. |
+| F8.24 | Must | The description is shown, rendered, on the game page to everyone who can see the game. Raw HTML in it is never rendered. Cards show a plain-text excerpt. |
+| F8.25 | Must | The owner marks people with an edit share as **co-authors** of a game. Co-authors are shown with the owner on cards and the game page. Removing the edit share removes the co-authorship. |
+| F8.26 | Must | A user rates a public game or a public video from 1 to 5 stars, changes or removes the rating. Authors (a game's owner and co-authors, a video's saver) cannot rate their own content. |
+| F8.27 | Must | Games and videos show their average rating and number of ratings, and the user's own rating. |
+| F8.28 | Must | A user's rating is the average of every rating received by the public games they own or co-author and the public videos they saved. Every author of a game gets each of its ratings in full. It is shown on the profile and people cards. |
+| F8.29 | Should | *Explore* sorts by newest or by best rated. |
+| F8.30 | Must | Unpublishing keeps the ratings but hides them and stops new ones; they come back with the content. |
+| F8.31 | Must | A script loads sample data for development and demos: users with profiles, finished games with descriptions, shares, co-authors, published games and videos, and ratings. It refuses to run against a non-local server without an explicit flag. |
+
 **Acceptance criteria**
 
 - A viewer's attempt to record a move gets 403, and a user with no share and no published
@@ -217,6 +234,9 @@ lessons that other users pay to access) is a later phase; F8 must not make it ha
 - Searching "jose" finds "José".
 - An uploaded photo with GPS data in its EXIF is served without it.
 - After unpublishing, a stranger's next request for the video file fails.
+- A description containing `<script>` shows it as text, not as a tag.
+- A co-author's profile rating includes the ratings of the games they co-authored.
+- An author trying to rate their own game gets 403.
 
 ## F5 — Play against robots
 

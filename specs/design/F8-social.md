@@ -1,6 +1,6 @@
 # F8 — Sharing, publishing and profiles: design
 
-Status: in progress (PR 1 and PR 2 merged, PR 3) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
+Status: in progress (PR 1–3 merged, PR 4) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
 
 ## Summary
 
@@ -41,8 +41,8 @@ Non-goals:
   later.
 - **Notifications** ("Ana shared a game with you"). The *Shared with me* list is the only
   signal in this phase.
-- **Comments, likes, follows.** Not asked for. Follows would fit later as a table beside
-  `game_shares`.
+- **Comments and follows.** Not asked for. Follows would fit later as a table beside
+  `game_shares`. Star ratings were added later (PR 5).
 - **Live updates** between two editors of the same game. Each editor sees the other's
   moves on the next load. The stale-move check (F8.6) keeps the data right.
 - **Hiding hands from viewers.** A viewer of a shared or published game gets every hand,
@@ -290,6 +290,149 @@ saves it, so right after the upload it takes a frame and sends it with
 `PUT /videos/{id}/poster`. The picture is stored next to the MP4 at `videos/<owner>/<id>.jpg`
 and re-encoded by Pillow like an avatar. Older videos show a generic tile instead.
 
+## Location, descriptions, co-authors and ratings (PR 4–6)
+
+Added on 2026-12-13, after PR 3: F8.21 to F8.31.
+
+### Profile location (PR 4)
+
+- `User.city` (`String(100)`, free text, trimmed, empty → null) and `User.country`
+  (`String(2)`, an ISO 3166-1 alpha-2 code, upper case). The server checks the code against
+  a fixed list in `core/countries.py` (no new dependency), so `XX` is a 422.
+- Names are never stored: the browser names the country in the UI language with
+  `Intl.DisplayNames`, so Spanish users read "España" and English users "Spain".
+- **Flags:** emoji flags are not drawn on Windows (it shows two letters), so the flag is an
+  SVG from `country-flag-icons` (MIT). Its 3:2 SVGs are imported by URL through a Vite glob,
+  so only the flags on screen are downloaded. A `CountryFlag` component draws flag + name.
+- The country picker is the Untitled UI combobox with a search, listing the codes from the
+  same list sorted by localised name.
+- `PATCH /auth/me` takes `city` and `country` (null clears them). `UserCard` and
+  `UserProfile` gain both. `GET /users` gains `?country=XX` (F8.22).
+- The address is visible to every user (it is a profile field, like the bio): the edit
+  dialog says so.
+
+### Game description (PR 4)
+
+- `Game.description: str | None` (`Text`, at most 10,000 characters, checked by the schema).
+  It is not part of the setup, so it can change after the first move.
+- Editable with `PATCH /games/{id}` by owner and editors (it is content, like the moves;
+  `title` stays owner-only). A copy keeps the description.
+- **Rendering:** `react-markdown` (MIT) with `remark-gfm` (tables, strike-through, task
+  lists). Raw HTML is not rendered (`react-markdown`'s default, no `rehype-raw`), links get
+  `target="_blank" rel="noopener noreferrer nofollow"`, images are not rendered (the text
+  shows instead) so a description cannot load third-party content. Both libraries are loaded
+  on demand with the game page.
+- **Editor:** a `MarkdownEditor` component: a textarea with a small toolbar (bold, italic,
+  heading, bulleted and numbered list, quote, link) that wraps the selection, *Write* and
+  *Preview* tabs, and a character count. No WYSIWYG library: the text stays plain Markdown,
+  which is what is stored, and the editor stays small.
+- **Where:** an *About* panel on the game page, above the moves, collapsed after the first
+  lines; an *Edit description* button for owner and editors opens the editor in a modal.
+  Cards show a plain-text excerpt (Markdown stripped, first 160 characters) computed by
+  the server (`GameSummary.excerpt`), so a list does not ship whole descriptions.
+
+### Co-authors (PR 5)
+
+- `GameShare.co_author: bool` (default false). Valid only with `permission = edit`:
+  changing a share to *view* clears it, removing the share removes it. No new table: a
+  co-author is an editor the owner credits.
+- `PUT /games/{id}/shares/{user_id}` takes `{permission, co_author}`; the share dialog gets
+  a *Co-author* checkbox on edit rows. Owner only, as today.
+- `GameSummary` and `GameOut` gain `authors: UserCard[]` (owner first, then co-authors by
+  name). Cards and the game page show all of them.
+- A co-author's profile lists the public games they co-authored with their own, and
+  `published_games` counts them.
+
+### Ratings (PR 5)
+
+```python
+class GameRating(Base):          # models/rating.py
+    __tablename__ = "game_ratings"
+    game_id = FK games.id, ondelete CASCADE, primary key
+    user_id = FK users.id, ondelete CASCADE, primary key, index
+    stars: int                   # 1..5, CHECK constraint
+    created_at, updated_at
+
+class VideoRating(Base):         # the same for videos
+    __tablename__ = "video_ratings"
+```
+
+Two tables rather than one with a "target type": real foreign keys, so deleting a game,
+video or user cascades without code.
+
+Endpoints:
+
+| Method | Path | What |
+| --- | --- | --- |
+| `PUT` | `/games/{id}/rating` | `{stars: 1..5}`: rate or change |
+| `DELETE` | `/games/{id}/rating` | remove your rating |
+| `PUT`/`DELETE` | `/videos/{id}/rating` | the same for a video |
+
+Rules, in `core/access.py` next to the rest of the policy (`may_rate_game`,
+`may_rate_video`):
+
+- The item must be public (`ratings.not_public`, 409) and visible (404 otherwise, as usual).
+- Authors cannot rate (`ratings.own_content`, 403): a game's owner and co-authors; a
+  video's saver. Admins rate like any user, except their own content.
+- A rating a user gave *before* becoming a co-author is deleted when the owner credits
+  them, so authors never rate themselves. Once no longer a co-author, they may rate again.
+
+Output: games and videos gain `rating: {average: float | null, count: int, mine: int | null}`.
+For a private item (unpublished) `average` and `count` are hidden (null and 0) for everyone
+but authors and admins, and `PUT` is refused; the rows stay, so republishing brings them back
+(F8.30).
+
+**User rating** (F8.28): one aggregate over the union of
+
+- ratings of public games where the user is the owner or a co-author, and
+- ratings of public videos the user saved.
+
+Each rating counts once per author, in full: a 5-star rating of a game with two authors adds
+a 5 to both. `UserCard` and `UserProfile` gain `rating: {average, count}`. Computed with SQL
+aggregates on read; the directory computes it for the page of users in one grouped query.
+No stored counters for now: a column updated on every rating would need care with
+co-authors joining and leaving, and the tables are small. If it gets slow, a materialised
+`user_stats` table can be added without changing the API.
+
+**Explore sort** (F8.29): `?sort=newest|rating`. *Best rated* orders by a weighted
+(Bayesian) score, so one 5-star vote does not beat forty 4.8s:
+
+    score = (C × m + sum of stars) / (C + number of ratings)
+
+`m` is the mean of all ratings of public items of that kind (games or videos) and `C = 5`
+(`RATING_PRIOR_VOTES` in `core/ratings.py`): an item needs about five votes before its own
+average dominates. Ties go to more ratings, then newer; unrated items come last. The score
+orders lists only: the average shown on cards stays the plain average, which is what users
+expect to read.
+
+**UI:** a `StarRating` component (React Aria radio group, keyboard-accessible, half stars
+for display only). The game page and the video page show the average and count, and for
+users who may rate, five stars to click plus *Remove my rating*. Cards show the average and
+count; profiles and people cards show the user rating.
+
+### Sample data (PR 6)
+
+- `backend/scripts/seed_sample.py`, run by `make sample` (the stack must be up), through the
+  API like `seed_demo.py`, so every game is validated by the engine. `seed_demo.py` stays as
+  it is for the documentation screenshots.
+- Creates (logging in as the bootstrap admin, then as each sample user):
+  - 12 users `@sample.example` with password `sample-pass`, usernames, bios, cities and
+    countries (Spain, Cuba, Puerto Rico, Dominican Republic, Venezuela, Mexico, USA…), and
+    generated profile pictures (Pillow: initials on a coloured background, no real faces);
+  - about 25 games dealt at random and played to the end by a simple robot (legal moves from
+    the API's state, random thinking levels), with Markdown descriptions;
+  - shares (view and edit) and co-authors;
+  - about two thirds of the games published, some videos (a short committed sample clip,
+    `scripts/sample/clip.mp4`, about 30 KB, with a generated poster), some of them public;
+  - ratings from other users on public games and videos, skewed so the *Best rated* order
+    is interesting.
+- `--seed N` makes the run reproducible; `--lang es-ES` writes Spanish titles and
+  descriptions.
+- Idempotent per user: an existing sample user is skipped. `--reset` first deletes every
+  `@sample.example` account (games, videos and files go with them).
+- Safety: refuses to run unless `API_BASE` is on `localhost`, `127.0.0.1` or the compose
+  service name, or `--allow-remote` is given.
+
 ## Preparing for paid channels
 
 Payments are out of scope, but these choices keep them possible without a rewrite:
@@ -354,6 +497,33 @@ New keys under `share.*`, `publish.*`, `people.*`, `profile.*`, `explore.*` and
    of a private game (video yes, game no, `game: null`), unpublish removes file access
    immediately, admin can unpublish.
 
+### PR 4 — profile location and game description
+
+1. Migration `0011_location_description`: `users.city`, `users.country`, `games.description`.
+2. `core/countries.py`, `PATCH /auth/me`, `?country=` on `/users`, description on
+   `PATCH /games/{id}`, `excerpt` on summaries.
+3. Frontend: country combobox and `CountryFlag`, city and country in the profile dialog,
+   profile and people cards, country filter; `MarkdownEditor`, *About* panel, card excerpts.
+4. Tests: invalid country, city trimming, country filter; description by owner and editor
+   (not viewer), after moves, length limit, excerpt stripping; vitest for the toolbar
+   helpers and for HTML not being rendered.
+
+### PR 5 — co-authors and ratings
+
+1. Migration `0012_ratings`: `game_shares.co_author`, `game_ratings`, `video_ratings`.
+2. Co-authors in shares and outputs; rating endpoints and rules in `core/access.py`;
+   aggregates on items, users and the directory; `sort=rating` on Explore.
+3. Frontend: co-author checkbox, author lists, `StarRating`, ratings on cards, pages and
+   profiles, the sort on Explore.
+4. Tests: who may rate (author, co-author, stranger, private item), change and remove,
+   unpublish hides and blocks, the user rating with co-authors and videos, crediting a
+   co-author removes their earlier rating, deleting a game or user cascades, sort order.
+
+### PR 6 — sample data
+
+1. `scripts/seed_sample.py`, `scripts/sample/clip.mp4`, `make sample`.
+2. Check it on the throw-away stack (twice, to check it is idempotent, and with `--reset`).
+
 User guide pages to update once the feature is ready (not before, per `AGENTS.md`): the
 games list, the game page (sharing, read-only mode), saved videos, and new pages for People,
 Profile and Explore, in English and Spanish.
@@ -373,6 +543,21 @@ Confirmed on 2026-12-12:
 | Who sets the `username`? | Admins, for now. Users edit name, bio and photo |
 | Can users copy a public game into their own games? | Yes, as a Should (F8.17); a copy keeps a link to the original |
 
+Confirmed on 2026-12-13 (PR 4–6):
+
+| Question | Decision |
+| --- | --- |
+| Who is a co-author? | An explicit list: the owner ticks people who already have an edit share |
+| What does a user's rating include? | Ratings of their public games (owned or co-authored) and of the public videos they saved |
+| Sample data? | A new script and `make sample`; `seed_demo.py` stays for the screenshots |
+| Who edits a description? | Owner and editors (it is content); the title stays owner-only |
+| Can authors rate their own content? | No |
+| Are ratings shown on private items? | Only to authors and admins; kept for when the item is republished |
+| Flags? | SVGs from `country-flag-icons`, not emoji (Windows does not draw emoji flags) |
+| Markdown images? | Not rendered, so a description loads nothing from other sites: rich formatting only |
+| *Best rated* order? | A weighted (Bayesian) score from the start, not a plain average |
+| Is the city and country public? | Yes, to every user, like the bio |
+
 ## Alternatives considered
 
 - **`is_public` booleans.** Simpler today, but paid content would need a second flag and
@@ -384,6 +569,13 @@ Confirmed on 2026-12-12:
   `game_shares`.
 - **Storing avatars in Postgres.** Small files, but the media storage exists and moves to
   S3 with the videos. Rejected.
+- **A WYSIWYG editor** (TipTap, Lexical) for descriptions. Heavier, and it stores HTML or
+  its own JSON; plain Markdown in a textarea is what users of a learning site expect and is
+  easy to keep safe. Rejected.
+- **Splitting a rating among co-authors** (a 5 for two authors counts 2.5 each). Rejected:
+  the request says co-authors are considered equally, and an average does not need it.
+- **One `ratings` table with a target type.** No real foreign keys, so cascades need code.
+  Rejected for two tables.
 - **Accent-insensitive search with `unaccent`.** Postgres only; the SQLite tests would
   disagree. Rejected for `name_search`.
 
@@ -443,3 +635,24 @@ Confirmed on 2026-12-12:
   the counts that `GET /users/{id}` now returns.
 - The video page caps the player at 70 % of the window height, so the title and actions stay
   in view for landscape and portrait videos alike.
+
+### PR 4: profile location and game description
+
+- `users.city`, `users.country` (indexed, for the People filter) and `games.description`
+  in migration `0011`. An unknown country code is a plain 422 (schema validation), like a
+  bio that is too long, so no new error code.
+- The country list is copied to `frontend/src/i18n/countries.json` by
+  `scripts/export_countries.py` and checked by a test, like the error codes.
+- Flags: a lazy `import.meta.glob` over `country-flag-icons/3x2/*.svg`, so each flag is a
+  tiny chunk fetched the first time it is drawn. A test checks every country has a flag.
+- The country picker is React Aria's `ComboBox` styled like the kit's inputs (the kit copy
+  has no combobox); its filter ignores accents and case.
+- The description is shown in an *About this game* card under the table, on every tab,
+  folded above 240 px. Owners and editors write it in a modal with the editor; with no
+  description they see an invitation to add one, viewers see nothing.
+- Toolbar actions are pure functions (`utils/markdownEdit.ts`, tested): wrap and unwrap,
+  link with the URL selected, line prefixes with numbered lists. Ctrl+B, Ctrl+I and Ctrl+K.
+- `react-markdown` escapes raw HTML (shown as text), images render their alt text, links
+  open in a new tab with `noopener noreferrer nofollow`, `javascript:` URLs are dropped.
+  Tested with `renderToStaticMarkup`; vitest now also runs `*.test.tsx`.
+- Card excerpts are made by the server (`core/markdown.py`, 160 characters at a word).

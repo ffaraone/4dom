@@ -356,7 +356,18 @@
       "view": "Shared by {{name}} · view only"
     },
     "copy": "Make a copy",
-    "copiedFrom": "Copied from “{{title}}”"
+    "copiedFrom": "Copied from “{{title}}”",
+    "about": {
+      "title": "About this game",
+      "edit": "Edit",
+      "more": "Show more",
+      "less": "Show less",
+      "empty": "Add a description: what this hand teaches, what to look at, who played it.",
+      "editTitle": "Description",
+      "editDescription": "Everyone who can see this game reads it. You can change it at any time.",
+      "label": "Description",
+      "placeholder": "What does this hand teach?"
+    }
   },
   "hand": {
     "playerName": "{{seat}} player name",
@@ -540,7 +551,9 @@
     "searchPlaceholder": "Search by name or username",
     "empty": "Nobody matches “{{query}}”.",
     "loadMore": "Show more",
-    "back": "People"
+    "back": "People",
+    "anyCountry": "Any country",
+    "emptyCountry": "Nobody from this country yet."
   },
   "profile": {
     "edit": "Edit profile",
@@ -572,7 +585,12 @@
     "nothingMine": {
       "games": "You have not published a game yet. Open one and choose Publish.",
       "videos": "You have not published a video yet. Publish one from the Videos menu of its game."
-    }
+    },
+    "city": "City",
+    "cityPlaceholder": "Where you play",
+    "country": "Country",
+    "countryPlaceholder": "Type to search",
+    "placeHelp": "Your city and country are shown on your profile to every user. Both are optional."
   },
   "publish": {
     "button": "Publish",
@@ -609,5 +627,29 @@
       "games": "No game has been published yet.",
       "videos": "No video has been published yet."
     }
+  },
+  "country": {
+    "clear": "Clear the country"
+  },
+  "markdown": {
+    "mode": "Write or preview",
+    "write": "Write",
+    "preview": "Preview",
+    "toolbar": "Formatting",
+    "tools": {
+      "bold": "Bold (Ctrl+B)",
+      "italic": "Italic (Ctrl+I)",
+      "heading": "Heading",
+      "bulleted": "Bulleted list",
+      "numbered": "Numbered list",
+      "quote": "Quote",
+      "link": "Link (Ctrl+K)"
+    },
+    "boldText": "bold text",
+    "italicText": "italic text",
+    "linkText": "link text",
+    "nothing": "Nothing to preview yet.",
+    "help": "Markdown: **bold**, _italic_, # heading, - list, [link](https://…). Pictures are not shown.",
+    "count": "{{count}}/{{max}}"
   }
 }

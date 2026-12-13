@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, event, func
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, event, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.search import fold
@@ -26,6 +26,8 @@ class Game(Base):
     title: Mapped[str] = mapped_column(String(200))
     # the title folded for search (core.search.fold), kept up to date on every save
     title_search: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # what the hand is about, in Markdown (F8.23); not part of the setup, so always editable
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
     # four player names, indexed by seat
     players: Mapped[list[str]] = mapped_column(JSON, default=list)
     # four hands, each a list of [high, low] tiles; may be partially filled during setup
