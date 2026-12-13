@@ -1,4 +1,4 @@
-.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed screenshots docs-serve docs-build
+.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed sample screenshots docs-serve docs-build
 
 # --- host side: everything runs in the dev image ---------------------------------------
 up:            ## start db + api + frontend (http://localhost:5173)
@@ -35,6 +35,9 @@ bash:          ## a shell in the dev image
 
 seed:          ## demo accounts and games through the API (stack must be up)
 	docker compose exec -w /app/backend app uv run python scripts/seed_demo.py
+
+sample:        ## sample users, games, videos and ratings (stack must be up); args="--reset --lang es-ES"
+	docker compose exec -w /app/backend app uv run python scripts/seed_sample.py $(args)
 
 screenshots:   ## regenerate docs/screenshots (English and Spanish) on a throw-away stack
 	./scripts/screenshots.sh

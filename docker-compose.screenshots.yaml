@@ -1,5 +1,7 @@
 # Throw-away stack for `make screenshots` (scripts/screenshots.sh), on top of docker-compose.yaml
-# under its own project name: empty in-memory database, demo admin, nothing published on the host.
+# under its own project name: empty in-memory database and media folder, demo admin, nothing
+# published on the host. The media folder must not be the repo's ./media: that one belongs to
+# the dev stack's database, and files this stack does not know about are real data there.
 services:
   db:
     restart: "no"
@@ -13,6 +15,9 @@ services:
       FOURDOM_ADMIN_PASSWORD: admin1234
       FOURDOM_ADMIN_NAME: Admin
       FOURDOM_COOKIE_SECURE: "false"
+      FOURDOM_MEDIA_DIR: /var/lib/4dom/media
+    tmpfs:
+      - /var/lib/4dom/media
   frontend:
     restart: "no"
     ports: !reset []
