@@ -1,9 +1,4 @@
-from app.domino.tiles import all_tiles
-
-
-def deal():
-    tiles = all_tiles()
-    return [[list(t) for t in tiles[i * 7 : (i + 1) * 7]] for i in range(4)]
+from tests.helpers import deal
 
 
 async def test_health(client):

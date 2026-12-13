@@ -7,7 +7,7 @@ from pathlib import Path
 from app.core.errors import ERROR_CODES
 
 APP = Path(__file__).resolve().parents[1] / "app"
-CODE = re.compile(r'"((?:auth|users|games|shares|videos|domino)\.[a-z0-9_]+)"')
+CODE = re.compile(r'"((?:auth|avatar|users|games|shares|videos|domino)\.[a-z0-9_]+)"')
 
 
 def _codes_in_source() -> set[str]:

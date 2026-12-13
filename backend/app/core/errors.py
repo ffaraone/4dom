@@ -15,6 +15,8 @@ from app.domino.engine import DOMINO_ERROR_CODES, DominoError
 API_ERROR_CODES = frozenset(
     {
         "auth.admin_only",
+        "avatar.invalid_image",
+        "avatar.too_large",
         "auth.email_not_verified",
         "auth.invalid_credentials",
         "auth.no_verified_email",

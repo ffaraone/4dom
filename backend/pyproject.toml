@@ -19,6 +19,7 @@ dependencies = [
     "bcrypt>=4.2",
     "python-multipart>=0.0.12",
     "typer>=0.12",
+    "pillow>=11",
 ]
 
 [dependency-groups]

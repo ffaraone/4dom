@@ -2,48 +2,8 @@
 
 import pytest
 
-from tests.test_api import deal
-from tests.test_videos import media, mp4  # noqa: F401 - media is a fixture
-
-PEOPLE = {
-    "owner": ("owner@example.com", "Olga Owner"),
-    "editor": ("editor@example.com", "Edu Editor"),
-    "viewer": ("viewer@example.com", "José Viewer"),
-    "stranger": ("stranger@example.com", "Sam Stranger"),
-}
-PASSWORD = "secret-pass"
-
-
-async def login(client, who: str) -> None:
-    await client.post("/api/auth/logout")
-    email = "admin@example.com" if who == "admin" else PEOPLE[who][0]
-    password = "admin1234" if who == "admin" else PASSWORD
-    r = await client.post("/api/auth/login", json={"email": email, "password": password})
-    assert r.status_code == 200, r.text
-
-
-@pytest.fixture
-async def people(admin_client) -> dict[str, str]:
-    """Four users (id by role) and a game of ``owner`` shared with ``editor`` and ``viewer``;
-    the client is logged in as ``owner``. The game id is under ``"game"``."""
-    ids = {}
-    for who, (email, name) in PEOPLE.items():
-        r = await admin_client.post(
-            "/api/admin/users", json={"email": email, "name": name, "password": PASSWORD}
-        )
-        assert r.status_code == 201, r.text
-        ids[who] = r.json()["id"]
-    await login(admin_client, "owner")
-    r = await admin_client.post("/api/games", json={"title": "Shared hand", "hands": deal()})
-    assert r.status_code == 201, r.text
-    ids["game"] = r.json()["id"]
-    for who, permission in (("editor", "edit"), ("viewer", "view")):
-        r = await admin_client.put(
-            f"/api/games/{ids['game']}/shares/{ids[who]}", json={"permission": permission}
-        )
-        assert r.status_code == 200, r.text
-        assert r.json()["permission"] == permission
-    return ids
+from tests.helpers import login
+from tests.test_videos import mp4
 
 
 async def test_access_levels(admin_client, people):
@@ -55,7 +15,12 @@ async def test_access_levels(admin_client, people):
         assert r.status_code == 200, (who, r.text)
         body = r.json()
         assert body["access"] == access
-        assert body["owner"] == {"id": people["owner"], "name": "Olga Owner", "username": None}
+        assert body["owner"] == {
+            "id": people["owner"],
+            "name": "Olga Owner",
+            "username": None,
+            "avatar_url": None,
+        }
     await login(admin_client, "stranger")
     r = await admin_client.get(f"/api/games/{gid}")
     assert r.status_code == 404
@@ -260,7 +225,7 @@ async def test_user_directory(admin_client, people):
     assert r.status_code == 200
     names = [u["name"] for u in r.json()]
     assert names == sorted(names) and "Olga Owner" in names
-    assert set(r.json()[0]) == {"id", "name", "username"}
+    assert set(r.json()[0]) == {"id", "name", "username", "avatar_url", "bio"}
 
     # accents and case do not matter; every word must match
     r = await admin_client.get("/api/users", params={"q": "JOSE"})

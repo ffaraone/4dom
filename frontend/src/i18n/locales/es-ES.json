@@ -24,7 +24,9 @@
       "light": "Claro",
       "dark": "Oscuro",
       "system": "Sistema"
-    }
+    },
+    "people": "Personas",
+    "profile": "Mi perfil"
   },
   "seats": {
     "south": "Sur",
@@ -499,6 +501,11 @@
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
       "not_found": "Esta partida no está compartida con esa persona."
+    },
+    "avatar": {
+      "invalid_image": "No es una imagen JPEG, PNG o WebP, o es demasiado grande (como máximo 4096 píxeles de lado).",
+      "too_large": "La foto ocupa más de {{max_mb}} MB.",
+      "unreadable": "No se puede abrir esta imagen. Prueba con un archivo JPEG o PNG."
     }
   },
   "share": {
@@ -520,5 +527,34 @@
     "nobody": "Todavía no está compartida con nadie.",
     "remove": "Dejar de compartir con {{name}}",
     "username": "@{{username}}"
+  },
+  "people": {
+    "title": "Personas",
+    "subtitle": "Todas las personas que usan la aplicación. Abre un perfil para saber quién es.",
+    "searchLabel": "Buscar personas",
+    "searchPlaceholder": "Busca por nombre o usuario",
+    "empty": "Nadie coincide con «{{query}}».",
+    "loadMore": "Mostrar más",
+    "back": "Personas"
+  },
+  "profile": {
+    "edit": "Editar perfil",
+    "editTitle": "Edita tu perfil",
+    "editDescription": "Todas las personas que usan la aplicación ven tu foto, tu nombre y tu biografía.",
+    "photo": "Foto",
+    "photoHelp": "Una imagen JPEG, PNG o WebP. Eliges el cuadrado que quieres conservar; la ubicación y otros datos del archivo se eliminan.",
+    "addPhoto": "Añadir una foto",
+    "changePhoto": "Cambiar la foto",
+    "removePhoto": "Quitar la foto",
+    "cropLabel": "Tu foto: arrástrala para moverla",
+    "cropHelp": "Arrastra la imagen para colocarla y acércala con el control deslizante.",
+    "zoom": "Zoom",
+    "name": "Nombre",
+    "bio": "Biografía",
+    "bioPlaceholder": "Unas palabras sobre ti y tu dominó",
+    "bioCount": "{{count}}/{{max}}",
+    "noBio": "Todavía no hay biografía.",
+    "noBioMine": "Todavía no has escrito tu biografía.",
+    "memberSince": "Miembro desde el {{date}}"
   }
 }

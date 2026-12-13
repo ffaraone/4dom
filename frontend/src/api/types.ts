@@ -28,7 +28,13 @@ export interface User {
   replay: ReplaySettings | null;
   /** null: the default video settings (see domino/video/settings.ts) */
   video: VideoSettings | null;
+  /** the profile (F8.12) */
+  bio: string | null;
+  avatar_url: string | null;
 }
+
+/** The longest bio, in characters (`BIO_MAX` in backend/app/schemas/user.py). */
+export const BIO_MAX = 500;
 
 /** Replay playback speeds (F3.2). Mirrors `ReplaySettings.speed` in backend/app/schemas/user.py. */
 export const SPEEDS = [0.5, 1, 1.5, 2, 4] as const;
@@ -193,6 +199,17 @@ export interface UserCard {
   id: string;
   name: string;
   username: string | null;
+  /** the profile photo; null: initials */
+  avatar_url: string | null;
+}
+
+/** A user in the directory. */
+export interface UserSummary extends UserCard {
+  bio: string | null;
+}
+
+export interface UserProfile extends UserSummary {
+  created_at: string;
 }
 
 /** What the caller may do with a game: `owner` everything; `edit` all but delete, rename and

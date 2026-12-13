@@ -120,6 +120,8 @@ async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
     if user is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
     keys = await take_user_videos(db, user.id)
+    if user.avatar_key:
+        keys.append(user.avatar_key)
     # the database cascades too; this also covers SQLite, which does not by default
     their_games = select(Game.id).where(Game.owner_id == user.id)
     await db.execute(

@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # the largest file accepted, and the space each user may fill, in MB
     video_max_mb: int = Field(default=300, ge=1)
     video_quota_mb: int = Field(default=2048, ge=0)
+    # the largest profile photo accepted before it is re-encoded (F8.13), in MB
+    avatar_max_mb: int = Field(default=5, ge=1)
 
     @property
     def sqlalchemy_url(self) -> str:

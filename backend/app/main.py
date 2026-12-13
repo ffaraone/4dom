@@ -47,6 +47,7 @@ api.include_router(admin.router)
 api.include_router(games.router)
 api.include_router(shares.router)
 api.include_router(users.router)
+api.include_router(users.me_router)
 api.include_router(videos.router)
 
 

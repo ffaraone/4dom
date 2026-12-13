@@ -2,15 +2,14 @@
 import { Search, Share2, UserPlus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar } from "@/components/base/avatar/avatar";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { NativeSelect } from "@/components/base/select/select-native";
-import { initials } from "@/utils/initials";
 import { api } from "../api/client";
 import type { Game, Share, SharePermission, UserCard } from "../api/types";
 import { errorMessage } from "../i18n/errors";
 import { AppModal } from "./AppModal";
+import { UserAvatar } from "./UserAvatar";
 
 const PERMISSIONS: SharePermission[] = ["view", "edit"];
 
@@ -21,7 +20,7 @@ function Person({ user }: { user: UserCard }) {
   const { t } = useTranslation();
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
-      <Avatar size="sm" initials={initials(user.name)} />
+      <UserAvatar user={user} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-primary">{user.name}</span>
         {user.username && (

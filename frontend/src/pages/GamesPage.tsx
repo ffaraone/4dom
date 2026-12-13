@@ -2,7 +2,6 @@ import { FolderOpen, LogOut, Plus, Shuffle, Trash2, SquareDashed, Users } from "
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Avatar } from "@/components/base/avatar/avatar";
 import { Table, TableCard } from "@/components/application/table/table";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
@@ -11,7 +10,6 @@ import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Input } from "@/components/base/input/input";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { initials } from "@/utils/initials";
 import { api } from "../api/client";
 import type { GameScope, GameSummary } from "../api/types";
 import { SEAT_KEYS } from "../api/types";
@@ -21,6 +19,7 @@ import { Page, PageHeader } from "../components/PageHeader";
 import { useAuth } from "../auth/AuthContext";
 import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
+import { UserAvatar } from "../components/UserAvatar";
 
 export function GamesPage() {
   const { t } = useTranslation();
@@ -179,7 +178,7 @@ export function GamesPage() {
                     <Table.Cell>
                       {g.owner && (
                         <span className="flex items-center gap-2 whitespace-nowrap">
-                          <Avatar size="xs" initials={initials(g.owner.name)} />
+                          <UserAvatar user={g.owner} size="xs" />
                           {g.owner.name}
                         </span>
                       )}

@@ -49,15 +49,18 @@ def create_user(
 
 
 async def prune_media_files(dry_run: bool = False, min_age: float = 3600) -> list[str]:
-    """Delete stored video files that no row points to (left over after a crash), and
-    temporary upload files older than an hour. Files younger than an hour are kept, so an
-    upload in progress is never touched."""
+    """Delete stored video files and profile photos that no row points to (left over after a
+    crash), and temporary upload files older than an hour. Files younger than an hour are
+    kept, so an upload in progress is never touched."""
     storage = get_storage()
     async with session.SessionLocal() as db:
         rows = (await db.execute(select(Video.owner_id, Video.id))).all()
+        avatars = (await db.execute(select(User.avatar_key))).scalars().all()
     known = {video_key(owner_id, video_id) for owner_id, video_id in rows}
+    known |= {key for key in avatars if key}
     removed = []
-    for key, mtime in list(storage.keys("videos")):
+    stored = [*storage.keys("videos"), *storage.keys("avatars")]
+    for key, mtime in stored:
         if key in known:
             continue
         if time.time() - mtime < min_age:

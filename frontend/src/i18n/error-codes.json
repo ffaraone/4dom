@@ -7,6 +7,8 @@
     "auth.not_authenticated",
     "auth.owner_only",
     "auth.provider_not_configured",
+    "avatar.invalid_image",
+    "avatar.too_large",
     "domino.bad_end",
     "domino.bad_thinking",
     "domino.cannot_pass",

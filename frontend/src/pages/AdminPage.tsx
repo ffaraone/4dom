@@ -2,20 +2,19 @@ import { AtSign, KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Table, TableCard } from "@/components/application/table/table";
-import { Avatar } from "@/components/base/avatar/avatar";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Input } from "@/components/base/input/input";
 import { NativeSelect } from "@/components/base/select/select-native";
 import { Toggle } from "@/components/base/toggle/toggle";
-import { initials } from "@/utils/initials";
 import { api } from "../api/client";
 import type { Role, User } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AppModal, ConfirmDialog } from "../components/AppModal";
 import { Page, PageHeader } from "../components/PageHeader";
 import { errorMessage } from "../i18n/errors";
+import { UserAvatar } from "../components/UserAvatar";
 
 const ROLES: Role[] = ["user", "admin"];
 const USERNAME_PATTERN = "[A-Za-z0-9][A-Za-z0-9._\\-]{2,49}";
@@ -104,7 +103,7 @@ export function AdminPage() {
               <Table.Row id={u.id} className={u.is_active ? "" : "opacity-50"}>
                 <Table.Cell>
                   <div className="flex items-center gap-3">
-                    <Avatar size="md" initials={initials(u.name)} />
+                    <UserAvatar user={u} size="md" />
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 text-sm font-medium text-primary">
                         <span className="truncate">{u.name}</span>

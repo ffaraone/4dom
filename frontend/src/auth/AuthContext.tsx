@@ -23,6 +23,8 @@ interface AuthValue {
   setReplay: (replay: ReplaySettings) => void;
   /** The same for the video choices (F4). */
   setVideo: (video: VideoSettings) => void;
+  /** The account as the server returned it after a change (the profile, F8.12). */
+  updated: (user: User) => void;
 }
 
 /** Wait this long after the last change before saving the replay or video settings. */
@@ -89,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       api.auth.updateMe({ video }).catch((e) => console.error("saving video settings", e));
     }, SAVE_DELAY_MS);
   }, []);
+  const updated = useCallback((next: User) => setUser(next), []);
   useEffect(
     () => () => {
       clearTimeout(saveTimer.current);
@@ -99,7 +102,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, refresh, setLanguage, setReplay, setVideo }}
+      value={{
+        user,
+        loading,
+        login,
+        logout,
+        refresh,
+        setLanguage,
+        setReplay,
+        setVideo,
+        updated,
+      }}
     >
       {children}
     </AuthContext.Provider>
