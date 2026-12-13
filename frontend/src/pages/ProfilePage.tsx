@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import type { UserProfile } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Place } from "../components/CountryFlag";
+import { RatingLine } from "../components/StarRating";
 import { EditProfileDialog } from "../components/EditProfileDialog";
 import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
@@ -75,6 +76,9 @@ export function ProfilePage() {
                   country={shown.country}
                   className="mt-1 text-md text-secondary"
                 />
+                {shown.rating.count > 0 && (
+                  <RatingLine rating={shown.rating} size="md" className="mt-1" />
+                )}
               </div>
               {isMe && (
                 <Button color="secondary" iconLeading={UserPen} onPress={() => setEditing(true)}>

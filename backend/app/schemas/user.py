@@ -7,6 +7,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field
 from app.core.countries import COUNTRIES
 from app.core.i18n import Language
 from app.models.user import UserRole
+from app.schemas.rating import RatingSummary
 
 USERNAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{2,49}$"
 
@@ -90,6 +91,8 @@ class UserSummary(UserCard):
     bio: str | None = None
     city: str | None = None
     country: str | None = None
+    # ratings received by their public games (owned or co-authored) and videos (F8.28)
+    rating: RatingSummary = RatingSummary()
 
 
 class UserProfile(UserSummary):

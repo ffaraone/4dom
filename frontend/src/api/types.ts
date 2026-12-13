@@ -120,6 +120,7 @@ export interface Video {
   owner: UserCard | null;
   /** its game, when the caller may open it */
   game: GameRef | null;
+  rating: ItemRating;
 }
 
 /** Who sees a game or a video besides its owner, its shares and admins (F8.7, F8.8). */
@@ -235,6 +236,8 @@ export interface UserSummary extends UserCard {
   bio: string | null;
   city: string | null;
   country: string | null;
+  /** ratings of their public games (owned or co-authored) and videos */
+  rating: RatingSummary;
 }
 
 export interface UserProfile extends UserSummary {
@@ -251,8 +254,30 @@ export type SharePermission = "view" | "edit";
 export interface Share {
   user: UserCard;
   permission: SharePermission;
+  /** credited as an author of the game (F8.25); only with `edit` */
+  co_author: boolean;
   created_at: string;
 }
+
+/** Ratings received (F8.28): the plain average, null when there are none. */
+export interface RatingSummary {
+  average: number | null;
+  count: number;
+}
+
+/** A game's or video's ratings (F8.27). Hidden (null, 0) on private content but for its authors. */
+export interface ItemRating extends RatingSummary {
+  /** the caller's own stars */
+  mine: number | null;
+  /** the caller may rate it now: it is public and not theirs */
+  can_rate: boolean;
+}
+
+/** Stars go from 1 to 5 (`MIN_STARS`, `MAX_STARS` in backend/app/models/rating.py). */
+export const MAX_STARS = 5;
+
+/** Explore's order: newest first, or best rated (a weighted average). */
+export type ExploreSort = "newest" | "rating";
 
 /** `mine`: own games; `shared`: shared with me; `all`: every game (admins). */
 export type GameScope = "mine" | "shared" | "all";
@@ -273,6 +298,9 @@ export interface Game {
   updated_at: string;
   access: GameAccess;
   owner: UserCard | null;
+  /** the owner, then the co-authors (F8.25) */
+  authors: UserCard[];
+  rating: ItemRating;
   audience: Audience;
   /** first published; kept when unpublished */
   published_at: string | null;
@@ -297,6 +325,9 @@ export interface GameSummary {
   updated_at: string;
   access: GameAccess;
   owner: UserCard | null;
+  /** the owner, then the co-authors (F8.25) */
+  authors: UserCard[];
+  rating: ItemRating;
   /** the number of users it is shared with; only for its owner */
   shared_count: number;
   audience: Audience;

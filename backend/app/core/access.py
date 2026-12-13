@@ -12,6 +12,9 @@ Levels are ordered: ``owner`` includes ``edit``, which includes ``view``.
   grant on the game can watch it (``view``). A public game does not open its private videos:
   a video is seen without a grant only when it is public itself (F8.8).
 - Publishing a video is for the user who saved it (their face and voice) and admins.
+- Ratings (F8.26): only public items are rated, never by their authors (a game's owner and
+  co-authors, a video's saver). The ratings of a private item are seen only by its authors
+  and admins (F8.30).
 
 No access at all answers 404, as if the item did not exist; too little access answers 403.
 """
@@ -20,7 +23,7 @@ import enum
 import uuid
 
 from fastapi import status
-from sqlalchemy import Select, select
+from sqlalchemy import ColumnElement, Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ApiError
@@ -81,6 +84,40 @@ def may_publish_video(user: User, video: Video) -> bool:
     return is_admin(user) or video.owner_id == user.id
 
 
+async def is_game_author(db: AsyncSession, user: User, game: Game) -> bool:
+    """The owner, or a co-author (an editor the owner credits, F8.25)."""
+    if game.owner_id == user.id:
+        return True
+    share = await db.get(GameShare, (game.id, user.id))
+    return share is not None and share.co_author
+
+
+def _not_public() -> ApiError:
+    return ApiError(
+        status.HTTP_409_CONFLICT, "ratings.not_public", "only published content can be rated"
+    )
+
+
+def _own_content() -> ApiError:
+    return ApiError(
+        status.HTTP_403_FORBIDDEN, "ratings.own_content", "authors cannot rate their own content"
+    )
+
+
+async def check_may_rate_game(db: AsyncSession, user: User, game: Game) -> None:
+    if game.audience != Audience.public:
+        raise _not_public()
+    if await is_game_author(db, user, game):
+        raise _own_content()
+
+
+def check_may_rate_video(user: User, video: Video) -> None:
+    if video.audience != Audience.public:
+        raise _not_public()
+    if video.owner_id == user.id:
+        raise _own_content()
+
+
 def public_games() -> Select:
     return select(Game).where(Game.audience == Audience.public)
 
@@ -136,6 +173,14 @@ def games_shared_with(user: User) -> Select:
         .join(GameShare, GameShare.game_id == Game.id)
         .where(GameShare.user_id == user.id)
     )
+
+
+def authored_by(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """A condition on games: the user owns or co-authors it (F8.25)."""
+    co_authored = select(GameShare.game_id).where(
+        GameShare.user_id == user_id, GameShare.co_author.is_(True)
+    )
+    return or_(Game.owner_id == user_id, Game.id.in_(co_authored))
 
 
 def share_access(permission: SharePermission) -> Access:

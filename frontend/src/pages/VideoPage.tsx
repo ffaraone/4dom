@@ -10,6 +10,7 @@ import type { Video } from "../api/types";
 import { PublicBadge } from "../components/ContentCards";
 import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
+import { RatingPanel } from "../components/StarRating";
 import { downloadUrl } from "../components/SavedVideos";
 import { UserAvatar } from "../components/UserAvatar";
 import { formatLength } from "../components/VideoExportDialog";
@@ -127,6 +128,20 @@ export function VideoPage() {
               </Button>
             </div>
           </div>
+          {(video.audience === "public" || video.rating.count > 0) && (
+            <div className="card p-4">
+              <RatingPanel
+                rating={video.rating}
+                onRate={async (stars) => {
+                  try {
+                    setVideo(await api.videos.rate(video.id, stars));
+                  } catch (e) {
+                    setError(e);
+                  }
+                }}
+              />
+            </div>
+          )}
           {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
         </article>
       )}

@@ -17,16 +17,18 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files
 from app.core.access import (
     Access,
+    check_may_rate_video,
     game_access,
     get_game,
     get_video,
+    is_admin,
     may_publish_video,
     video_access,
 )
@@ -34,12 +36,15 @@ from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.images import NotAnImage, poster_jpeg
 from app.core.mp4 import NotMp4, read_mp4
+from app.core.ratings import Tally, mine, tallies
 from app.core.storage import TooLarge, get_storage
 from app.models.audience import Audience
 from app.models.game import Game
+from app.models.rating import VideoRating
 from app.models.user import User
 from app.models.video import Video, poster_key, video_key, video_keys
 from app.schemas.game import GameRef
+from app.schemas.rating import ItemRating, RatingIn, RatingSummary
 from app.schemas.user import UserCard
 from app.schemas.video import VideoList, VideoMeta, VideoOut, VideoUpdate
 
@@ -90,6 +95,16 @@ async def video_out(
     game = game or await db.get(Game, video.game_id)
     if game is not None and await game_access(db, user, game) is not None:
         out.game = GameRef.model_validate(game)
+    # ratings (F8.27): of a private video, only its saver and admins see them (F8.30)
+    public = video.audience == Audience.public
+    saver = video.owner_id == user.id
+    tally = (await tallies(db, Video, [video.id])).get(video.id, Tally())
+    summary = tally.summary() if public or saver or is_admin(user) else RatingSummary()
+    out.rating = ItemRating(
+        **summary.model_dump(),
+        mine=(await mine(db, Video, [video.id], user.id)).get(video.id),
+        can_rate=public and not saver,
+    )
     return out
 
 
@@ -309,6 +324,34 @@ async def update_video(
 async def delete_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
     video, _ = await get_video(db, user, video_id, Access.owner)
     keys = video_keys(video)
+    # the database cascades too; this also covers SQLite
+    await db.execute(delete(VideoRating).where(VideoRating.video_id == video.id))
     await db.delete(video)
     await db.commit()
     delete_files(keys)
+
+
+@router.put("/videos/{video_id}/rating", response_model=VideoOut)
+async def rate_video(video_id: uuid.UUID, payload: RatingIn, db: DB, user: CurrentUser) -> VideoOut:
+    """Rate a public video from 1 to 5 stars, or change your rating (F8.26)."""
+    video, access = await get_video(db, user, video_id, Access.view)
+    check_may_rate_video(user, video)
+    rating = await db.get(VideoRating, (video.id, user.id))
+    if rating is None:
+        db.add(VideoRating(video_id=video.id, user_id=user.id, stars=payload.stars))
+    else:
+        rating.stars = payload.stars
+    await db.commit()
+    await db.refresh(video)
+    return await video_out(db, user, video, access)
+
+
+@router.delete("/videos/{video_id}/rating", response_model=VideoOut)
+async def unrate_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
+    video, access = await get_video(db, user, video_id, Access.view)
+    await db.execute(
+        delete(VideoRating).where(VideoRating.video_id == video.id, VideoRating.user_id == user.id)
+    )
+    await db.commit()
+    await db.refresh(video)
+    return await video_out(db, user, video, access)

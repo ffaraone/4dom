@@ -1,6 +1,6 @@
 # F8 — Sharing, publishing and profiles: design
 
-Status: in progress (PR 1–3 merged, PR 4) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
+Status: in progress (PR 1–4 merged, PR 5) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
 
 ## Summary
 
@@ -656,3 +656,26 @@ Confirmed on 2026-12-13 (PR 4–6):
   open in a new tab with `noopener noreferrer nofollow`, `javascript:` URLs are dropped.
   Tested with `renderToStaticMarkup`; vitest now also runs `*.test.tsx`.
 - Card excerpts are made by the server (`core/markdown.py`, 160 characters at a word).
+
+### PR 5: co-authors and ratings
+
+- `game_shares.co_author`, `game_ratings`, `video_ratings` (migration `0012`, with a `CHECK`
+  on 1..5 stars). The routers also delete ratings explicitly when a game, video or user goes,
+  for SQLite.
+- `PUT /shares/{user}` takes `co_author`; left out it is kept, a view share clears it, and
+  `co_author: true` with `view` is a 422 (`shares.co_author_needs_edit`). Crediting a
+  co-author deletes a rating they had given the game.
+- `ItemRating` adds `can_rate`, so the UI asks the server instead of repeating the rules.
+  Rating endpoints answer the whole game or video, so the page refreshes in one step.
+- Games carry `authors` (owner, then co-authors by name); `owner` stays for older code.
+- The user rating is one `UNION ALL` of (author, stars) over public content, grouped by
+  user; the directory computes it for the page of users in one query.
+- *Best rated*: the mean `m` is read first (one scalar query), then the list joins a grouped
+  subquery and orders by `(C·m + Σ) / (C + n)`; unrated last, then more ratings, then newest.
+  A test checks the order against hand-computed scores.
+- UI: `StarRating.tsx` has `Stars` (fractional, for reading), `RatingLine` (cards,
+  profiles, people), `StarInput` (a React Aria radio group: arrow keys, hover preview) and
+  `RatingPanel` (game and video pages). Averages use `fmt.decimal` (one decimal, localised).
+- The header badge of a public game the viewer can only view reads "By … · view only",
+  not "Shared by …": the API gives the same `view` access for a view share and for a public
+  game, and on a public game "by" is true either way.

@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domino.tiles import parse_tile
 from app.models.audience import Audience
+from app.schemas.rating import ItemRating
 from app.schemas.user import UserCard
 
 TileIn = list[int] | str
@@ -143,6 +144,9 @@ class GameSummary(BaseModel):
     updated_at: datetime
     access: GameAccess = "owner"
     owner: UserCard | None = None
+    # the owner, then the co-authors by name (F8.25)
+    authors: list[UserCard] = []
+    rating: ItemRating = ItemRating()
     # the number of users it is shared with; only for its owner (and admins)
     shared_count: int = 0
     audience: Audience = Audience.private
@@ -178,6 +182,8 @@ class GameOut(BaseModel):
     updated_at: datetime
     access: GameAccess = "owner"
     owner: UserCard | None = None
+    authors: list[UserCard] = []
+    rating: ItemRating = ItemRating()
     audience: Audience = Audience.private
     published_at: datetime | None = None
     # the game this one was copied from (F8.17), when the caller may still open it

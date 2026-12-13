@@ -353,7 +353,8 @@
     "ownedBy": {
       "owner": "Propietario: {{name}}",
       "edit": "Compartida por {{name}} · puedes editar",
-      "view": "Compartida por {{name}} · solo lectura"
+      "view": "Compartida por {{name}} · solo lectura",
+      "public": "De {{name}} · solo lectura"
     },
     "copy": "Hacer una copia",
     "copiedFrom": "Copia de «{{title}}»",
@@ -366,7 +367,10 @@
       "editTitle": "Descripción",
       "editDescription": "La lee todo el que puede ver esta partida. Puedes cambiarla cuando quieras.",
       "label": "Descripción",
-      "placeholder": "¿Qué enseña esta mano?"
+      "placeholder": "¿Qué enseña esta mano?",
+      "by_one": "Autor",
+      "by_other": "Autores",
+      "none": "Sin descripción."
     }
   },
   "hand": {
@@ -516,12 +520,17 @@
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
-      "not_found": "Esta partida no está compartida con esa persona."
+      "not_found": "Esta partida no está compartida con esa persona.",
+      "co_author_needs_edit": "Solo quien puede editar la partida puede ser coautor."
     },
     "avatar": {
       "invalid_image": "No es una imagen JPEG, PNG o WebP, o es demasiado grande (como máximo 4096 píxeles de lado).",
       "too_large": "La foto ocupa más de {{max_mb}} MB.",
       "unreadable": "No se puede abrir esta imagen. Prueba con un archivo JPEG o PNG."
+    },
+    "ratings": {
+      "not_public": "Solo se pueden valorar partidas y vídeos publicados.",
+      "own_content": "No puedes valorar tus propias partidas y vídeos."
     }
   },
   "share": {
@@ -542,7 +551,9 @@
     "sharedWith": "Compartida con",
     "nobody": "Todavía no está compartida con nadie.",
     "remove": "Dejar de compartir con {{name}}",
-    "username": "@{{username}}"
+    "username": "@{{username}}",
+    "coAuthor": "Coautor",
+    "coAuthorHint": "Aparece contigo como autor y comparte la valoración de la partida. Un coautor no puede valorarla."
   },
   "people": {
     "title": "Personas",
@@ -614,7 +625,7 @@
   },
   "explore": {
     "title": "Explorar",
-    "subtitle": "Partidas y vídeos publicados por los jugadores, los más recientes primero.",
+    "subtitle": "Partidas y vídeos publicados por los jugadores.",
     "kindLabel": "Qué mostrar",
     "kinds": {
       "games": "Partidas",
@@ -626,6 +637,11 @@
     "empty": {
       "games": "Todavía no se ha publicado ninguna partida.",
       "videos": "Todavía no se ha publicado ningún vídeo."
+    },
+    "sortLabel": "Orden",
+    "sorts": {
+      "newest": "Más recientes",
+      "rating": "Mejor valorados"
     }
   },
   "country": {
@@ -651,5 +667,17 @@
     "nothing": "Todavía no hay nada que mostrar.",
     "help": "Markdown: **negrita**, _cursiva_, # título, - lista, [enlace](https://…). Las imágenes no se muestran.",
     "count": "{{count}}/{{max}}"
+  },
+  "rating": {
+    "title": "Valoración",
+    "stars": "{{value}} de 5 estrellas",
+    "none": "Sin valoraciones",
+    "count_one": "({{n}} valoración)",
+    "count_other": "({{n}} valoraciones)",
+    "give_one": "{{count}} estrella",
+    "give_other": "{{count}} estrellas",
+    "rateThis": "Valórala",
+    "yours": "Tu valoración",
+    "remove": "Quitar mi valoración"
   }
 }

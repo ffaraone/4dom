@@ -233,6 +233,7 @@ async def test_user_directory(admin_client, people):
         "bio",
         "city",
         "country",
+        "rating",
     }
 
     # accents and case do not matter; every word must match

@@ -66,6 +66,7 @@ async def test_profile_page(admin_client, people):
         "bio",
         "city",
         "country",
+        "rating",
         "created_at",
         "published_games",
         "published_videos",

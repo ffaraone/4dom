@@ -11,6 +11,7 @@ from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files, take_game_videos
 from app.core.access import (
     Access,
+    check_may_rate_game,
     game_access,
     games_shared_with,
     get_game,
@@ -19,10 +20,12 @@ from app.core.access import (
 )
 from app.core.errors import ApiError, domino_error
 from app.core.markdown import excerpt
+from app.core.ratings import Tally, mine, tallies
 from app.domino.engine import DominoError, Move, Rules, auto_passes, replay, state_to_dict
 from app.domino.tiles import Tile
 from app.models.audience import Audience
 from app.models.game import Game
+from app.models.rating import GameRating
 from app.models.share import GameShare
 from app.models.user import User
 from app.schemas.game import (
@@ -34,6 +37,7 @@ from app.schemas.game import (
     MoveIn,
     MoveUpdate,
 )
+from app.schemas.rating import ItemRating, RatingIn, RatingSummary
 from app.schemas.user import UserCard
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -51,9 +55,41 @@ def _rules(game: Game) -> Rules:
     return Rules.from_dict(game.rules)
 
 
-async def _owner_card(db: AsyncSession, game: Game) -> UserCard | None:
-    owner = await db.get(User, game.owner_id)
-    return None if owner is None else UserCard.model_validate(owner)
+async def credits(
+    db: AsyncSession, games: list[Game], user: User
+) -> tuple[dict[uuid.UUID, list[UserCard]], dict[uuid.UUID, ItemRating]]:
+    """Per game: its authors (the owner, then the co-authors by name, F8.25) and its ratings
+    as the caller may see them (F8.27, F8.30)."""
+    ids = [g.id for g in games]
+    if not ids:
+        return {}, {}
+    owner_ids = {g.owner_id for g in games}
+    found = await db.execute(select(User).where(User.id.in_(owner_ids)))
+    owners = {u.id: UserCard.model_validate(u) for u in found.scalars()}
+    co_authors: dict[uuid.UUID, list[UserCard]] = {}
+    query = (
+        select(GameShare.game_id, User)
+        .join(User, User.id == GameShare.user_id)
+        .where(GameShare.game_id.in_(ids), GameShare.co_author.is_(True))
+        .order_by(User.name, User.id)
+    )
+    for game_id, co_author in (await db.execute(query)).all():
+        co_authors.setdefault(game_id, []).append(UserCard.model_validate(co_author))
+    counted = await tallies(db, Game, ids)
+    my_stars = await mine(db, Game, ids, user.id)
+
+    authors, ratings = {}, {}
+    for g in games:
+        owner = owners.get(g.owner_id)
+        authors[g.id] = ([owner] if owner else []) + co_authors.get(g.id, [])
+        is_author = any(a.id == user.id for a in authors[g.id])
+        public = g.audience == Audience.public
+        shown = public or is_author or is_admin(user)
+        summary = counted.get(g.id, Tally()).summary() if shown else RatingSummary()
+        ratings[g.id] = ItemRating(
+            **summary.model_dump(), mine=my_stars.get(g.id), can_rate=public and not is_author
+        )
+    return authors, ratings
 
 
 async def _copied_from(db: AsyncSession, user: User, game: Game) -> GameRef | None:
@@ -68,7 +104,10 @@ async def _copied_from(db: AsyncSession, user: User, game: Game) -> GameRef | No
 async def to_out(db: AsyncSession, game: Game, access: Access, user: User) -> GameOut:
     out = GameOut.model_validate(game)
     out.access = access.name  # type: ignore[assignment]
-    out.owner = await _owner_card(db, game)
+    authors, ratings = await credits(db, [game], user)
+    out.authors = authors[game.id]
+    out.owner = next((a for a in out.authors if a.id == game.owner_id), None)
+    out.rating = ratings[game.id]
     out.copied_from = await _copied_from(db, user, game)
     rules = _rules(game)
     try:
@@ -120,19 +159,15 @@ async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[G
         if scope == "mine":
             query = query.where(Game.owner_id == user.id)
         rows = [(g, Access.owner) for g in (await db.execute(query)).scalars().all()]
-    return await summaries(db, rows)
+    return await summaries(db, rows, user)
 
 
 async def summaries(
-    db: AsyncSession, rows: list[tuple[Game, Access]], *, with_state: bool = False
+    db: AsyncSession, rows: list[tuple[Game, Access]], user: User, *, with_state: bool = False
 ) -> list[GameSummary]:
-    """Game list rows, with owners and share counts. ``with_state`` adds how the hand stands
-    (a replay per game: for short pages such as Explore)."""
-    owner_ids = {g.owner_id for g, _ in rows}
-    owners = {}
-    if owner_ids:
-        found = await db.execute(select(User).where(User.id.in_(owner_ids)))
-        owners = {u.id: UserCard.model_validate(u) for u in found.scalars()}
+    """Game list rows, with authors, ratings and share counts. ``with_state`` adds how the
+    hand stands (a replay per game: for short pages such as Explore)."""
+    authors, ratings = await credits(db, [g for g, _ in rows], user)
     owned_ids = [g.id for g, a in rows if a == Access.owner]
     counts: dict[uuid.UUID, int] = {}
     if owned_ids:
@@ -149,7 +184,9 @@ async def summaries(
         summary.move_count = len(g.moves)
         summary.excerpt = excerpt(g.description)
         summary.access = access.name  # type: ignore[assignment]
-        summary.owner = owners.get(g.owner_id)
+        summary.authors = authors[g.id]
+        summary.owner = next((a for a in summary.authors if a.id == g.owner_id), None)
+        summary.rating = ratings[g.id]
         summary.shared_count = counts.get(g.id, 0)
         if with_state:
             try:
@@ -236,6 +273,7 @@ async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
     keys = await take_game_videos(db, game.id)
     # the database cascades too; this also covers SQLite, which does not by default
     await db.execute(delete(GameShare).where(GameShare.game_id == game.id))
+    await db.execute(delete(GameRating).where(GameRating.game_id == game.id))
     await db.execute(update(Game).where(Game.copied_from_id == game.id).values(copied_from_id=None))
     await db.delete(game)
     await db.commit()
@@ -363,6 +401,33 @@ async def reset_moves(
     _check_expected(game, expected_moves)
     game.moves = []
     flag_modified(game, "moves")
+    await db.commit()
+    await db.refresh(game)
+    return await to_out(db, game, access, user)
+
+
+@router.put("/{game_id}/rating", response_model=GameOut)
+async def rate_game(game_id: uuid.UUID, payload: RatingIn, db: DB, user: CurrentUser) -> GameOut:
+    """Rate a public game from 1 to 5 stars, or change your rating (F8.26)."""
+    game, access = await get_game(db, user, game_id, Access.view)
+    await check_may_rate_game(db, user, game)
+    rating = await db.get(GameRating, (game.id, user.id))
+    if rating is None:
+        db.add(GameRating(game_id=game.id, user_id=user.id, stars=payload.stars))
+    else:
+        rating.stars = payload.stars
+    await db.commit()
+    await db.refresh(game)
+    return await to_out(db, game, access, user)
+
+
+@router.delete("/{game_id}/rating", response_model=GameOut)
+async def unrate_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
+    """Remove your rating; nothing to remove is not an error."""
+    game, access = await get_game(db, user, game_id, Access.view)
+    await db.execute(
+        delete(GameRating).where(GameRating.game_id == game.id, GameRating.user_id == user.id)
+    )
     await db.commit()
     await db.refresh(game)
     return await to_out(db, game, access, user)

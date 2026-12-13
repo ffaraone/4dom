@@ -454,7 +454,10 @@ export function GamePage() {
         )}
         {game.owner && game.owner.id !== user?.id && (
           <Badge type="pill-color" size="md" color="gray">
-            {t(`game.ownedBy.${game.access}`, { name: game.owner.name })}
+            {t(
+              `game.ownedBy.${game.access === "view" && game.audience === "public" ? "public" : game.access}`,
+              { name: game.owner.name },
+            )}
           </Badge>
         )}
         {game.audience === "public" && <PublicBadge size="md" />}

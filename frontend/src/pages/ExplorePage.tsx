@@ -8,13 +8,14 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { api } from "../api/client";
-import type { GameSummary, Video } from "../api/types";
+import type { ExploreSort, GameSummary, Video } from "../api/types";
 import { CardGrid, GameCard, VideoCard } from "../components/ContentCards";
 import { Page, PageHeader } from "../components/PageHeader";
 import { errorMessage } from "../i18n/errors";
 
 export type ContentKind = "games" | "videos";
 const KINDS: ContentKind[] = ["games", "videos"];
+const SORTS: ExploreSort[] = ["newest", "rating"];
 const PAGE_SIZE = 24;
 const SEARCH_DELAY = 250;
 
@@ -26,11 +27,13 @@ export function PublishedList({
   kind,
   q = "",
   owner,
+  sort = "newest",
   empty,
 }: {
   kind: ContentKind;
   q?: string;
   owner?: string;
+  sort?: ExploreSort;
   empty: string;
 }) {
   const { t } = useTranslation();
@@ -41,8 +44,8 @@ export function PublishedList({
 
   const fetchPage = (offset: number) =>
     kind === "games"
-      ? api.explore.games(q, owner, PAGE_SIZE, offset)
-      : api.explore.videos(q, owner, PAGE_SIZE, offset);
+      ? api.explore.games(q, owner, PAGE_SIZE, offset, sort)
+      : api.explore.videos(q, owner, PAGE_SIZE, offset, sort);
 
   useEffect(() => {
     let live = true;
@@ -50,8 +53,8 @@ export function PublishedList({
     setError(null);
     const id = setTimeout(() => {
       (kind === "games"
-        ? api.explore.games(q, owner, PAGE_SIZE, 0)
-        : api.explore.videos(q, owner, PAGE_SIZE, 0)
+        ? api.explore.games(q, owner, PAGE_SIZE, 0, sort)
+        : api.explore.videos(q, owner, PAGE_SIZE, 0, sort)
       )
         .then((list) => {
           if (!live) return;
@@ -64,7 +67,7 @@ export function PublishedList({
       live = false;
       clearTimeout(id);
     };
-  }, [kind, q, owner]);
+  }, [kind, q, owner, sort]);
 
   const loadMore = async () => {
     if (!items) return;
@@ -116,30 +119,34 @@ export function PublishedList({
   );
 }
 
+/** The address of a list: only what differs from the defaults. */
+function params(kind: ContentKind, q: string, sort: ExploreSort): Record<string, string> {
+  return {
+    ...(kind !== "games" ? { tab: kind } : {}),
+    ...(q ? { q } : {}),
+    ...(sort !== "newest" ? { sort } : {}),
+  };
+}
+
 export function ExplorePage() {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const asked = search.get("tab") as ContentKind | null;
   const kind: ContentKind = asked && KINDS.includes(asked) ? asked : "games";
+  const sort: ExploreSort = search.get("sort") === "rating" ? "rating" : "newest";
   const [query, setQuery] = useState(search.get("q") ?? "");
   const q = query.trim();
 
   // the tab and the search are in the address, so a search can be shared
   useEffect(() => {
     const id = setTimeout(() => {
-      const next: Record<string, string> = {};
-      if (kind !== "games") next.tab = kind;
-      if (q) next.q = q;
-      setSearch(next, { replace: true });
+      setSearch(params(kind, q, sort), { replace: true });
     }, SEARCH_DELAY);
     return () => clearTimeout(id);
-  }, [kind, q, setSearch]);
+  }, [kind, q, sort, setSearch]);
 
-  const setKind = (next: ContentKind) =>
-    setSearch(
-      { ...(next !== "games" ? { tab: next } : {}), ...(q ? { q } : {}) },
-      { replace: true },
-    );
+  const setKind = (next: ContentKind) => setSearch(params(next, q, sort), { replace: true });
+  const setSort = (next: ExploreSort) => setSearch(params(kind, q, next), { replace: true });
 
   return (
     <Page>
@@ -161,6 +168,22 @@ export function ExplorePage() {
             </ButtonGroupItem>
           ))}
         </ButtonGroup>
+        <ButtonGroup
+          size="sm"
+          aria-label={t("explore.sortLabel")}
+          disallowEmptySelection
+          selectedKeys={[sort]}
+          onSelectionChange={(keys) => {
+            const [next] = [...keys];
+            if (next) setSort(next as ExploreSort);
+          }}
+        >
+          {SORTS.map((s) => (
+            <ButtonGroupItem key={s} id={s}>
+              {t(`explore.sorts.${s}`)}
+            </ButtonGroupItem>
+          ))}
+        </ButtonGroup>
         <div className="w-full max-w-md">
           <Input
             icon={Search}
@@ -174,6 +197,7 @@ export function ExplorePage() {
       <PublishedList
         kind={kind}
         q={q}
+        sort={sort}
         empty={q ? t("explore.noMatch", { query: q }) : t(`explore.empty.${kind}`)}
       />
     </Page>

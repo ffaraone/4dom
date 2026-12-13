@@ -2,7 +2,7 @@
 optionally one user's only (their profile)."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from sqlalchemy import Select
@@ -10,7 +10,15 @@ from sqlalchemy import Select
 from app.api.deps import DB, CurrentUser
 from app.api.games import summaries
 from app.api.videos import video_out
-from app.core.access import Access, game_access, public_games, public_videos, video_access
+from app.core.access import (
+    Access,
+    authored_by,
+    game_access,
+    public_games,
+    public_videos,
+    video_access,
+)
+from app.core.ratings import best_rated
 from app.core.search import fold
 from app.models.game import Game
 from app.models.video import Video
@@ -24,12 +32,26 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 
 
-def _filter(query: Select, model: type[Game] | type[Video], q: str, owner: uuid.UUID | None):
+Sort = Literal["newest", "rating"]
+
+
+async def _listed(
+    db: DB,
+    query: Select,
+    model: type[Game] | type[Video],
+    q: str,
+    owner: uuid.UUID | None,
+    sort: Sort,
+) -> Select:
     for word in fold(q).split():
         query = query.where(model.title_search.contains(word, autoescape=True))
     if owner is not None:
-        query = query.where(model.owner_id == owner)
-    return query.order_by(model.published_at.desc(), model.id)
+        query = query.where(authored_by(owner) if model is Game else Video.owner_id == owner)
+    order = []
+    if sort == "rating":
+        (agg, on), order = await best_rated(db, model)
+        query = query.outerjoin(agg, on)
+    return query.order_by(*order, model.published_at.desc(), model.id)
 
 
 @router.get("/games", response_model=list[GameSummary])
@@ -38,14 +60,17 @@ async def explore_games(
     user: CurrentUser,
     q: Q = "",
     owner: uuid.UUID | None = None,
+    sort: Sort = "newest",
     limit: Limit = 24,
     offset: Offset = 0,
 ) -> list[GameSummary]:
-    query = _filter(public_games(), Game, q, owner).limit(limit).offset(offset)
+    """``owner`` also finds the games they co-author; ``sort=rating``: best rated first."""
+    query = await _listed(db, public_games(), Game, q, owner, sort)
+    query = query.limit(limit).offset(offset)
     rows = []
     for game in (await db.execute(query)).scalars():
         rows.append((game, await game_access(db, user, game) or Access.view))
-    return await summaries(db, rows, with_state=True)
+    return await summaries(db, rows, user, with_state=True)
 
 
 @router.get("/videos", response_model=list[VideoOut])
@@ -54,10 +79,12 @@ async def explore_videos(
     user: CurrentUser,
     q: Q = "",
     owner: uuid.UUID | None = None,
+    sort: Sort = "newest",
     limit: Limit = 24,
     offset: Offset = 0,
 ) -> list[VideoOut]:
-    query = _filter(public_videos(), Video, q, owner).limit(limit).offset(offset)
+    query = await _listed(db, public_videos(), Video, q, owner, sort)
+    query = query.limit(limit).offset(offset)
     out = []
     for video in (await db.execute(query)).scalars():
         access = await video_access(db, user, video) or Access.view

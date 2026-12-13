@@ -15,3 +15,11 @@ describe("size", () => {
     expect(formatters("es-ES").size(1.25 * 1024 * 1024)).toBe("1,3 MB");
   });
 });
+
+describe("decimal", () => {
+  it("shows averages with one decimal, in the language's style", () => {
+    expect(formatters("en").decimal(4.833)).toBe("4.8");
+    expect(formatters("en").decimal(4)).toBe("4.0");
+    expect(formatters("es-ES").decimal(4.5)).toBe("4,5");
+  });
+});
