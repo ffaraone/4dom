@@ -11,6 +11,8 @@ import {
   RotateCcw,
   Save,
   Share2,
+  Copy,
+  Globe,
   Undo2,
 } from "lucide-react";
 import { Tabs } from "@/components/application/tabs/tabs";
@@ -30,6 +32,8 @@ import { Notice } from "../components/Notice";
 import { ReplayPanel } from "../components/ReplayPanel";
 import { ResultSummary } from "../components/ResultSummary";
 import { ShareDialog } from "../components/ShareDialog";
+import { PublicBadge } from "../components/ContentCards";
+import { PublishDialog } from "../components/PublishDialog";
 import {
   DominoTable,
   PAIR_COLORS,
@@ -135,6 +139,8 @@ export function GamePage() {
   const [reveal, setReveal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [copying, setCopying] = useState(false);
   /** the commentary recording view (F4.7) is open in place of the table */
   const [studio, setStudio] = useState(false);
   /** recording, or holding a recording not saved yet */
@@ -239,6 +245,20 @@ export function GamePage() {
       setThinking("N");
       return g;
     });
+
+  /** A private copy of this game (F8.17), opened at once. */
+  const copyGame = async () => {
+    if (!game) return;
+    setCopying(true);
+    try {
+      const copy = await api.games.copy(game.id);
+      navigate(`/games/${copy.id}`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const setAutoPass = (on: boolean) => {
     setAutoPassState(on);
@@ -436,17 +456,45 @@ export function GamePage() {
             {t(`game.ownedBy.${game.access}`, { name: game.owner.name })}
           </Badge>
         )}
-        {isOwner && (
-          <Button
-            color="secondary"
-            size="sm"
-            iconLeading={Share2}
-            className="ml-auto"
-            onPress={() => setSharing(true)}
-          >
-            {t("share.button")}
+        {game.audience === "public" && <PublicBadge size="md" />}
+        {game.copied_from && (
+          <Button color="link-gray" size="sm" href={`/games/${game.copied_from.id}`}>
+            {t("game.copiedFrom", { title: game.copied_from.title })}
           </Button>
         )}
+        <span className="flex flex-1 justify-end gap-2">
+          {!isOwner && (game.audience === "public" || canEdit) && (
+            <Button
+              color="secondary"
+              size="sm"
+              iconLeading={Copy}
+              isLoading={copying}
+              onPress={() => void copyGame()}
+            >
+              {t("game.copy")}
+            </Button>
+          )}
+          {isOwner && (
+            <Button
+              color="secondary"
+              size="sm"
+              iconLeading={Globe}
+              onPress={() => setPublishing(true)}
+            >
+              {t("publish.button")}
+            </Button>
+          )}
+          {isOwner && (
+            <Button
+              color="secondary"
+              size="sm"
+              iconLeading={Share2}
+              onPress={() => setSharing(true)}
+            >
+              {t("share.button")}
+            </Button>
+          )}
+        </span>
       </header>
 
       <div className="game-body">
@@ -987,6 +1035,17 @@ export function GamePage() {
         onConfirm={() => run(() => api.games.reset(game.id, moveNo))}
       />
       {isOwner && <ShareDialog game={game} isOpen={sharing} onClose={() => setSharing(false)} />}
+      {isOwner && (
+        <PublishDialog
+          game={game}
+          isOpen={publishing}
+          onClose={() => setPublishing(false)}
+          onDone={(saved, videosChanged) => {
+            apply(saved);
+            if (videosChanged) savedVideo();
+          }}
+        />
+      )}
     </main>
   );
 }

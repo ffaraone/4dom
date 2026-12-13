@@ -1,0 +1,135 @@
+/** One saved video on its own page (F8.8): watched by anyone who may see it. */
+import { ArrowLeft, Download, Gamepad2, Globe, GlobeLock } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router-dom";
+import { Badge } from "@/components/base/badges/badges";
+import { Button } from "@/components/base/buttons/button";
+import { api } from "../api/client";
+import type { Video } from "../api/types";
+import { PublicBadge } from "../components/ContentCards";
+import { Notice } from "../components/Notice";
+import { Page } from "../components/PageHeader";
+import { downloadUrl } from "../components/SavedVideos";
+import { UserAvatar } from "../components/UserAvatar";
+import { formatLength } from "../components/VideoExportDialog";
+import { errorMessage } from "../i18n/errors";
+import { useFormat } from "../i18n/format";
+
+export function VideoPage() {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const { id = "" } = useParams();
+  const [video, setVideo] = useState<Video | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setVideo(null);
+    setError(null);
+    api.videos.get(id).then(setVideo).catch(setError);
+  }, [id]);
+
+  const togglePublic = async () => {
+    if (!video) return;
+    setBusy(true);
+    try {
+      setVideo(
+        await api.videos.setAudience(video.id, video.audience === "public" ? "private" : "public"),
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Page>
+      <div>
+        <Button color="link-gray" size="sm" iconLeading={ArrowLeft} href="/explore?tab=videos">
+          {t("explore.title")}
+        </Button>
+      </div>
+      {error && !video ? (
+        <Notice tone="error">{errorMessage(error)}</Notice>
+      ) : !video ? (
+        <p className="text-sm text-tertiary">{t("common.loading")}</p>
+      ) : (
+        <article className="flex flex-col gap-4">
+          <video
+            key={video.id}
+            src={api.videos.fileUrl(video.id)}
+            poster={video.poster_url ?? undefined}
+            controls
+            playsInline
+            width={video.width}
+            height={video.height}
+            className="mx-auto h-auto max-h-[70vh] w-auto max-w-full rounded-xl bg-primary-solid"
+          />
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex min-w-0 flex-col gap-2">
+              <h1 className="text-display-xs font-semibold text-primary">{video.title}</h1>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-tertiary">
+                {video.owner && (
+                  <Link
+                    to={`/people/${video.owner.id}`}
+                    className="flex items-center gap-2 font-medium text-secondary hover:underline"
+                  >
+                    <UserAvatar user={video.owner} size="xs" />
+                    {video.owner.name}
+                  </Link>
+                )}
+                <span>
+                  {t("videoPage.meta", {
+                    date: fmt.date(video.published_at ?? video.created_at),
+                    length: formatLength(video.duration),
+                  })}
+                </span>
+                <Badge
+                  type="pill-color"
+                  color={video.kind === "commentary" ? "brand" : "gray"}
+                  size="sm"
+                >
+                  {t(`game.video.list.kind.${video.kind}`)}
+                </Badge>
+                {video.audience === "public" && <PublicBadge />}
+              </div>
+              {video.game && (
+                <Link
+                  to={`/games/${video.game.id}/replay`}
+                  className="flex items-center gap-1.5 text-sm font-semibold text-brand-secondary hover:underline"
+                >
+                  <Gamepad2 className="size-4" aria-hidden />
+                  {t("videoPage.game", { title: video.game.title })}
+                </Link>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {video.can_publish && (
+                <Button
+                  color="secondary"
+                  size="sm"
+                  iconLeading={video.audience === "public" ? GlobeLock : Globe}
+                  isLoading={busy}
+                  onPress={() => void togglePublic()}
+                >
+                  {video.audience === "public" ? t("publish.unpublish") : t("publish.publish")}
+                </Button>
+              )}
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={Download}
+                onPress={() => downloadUrl(api.videos.fileUrl(video.id, true))}
+              >
+                {t("game.video.download")}
+              </Button>
+            </div>
+          </div>
+          {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
+        </article>
+      )}
+    </Page>
+  );
+}

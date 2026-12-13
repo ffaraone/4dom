@@ -20,6 +20,7 @@ import { useAuth } from "../auth/AuthContext";
 import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 import { UserAvatar } from "../components/UserAvatar";
+import { PublicBadge } from "../components/ContentCards";
 
 export function GamesPage() {
   const { t } = useTranslation();
@@ -154,6 +155,7 @@ export function GamesPage() {
                   <Table.Cell>
                     <span className="flex items-center gap-2">
                       <span className="font-medium text-primary">{g.title}</span>
+                      {g.audience === "public" && <PublicBadge />}
                       {g.access !== "owner" && (
                         <Badge
                           type="pill-color"

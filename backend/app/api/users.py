@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentUser
@@ -21,7 +21,10 @@ from app.core.errors import ApiError
 from app.core.images import NotAnImage, avatar_webp
 from app.core.search import fold
 from app.core.storage import get_storage
+from app.models.audience import Audience
+from app.models.game import Game
 from app.models.user import User
+from app.models.video import Video
 from app.schemas.user import UserOut, UserProfile, UserSummary
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -64,7 +67,14 @@ async def list_users(
 
 @router.get("/{user_id}", response_model=UserProfile)
 async def get_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser) -> UserProfile:
-    return UserProfile.model_validate(await _visible_user(db, viewer, user_id))
+    user = await _visible_user(db, viewer, user_id)
+    out = UserProfile.model_validate(user)
+    for model, field in ((Game, "published_games"), (Video, "published_videos")):
+        count = select(func.count()).where(
+            model.owner_id == user.id, model.audience == Audience.public
+        )
+        setattr(out, field, await db.scalar(count) or 0)
+    return out
 
 
 @router.get("/{user_id}/avatar")

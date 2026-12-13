@@ -91,6 +91,9 @@ class UserSummary(UserCard):
 
 class UserProfile(UserSummary):
     created_at: datetime
+    # what they have published (F8.15)
+    published_games: int = 0
+    published_videos: int = 0
 
 
 BIO_MAX = 500

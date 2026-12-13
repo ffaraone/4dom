@@ -1,6 +1,6 @@
 # F8 — Sharing, publishing and profiles: design
 
-Status: in progress (PR 1 merged, PR 2) · Last updated: 2026-12-12 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
+Status: in progress (PR 1 and PR 2 merged, PR 3) · Last updated: 2026-12-13 · Requirements: [F8 in feature-requirements.md](../feature-requirements.md#f8--sharing-publishing-and-profiles)
 
 ## Summary
 
@@ -285,10 +285,10 @@ The profile tabs use `owner=<id>`.
   game when the viewer may open it. `SavedVideos` links each video here.
 - A *Public* badge on published games and videos everywhere they are listed.
 
-Poster frame: a video card needs an image. The browser already has the first frame when it
-saves the video, so `POST /games/{id}/videos` gains an optional `poster` part (JPEG, small),
-stored next to the MP4 at `videos/<owner>/<id>.jpg` and re-encoded by Pillow like an avatar.
-Older videos show a generic tile instead.
+Poster frame: a video card needs an image. The browser already has the video when it
+saves it, so right after the upload it takes a frame and sends it with
+`PUT /videos/{id}/poster`. The picture is stored next to the MP4 at `videos/<owner>/<id>.jpg`
+and re-encoded by Pillow like an avatar. Older videos show a generic tile instead.
 
 ## Preparing for paid channels
 
@@ -424,3 +424,22 @@ Confirmed on 2026-12-12:
 - The profile page has no content lists yet: published games and videos come with PR 3.
 - Test fixtures shared across modules (`media`, `people`) moved to `tests/conftest.py`, and
   helpers to `tests/helpers.py`.
+
+### PR 3: publishing
+
+- `Audience` is a Postgres enum shared by `games` and `videos` (migration `0010`, created once
+  with `create_type=False` on the columns), so a `channel` value can be added later.
+- Both tables gain `title_search` (folded like `name_search`, filled by model listeners and
+  backfilled by the migration), so *Explore* searches titles without accents. `games` gains
+  `copied_from_id` (`SET NULL` when the original is deleted); `videos` gains `has_poster`.
+- The poster is a separate `PUT` after the upload, not a part of it: the upload stays a raw
+  MP4 body, and a failed poster does not lose the video (best effort, `domino/video/poster.ts`).
+- `GET /games/{id}/videos` lists only the videos the caller may watch, so a public game does
+  not reveal its private videos.
+- *Copy* (`POST /games/{id}/copy`) is for a public game or one the user may edit; the copy is
+  private, owned by the caller, keeps the title, and links back to the original
+  (`copied_from`) only while the caller may still open it.
+- The profile page reuses Explore's list (`PublishedList`) with `owner=<id>`; its tabs show
+  the counts that `GET /users/{id}` now returns.
+- The video page caps the player at 70 % of the window height, so the title and actions stay
+  in view for landscape and portrait videos alike.

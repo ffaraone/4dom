@@ -10,6 +10,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { api } from "../api/client";
+import { savePoster } from "../domino/video/poster";
 import type {
   Game,
   Language,
@@ -206,7 +207,7 @@ export function VideoExportDialog({
     setProgress(0);
     setUploadError(null);
     try {
-      await api.videos.upload(
+      const saved = await api.videos.upload(
         game.id,
         {
           kind: "export",
@@ -219,6 +220,8 @@ export function VideoExportDialog({
         setProgress,
         controller.signal,
       );
+      // a still for the cards of Explore and profiles (F8.11)
+      await savePoster(saved.id, result.blob);
       setStage("saved");
       onSaved();
     } catch (e) {

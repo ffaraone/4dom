@@ -2,10 +2,23 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    event,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.search import fold
 from app.db.base import Base
+from app.models.audience import AUDIENCE_TYPE, Audience
 
 
 class VideoKind(enum.StrEnum):
@@ -29,6 +42,7 @@ class Video(Base):
     )
     kind: Mapped[VideoKind] = mapped_column(Enum(VideoKind, name="video_kind"))
     title: Mapped[str] = mapped_column(String(200))
+    title_search: Mapped[str] = mapped_column(String(200), default="", server_default="")
     # bytes on disk, and what the server read from the file
     size: Mapped[int] = mapped_column(BigInteger)
     duration: Mapped[float] = mapped_column(Float)
@@ -41,8 +55,33 @@ class Video(Base):
     range_to: Mapped[int] = mapped_column(Integer)
     # the language of the cards and captions
     language: Mapped[str] = mapped_column(String(16))
+    # a still picture for cards (F8.11), at ``poster_key(video)``
+    has_poster: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # published on its own (F8.8): its game stays private unless published too
+    audience: Mapped[Audience] = mapped_column(
+        AUDIENCE_TYPE, default=Audience.private, server_default="private", index=True
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+@event.listens_for(Video, "before_insert")
+@event.listens_for(Video, "before_update")
+def _fill_title_search(_mapper, _connection, video: Video) -> None:  # noqa: ANN001
+    video.title_search = fold(video.title)
 
 
 def video_key(owner_id: uuid.UUID, video_id: uuid.UUID) -> str:
     return f"videos/{owner_id}/{video_id}.mp4"
+
+
+def poster_key(owner_id: uuid.UUID, video_id: uuid.UUID) -> str:
+    return f"videos/{owner_id}/{video_id}.jpg"
+
+
+def video_keys(video: "Video") -> list[str]:
+    """Every file of a video: the MP4 and, if any, its poster."""
+    keys = [video_key(video.owner_id, video.id)]
+    if video.has_poster:
+        keys.append(poster_key(video.owner_id, video.id))
+    return keys

@@ -43,6 +43,8 @@ API_ERROR_CODES = frozenset(
         "users.username_taken",
         "videos.not_found",
         "videos.not_mp4",
+        "videos.not_yours",
+        "videos.poster_invalid",
         "videos.owner_only",
         "videos.quota_exceeded",
         "videos.too_large",

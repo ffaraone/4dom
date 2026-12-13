@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.domino.tiles import parse_tile
+from app.models.audience import Audience
 from app.schemas.user import UserCard
 
 TileIn = list[int] | str
@@ -57,6 +58,8 @@ class GameUpdate(BaseModel):
     first_seat: int | None = Field(default=None, ge=0, le=3)
     rules: RulesIn | None = None
     layout: dict[str, Any] | None = None
+    # publish or unpublish (F8.7); the owner's
+    audience: Audience | None = None
 
     @field_validator("hands")
     @classmethod
@@ -119,6 +122,20 @@ class GameSummary(BaseModel):
     owner: UserCard | None = None
     # the number of users it is shared with; only for its owner (and admins)
     shared_count: int = 0
+    audience: Audience = Audience.private
+    published_at: datetime | None = None
+    # how the hand stands (engine status and result); only on Explore and profiles
+    status: Literal["setup", "playing", "finished"] | None = None
+    result: dict[str, Any] | None = None
+
+
+class GameRef(BaseModel):
+    """A link to a game the caller may open."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
 
 
 class GameOut(BaseModel):
@@ -137,6 +154,10 @@ class GameOut(BaseModel):
     updated_at: datetime
     access: GameAccess = "owner"
     owner: UserCard | None = None
+    audience: Audience = Audience.private
+    published_at: datetime | None = None
+    # the game this one was copied from (F8.17), when the caller may still open it
+    copied_from: GameRef | None = None
     state: dict[str, Any] | None = None
     state_error: str | None = None
     # stable code + params of state_error, translated by the frontend

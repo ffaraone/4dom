@@ -102,6 +102,26 @@ export interface Video {
   created_at: string;
   /** what the caller may do: `owner` renames and deletes, `view` watches and downloads */
   access: "owner" | "view";
+  /** the caller saved it (or is an admin): they may publish it (F8.8) */
+  can_publish: boolean;
+  audience: Audience;
+  published_at: string | null;
+  has_poster: boolean;
+  /** a still for cards (F8.11) */
+  poster_url: string | null;
+  /** who saved it */
+  owner: UserCard | null;
+  /** its game, when the caller may open it */
+  game: GameRef | null;
+}
+
+/** Who sees a game or a video besides its owner, its shares and admins (F8.7, F8.8). */
+export type Audience = "private" | "public";
+
+/** A link to a game the caller may open. */
+export interface GameRef {
+  id: string;
+  title: string;
 }
 
 /** What the browser tells the server about a video it uploads. */
@@ -210,6 +230,8 @@ export interface UserSummary extends UserCard {
 
 export interface UserProfile extends UserSummary {
   created_at: string;
+  published_games: number;
+  published_videos: number;
 }
 
 /** What the caller may do with a game: `owner` everything; `edit` all but delete, rename and
@@ -240,6 +262,11 @@ export interface Game {
   updated_at: string;
   access: GameAccess;
   owner: UserCard | null;
+  audience: Audience;
+  /** first published; kept when unpublished */
+  published_at: string | null;
+  /** the game this one was copied from (F8.17), when the caller may open it */
+  copied_from: GameRef | null;
   state: GameState | null;
   state_error: string | null;
   /** stable code and params of state_error, translated by the UI */
@@ -259,6 +286,11 @@ export interface GameSummary {
   owner: UserCard | null;
   /** the number of users it is shared with; only for its owner */
   shared_count: number;
+  audience: Audience;
+  published_at: string | null;
+  /** how the hand stands: only on Explore and profiles; null there for an incomplete setup */
+  status?: GameState["status"] | null;
+  result?: GameResult | null;
 }
 
 /** Seat ids, also the catalogue keys of their names (`seats.<key>`, `seatsShort.<key>`). */
