@@ -55,7 +55,7 @@ export function AppModal({
     void onSubmit();
   };
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable>
+    <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
       <Modal className={wide ? "max-w-2xl" : "max-w-md"}>
         <Dialog aria-label={title}>
           <form onSubmit={submit} className="relative w-full">

@@ -53,8 +53,9 @@ interface Props {
   /** for the video export (F4): the game's layout and its saved hand visibility */
   layout: LayoutSettings;
   savedVisibility: Visibility;
-  /** open the recording view (F4.7) in place of the table */
-  onRecord: () => void;
+  /** open the recording view (F4.7) in place of the table; none for a viewer, who may
+   * only watch and download the saved videos */
+  onRecord?: () => void;
   /** the recording view is open: no second video meanwhile */
   studioOpen: boolean;
   /** bumps when a video is saved elsewhere (a commentary): the list reloads */
@@ -110,14 +111,16 @@ export function ReplayPanel({
   const [savedVersion, setSavedVersion] = useState(0);
   const [support, setSupport] = useState<ExportSupport | null>(null);
   const [commentary, setCommentary] = useState<CommentarySupport | null>(null);
+  const canMake = onRecord !== undefined;
   useEffect(() => {
+    if (!canMake) return;
     let live = true;
     void exportSupport().then((s) => live && setSupport(s));
     void commentarySupport().then((s) => live && setCommentary(s));
     return () => {
       live = false;
     };
-  }, []);
+  }, [canMake]);
 
   const name = (seat: number) => playerName(game, seat, t);
   const describe = (i: number) => describeMove(game, i, t);
@@ -341,42 +344,48 @@ export function ReplayPanel({
 
       <div className="flex flex-col gap-2">
         <h4 className="text-sm font-semibold text-primary">{t("game.video.section")}</h4>
-        <Button
-          color="secondary"
-          size="sm"
-          className="self-start"
-          iconLeading={Clapperboard}
-          isDisabled={!support?.ok || n === 0 || studioOpen}
-          onPress={() => {
-            clock.pause();
-            setVideoOpen(true);
-          }}
-        >
-          {t("game.video.export")}
-        </Button>
-        <Button
-          color="secondary"
-          size="sm"
-          className="self-start"
-          iconLeading={VideoIcon}
-          isDisabled={!commentary?.ok || n === 0 || studioOpen}
-          onPress={() => {
-            clock.pause();
-            onRecord();
-          }}
-        >
-          {t("game.video.record")}
-        </Button>
-        {support === null || commentary === null ? (
-          <p className="text-xs text-tertiary">{t("game.video.checking")}</p>
-        ) : !support.ok ? (
-          <p className="text-xs text-tertiary">{t(`game.video.unsupported.${support.reason}`)}</p>
-        ) : (
-          !commentary.ok && (
-            <p className="text-xs text-tertiary">
-              {t(`game.video.unsupported.${commentary.reason}`)}
-            </p>
-          )
+        {onRecord && (
+          <>
+            <Button
+              color="secondary"
+              size="sm"
+              className="self-start"
+              iconLeading={Clapperboard}
+              isDisabled={!support?.ok || n === 0 || studioOpen}
+              onPress={() => {
+                clock.pause();
+                setVideoOpen(true);
+              }}
+            >
+              {t("game.video.export")}
+            </Button>
+            <Button
+              color="secondary"
+              size="sm"
+              className="self-start"
+              iconLeading={VideoIcon}
+              isDisabled={!commentary?.ok || n === 0 || studioOpen}
+              onPress={() => {
+                clock.pause();
+                onRecord();
+              }}
+            >
+              {t("game.video.record")}
+            </Button>
+            {support === null || commentary === null ? (
+              <p className="text-xs text-tertiary">{t("game.video.checking")}</p>
+            ) : !support.ok ? (
+              <p className="text-xs text-tertiary">
+                {t(`game.video.unsupported.${support.reason}`)}
+              </p>
+            ) : (
+              !commentary.ok && (
+                <p className="text-xs text-tertiary">
+                  {t(`game.video.unsupported.${commentary.reason}`)}
+                </p>
+              )
+            )}
+          </>
         )}
         <SavedVideos
           gameId={game.id}
@@ -387,15 +396,17 @@ export function ReplayPanel({
 
       <p className="text-xs text-tertiary">{t("game.replay.keys")}</p>
 
-      <VideoExportDialog
-        isOpen={videoOpen}
-        onClose={() => setVideoOpen(false)}
-        game={game}
-        layout={layout}
-        visibility={savedVisibility}
-        replay={settings}
-        onSaved={() => setSavedVersion((v) => v + 1)}
-      />
+      {canMake && (
+        <VideoExportDialog
+          isOpen={videoOpen}
+          onClose={() => setVideoOpen(false)}
+          game={game}
+          layout={layout}
+          visibility={savedVisibility}
+          replay={settings}
+          onSaved={() => setSavedVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 }

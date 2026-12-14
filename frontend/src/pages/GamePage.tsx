@@ -66,8 +66,8 @@ const CommentaryStudio = lazy(() => import("../components/CommentaryStudio"));
 
 type Tab = GameTab;
 const TABS: Tab[] = ["setup", "play", "display", "replay"];
-/** a game shared read-only (F8.2): nothing to set up or record */
-const VIEW_TABS: Tab[] = ["display", "replay"];
+/** a game the user may only view (shared read-only, or public): its replay, nothing else */
+const VIEW_TABS: Tab[] = ["replay"];
 const isTab = (name: string | undefined): name is Tab => TABS.includes(name as Tab);
 const isStale = (e: unknown) => e instanceof ApiError && e.code === "games.stale";
 
@@ -154,7 +154,7 @@ export function GamePage() {
       const g = await api.games.get(id);
       setGame(g);
       setDraft({ hands: g.hands, players: g.players, firstSeat: g.first_seat });
-      if (g.access === "view") setDefaultTab(g.state ? "replay" : "display");
+      if (g.access === "view") setDefaultTab("replay");
       else if (g.moves.length > 0 || g.state?.status === "playing") setDefaultTab("play");
     } catch (e) {
       setError(e);
@@ -165,7 +165,7 @@ export function GamePage() {
     void load();
   }, [load]);
 
-  // a viewer has no Setup or Play tab: a link to one opens the default tab instead
+  // a viewer has only the Replay tab: a link to another one opens it instead
   useEffect(() => {
     if (game && isTab(tabParam) && !tabs.includes(tabParam))
       navigate(`/games/${id}/${defaultTab}`, { replace: true });
@@ -467,7 +467,8 @@ export function GamePage() {
           </Button>
         )}
         <span className="flex flex-1 justify-end gap-2">
-          {!isOwner && (game.audience === "public" || canEdit) && (
+          {/* a copy is for the game's editors, not for anyone who can see it */}
+          {!isOwner && canEdit && (
             <Button
               color="secondary"
               size="sm"
@@ -812,7 +813,7 @@ export function GamePage() {
                   onReveal={() => setReveal((r) => !r)}
                   layout={layout}
                   savedVisibility={visible}
-                  onRecord={() => setStudio(true)}
+                  onRecord={canEdit ? () => setStudio(true) : undefined}
                   studioOpen={studio}
                   videosVersion={videosVersion}
                 />
@@ -824,7 +825,6 @@ export function GamePage() {
             </Tabs.Panel>
 
             <Tabs.Panel id="display" className="tab-body flex flex-col gap-5">
-              {!canEdit && <Notice>{t("game.display.viewOnly")}</Notice>}
               <NativeSelect
                 label={t("game.display.theme")}
                 value={layout.theme ?? "green"}

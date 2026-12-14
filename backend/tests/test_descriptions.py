@@ -76,5 +76,6 @@ async def test_excerpt_in_lists_and_copies(admin_client, people):
     await login(admin_client, "stranger")
     [public] = (await admin_client.get("/api/explore/games")).json()
     assert public["excerpt"] == mine["excerpt"]
+    await login(admin_client, "editor")
     r = await admin_client.post(f"/api/games/{gid}/copy")
     assert r.status_code == 201 and r.json()["description"] == DESCRIPTION.strip()

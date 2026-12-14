@@ -198,7 +198,7 @@ lessons that other users pay to access) is a later phase; F8 must not make it ha
 | F8.14 | Must | A *People* page lists active users and searches them by name or username, ignoring case and accents. |
 | F8.15 | Must | A profile page shows the user's published games and videos. |
 | F8.16 | Must | E-mail addresses, roles and account status are visible to admins only. |
-| F8.17 | Should | A user copies a published game into their own games, keeping a link to the original. |
+| F8.17 | Should | A user copies a game they may edit (their own, or one shared with them to edit) into their own games, keeping a link to the original. Viewers of a game (read-only share, published) cannot copy it. |
 
 **Requirements — admins and future channels**
 

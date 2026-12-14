@@ -9,18 +9,19 @@ import {
   ModalOverlay as AriaModalOverlay,
 } from "react-aria-components";
 import { cx } from "@/utils/cx";
-import { outsideClickGuard } from "@/utils/outsideClickGuard";
 
 export const DialogTrigger = AriaDialogTrigger;
 
+/**
+ * A modal closes only from its own buttons (Cancel, ✕) or Esc, never with a click outside:
+ * a stray click would lose what was typed in it.
+ */
 export const ModalOverlay = (props: AriaModalOverlayProps) => {
   return (
     <AriaModalOverlay
       {...props}
-      // a right-click (or the click that closes its menu) does not close the dialog
-      shouldCloseOnInteractOutside={(element) =>
-        outsideClickGuard.shouldClose() && (props.shouldCloseOnInteractOutside?.(element) ?? true)
-      }
+      isDismissable={false}
+      shouldCloseOnInteractOutside={() => false}
       className={(state) =>
         cx(
           "fixed inset-0 z-50 flex min-h-dvh w-full items-end justify-center bg-overlay/70 px-4 outline-hidden backdrop-blur-[6px] sm:items-center sm:justify-center sm:px-8",

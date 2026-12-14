@@ -193,8 +193,7 @@
       "export": "Exportar",
       "png": "PNG (3×)",
       "svg": "SVG",
-      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla.",
-      "viewOnly": "Esta partida está compartida contigo en solo lectura. Lo que cambies aquí es solo para ti y no se guarda."
+      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla."
     },
     "replay": {
       "controls": "Controles de la repetición",
