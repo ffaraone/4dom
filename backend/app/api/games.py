@@ -283,9 +283,10 @@ async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
 @router.post("/{game_id}/copy", response_model=GameOut, status_code=status.HTTP_201_CREATED)
 async def copy_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
     """A private copy for the caller (F8.17): setup, moves and display, not videos or shares.
-    For a published game, or one the caller may edit; a read-only share is not enough."""
+    Only for a game the caller may edit: seeing a game (shared read-only, or published) is not
+    enough, so nobody builds a library out of other people's games."""
     game, access = await get_game(db, user, game_id, Access.view)
-    if access < Access.edit and game.audience != Audience.public:
+    if access < Access.edit:
         raise ApiError(status.HTTP_403_FORBIDDEN, "games.read_only", "you can only view this game")
     copy = Game(
         owner_id=user.id,

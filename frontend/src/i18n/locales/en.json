@@ -193,8 +193,7 @@
       "export": "Export",
       "png": "PNG (3×)",
       "svg": "SVG",
-      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size.",
-      "viewOnly": "This game is shared with you read-only. Changes here are only for you and are not saved."
+      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size."
     },
     "replay": {
       "controls": "Replay controls",

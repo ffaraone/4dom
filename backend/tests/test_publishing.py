@@ -182,19 +182,20 @@ async def test_poster(admin_client, people, media):
 async def test_copy_a_game(admin_client, people):
     gid = people["game"]
     await admin_client.post(f"/api/games/{gid}/moves", json={"tile": "3-0"})
-    await login(admin_client, "viewer")
-    # a read-only share does not allow a copy
-    r = await admin_client.post(f"/api/games/{gid}/copy")
-    assert r.status_code == 403
-    await login(admin_client, "owner")
     await publish(admin_client, "games", gid)
+    # seeing a game is not enough: neither a read-only share nor a published game allows a copy
+    for who in ("viewer", "stranger"):
+        await login(admin_client, who)
+        r = await admin_client.post(f"/api/games/{gid}/copy")
+        assert r.status_code == 403, who
+        assert r.json()["detail"]["code"] == "games.read_only"
 
-    await login(admin_client, "stranger")
+    await login(admin_client, "editor")
     r = await admin_client.post(f"/api/games/{gid}/copy")
     assert r.status_code == 201, r.text
     copy = r.json()
     assert copy["access"] == "owner" and copy["audience"] == "private"
-    assert copy["owner"]["name"] == "Sam Stranger"
+    assert copy["owner"]["name"] == "Edu Editor"
     assert copy["copied_from"] == {"id": gid, "title": "Shared hand"}
     assert len(copy["moves"]) == 1 and copy["state"]["status"] == "playing"
     # it is theirs to change
@@ -204,18 +205,19 @@ async def test_copy_a_game(admin_client, people):
     # and the original is untouched
     await login(admin_client, "owner")
     assert len((await admin_client.get(f"/api/games/{gid}")).json()["moves"]) == 1
-    await login(admin_client, "stranger")
-    [mine] = (await admin_client.get("/api/games")).json()
-    assert mine["id"] == copy["id"]
+    await login(admin_client, "editor")
+    assert copy["id"] in {g["id"] for g in (await admin_client.get("/api/games")).json()}
 
-    # the original unpublished: the link is hidden, then gone with the original
+    # the original no longer shared with them: the link is hidden, then gone with the original
     await login(admin_client, "owner")
     await publish(admin_client, "games", gid, public=False)
-    await login(admin_client, "stranger")
+    r = await admin_client.delete(f"/api/games/{gid}/shares/{people['editor']}")
+    assert r.status_code == 204
+    await login(admin_client, "editor")
     assert (await admin_client.get(f"/api/games/{copy['id']}")).json()["copied_from"] is None
     await login(admin_client, "owner")
     assert (await admin_client.delete(f"/api/games/{gid}")).status_code == 204
-    await login(admin_client, "stranger")
+    await login(admin_client, "editor")
     assert (await admin_client.get(f"/api/games/{copy['id']}")).status_code == 200
 
 
