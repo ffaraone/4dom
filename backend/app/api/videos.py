@@ -42,11 +42,11 @@ from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import VideoRating
 from app.models.user import User
-from app.models.video import Video, poster_key, video_key, video_keys
+from app.models.video import Video, VideoCover, poster_key, video_key, video_keys
 from app.schemas.game import GameRef
 from app.schemas.rating import ItemRating, RatingIn, RatingSummary
 from app.schemas.user import UserCard
-from app.schemas.video import VideoList, VideoMeta, VideoOut, VideoUpdate
+from app.schemas.video import CoverChange, VideoList, VideoMeta, VideoOut, VideoUpdate
 
 router = APIRouter(tags=["videos"])
 
@@ -75,8 +75,10 @@ def _limits() -> tuple[int, int]:
     return settings.video_max_mb * MB, settings.video_quota_mb * MB
 
 
-async def _usage(db: DB, user: User) -> int:
-    total = await db.scalar(select(func.sum(Video.size)).where(Video.owner_id == user.id))
+async def _usage(db: DB, user: User | uuid.UUID) -> int:
+    """Bytes of the videos a user saved: what counts in their quota."""
+    owner_id = user if isinstance(user, uuid.UUID) else user.id
+    total = await db.scalar(select(func.sum(Video.size)).where(Video.owner_id == owner_id))
     return int(total or 0)
 
 
@@ -89,7 +91,8 @@ async def video_out(
     out.access = access.name  # type: ignore[assignment]
     out.can_publish = may_publish_video(user, video)
     if video.has_poster:
-        out.poster_url = f"/api/videos/{video.id}/poster"
+        # a new cover (F4.18) is a new picture at a new URL, so no page shows the old one
+        out.poster_url = f"/api/videos/{video.id}/poster?v={video.size}"
     owner = await db.get(User, video.owner_id)
     out.owner = None if owner is None else UserCard.model_validate(owner)
     game = game or await db.get(Game, video.game_id)
@@ -262,10 +265,9 @@ async def video_file(
 @router.put("/videos/{video_id}/poster", response_model=VideoOut)
 async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: CurrentUser) -> VideoOut:
     """The video's poster: the request body is a JPEG, PNG or WebP still (at most 5 MB),
-    stored as a JPEG at most 1280 pixels wide."""
-    video, access = await get_video(db, user, video_id, Access.view)
-    if video.owner_id != user.id:
-        raise _not_yours()
+    stored as a JPEG at most 1280 pixels wide. Its owners set it: whoever saved it, its game's
+    owner and admins (they may also change its cover, F4.18)."""
+    video, access = await get_video(db, user, video_id, Access.owner)
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
@@ -287,6 +289,80 @@ async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: Curren
     key = poster_key(video.owner_id, video.id)
     storage.commit(await storage.save(key, _chunks(jpeg), len(jpeg)), key)
     video.has_poster = True
+    await db.commit()
+    await db.refresh(video)
+    return await video_out(db, user, video, access)
+
+
+# a new cover changes the first 3 s only: the length may move by a frame or so, no more
+SAME_DURATION = 0.1
+
+
+@router.put("/videos/{video_id}/file", response_model=VideoOut)
+async def replace_file(
+    video_id: uuid.UUID,
+    change: Annotated[CoverChange, Query()],
+    request: Request,
+    db: DB,
+    user: CurrentUser,
+) -> VideoOut:
+    """Change a saved video's cover (F4.18): the body is the whole new MP4, made in the
+    browser from the old one (a new first 3 s, the rest copied). It must be the same video:
+    same frame size, same length. It replaces the old file in one step; the quota of whoever
+    saved it counts the difference. Send the new poster after it."""
+    video, access = await get_video(db, user, video_id, Access.owner)
+    if video.cover == VideoCover.none:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "videos.no_cover",
+            "this video was saved without a cover: there are no 3 seconds to replace",
+        )
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type != "video/mp4":
+        raise _not_mp4(f"content type {content_type or 'missing'}")
+
+    max_size, quota = _limits()
+    usage = await _usage(db, video.owner_id)
+    # the old file's bytes are given back when the new one takes its place
+    room = max(0, quota - usage + video.size)
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit():
+        if int(declared) > max_size:
+            raise _too_large(max_size)
+        if int(declared) > room:
+            raise _quota_exceeded(usage, quota)
+
+    key = _key(video)
+    storage = get_storage()
+    limit = min(max_size, room)
+    try:
+        temp = await storage.save(key, request.stream(), limit)
+    except TooLarge as exc:
+        raise (
+            _too_large(max_size) if limit == max_size else _quota_exceeded(usage, quota)
+        ) from exc
+    try:
+        info = read_mp4(temp)
+        if not info.has_video:
+            raise NotMp4("no video track")
+    except NotMp4 as exc:
+        temp.unlink(missing_ok=True)
+        raise _not_mp4(str(exc)) from exc
+    if (info.width, info.height) != (video.width, video.height) or abs(
+        info.duration - video.duration
+    ) > SAME_DURATION:
+        temp.unlink(missing_ok=True)
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "videos.not_same_video",
+            "the new file is not the same video: its size or its length differs",
+        )
+
+    video.size = storage.commit(temp, key)
+    video.duration = round(info.duration, 3)
+    video.has_audio = info.has_audio
+    video.cover = change.cover
+    video.cover_background = change.cover_background
     await db.commit()
     await db.refresh(video)
     return await video_out(db, user, video, access)

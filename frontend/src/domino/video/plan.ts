@@ -10,6 +10,11 @@ import { flightSlot } from "../timeline";
 import type { Visibility } from "../visibility";
 
 export const FPS = 30;
+/** The frame (F4.3): landscape 1920×1080, portrait 1080×1920. */
+export const FRAME: Record<Orientation, { w: number; h: number }> = {
+  landscape: { w: 1920, h: 1080 },
+  portrait: { w: 1080, h: 1920 },
+};
 export const TITLE_SECONDS = 3;
 export const END_SECONDS = 3;
 /** the last position stays on screen this long before the end card */

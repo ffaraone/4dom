@@ -241,6 +241,17 @@
       "orientation": "Formato",
       "landscape": "Horizontal 16:9",
       "portrait": "Vertical 9:16",
+      "changeCover": {
+        "action": "Cambiar portada",
+        "title": "Cambiar la portada",
+        "description": "Los 3 primeros segundos del vídeo llevan la nueva portada, que también es su imagen en el catálogo. El resto del vídeo y su sonido no cambian.",
+        "submit": "Cambiar portada",
+        "download": "Descargando el vídeo… {{percent}}",
+        "make": "Creando la nueva portada… {{percent}}",
+        "save": "Guardando el vídeo… {{percent}}",
+        "help": "No cierres esta página. El vídeo anterior se conserva hasta que se guarde el nuevo.",
+        "done": "«{{title}}» ya tiene su nueva portada."
+      },
       "cover": {
         "label": "Portada",
         "generated": "Generada",
@@ -532,7 +543,9 @@
       "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
       "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto.",
       "not_yours": "Solo quien guardó este vídeo puede hacer esto.",
-      "poster_invalid": "No se pudo leer la imagen del vídeo."
+      "poster_invalid": "No se pudo leer la imagen del vídeo.",
+      "no_cover": "Este vídeo se guardó sin portada, así que ahora no se le puede poner una.",
+      "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos."
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",

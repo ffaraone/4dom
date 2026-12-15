@@ -1008,3 +1008,26 @@ Added on 2026-12-14, where the code differs from the plan above or adds to it:
 - **Checked** with `frontend/spike/cover-check.html` (`run_cover_check.py`) in Chrome 159:
   each kind of cover in both formats, with a photo, with initials, with a missing
   background (the felt instead), and the fade at 2.8 s.
+
+### Cover, step 3: changing the cover of a saved video
+
+Added on 2026-12-15, where the code differs from the plan above or adds to it:
+
+- **Who**: the video's owners (`Access.owner`: whoever saved it, its game's owner, admins).
+  The poster endpoint now takes the same level, since a new cover brings a new poster; it
+  used to be the saver only.
+- **The fallback** (the encoder's SPS and PPS differ from the file's, or no key frame after
+  3 s) encodes every frame from K on with the same encoder and writes them as they come; its
+  decoder config is a clean `avcC` rebuilt from the encoder's parameter sets, so Firefox's
+  malformed one never reaches a file. Not needed in any run so far.
+- **Caching**: a new cover is a new file at the same path. Players ask for
+  `/api/videos/{id}/file?v=<size>` and `poster_url` ends in `?v=<size>`, so no page keeps
+  the old file or picture.
+- **The game** is loaded by the dialog (the cover's text needs its title and players), so
+  *Change cover* is offered on the video page only when the caller may open the game.
+- **Checked** with `frontend/spike/rewrite-check.html` (`run_rewrite_check.py`): plain
+  exports (landscape, portrait) and a 12 s video with sound and key frames every 2 s, in
+  Chrome 159 and Firefox 132. All used the fast path; nothing was re-encoded after 3 s in the
+  exports, 30 frames (3 s to the key frame at 4 s) in Firefox's video with sound. Every file
+  decodes with no error, with the source's length and frame count, and the video packets from
+  K and all the audio packets have the source's MD5.

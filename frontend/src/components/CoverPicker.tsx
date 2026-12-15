@@ -18,7 +18,7 @@ import {
   loadCoverArt,
   pickBackground,
 } from "../domino/video/cover";
-import { FRAME } from "../domino/video/compose";
+import { FRAME } from "../domino/video/plan";
 import { UiError, errorMessage } from "../i18n/errors";
 import { IMAGE_TYPES, ImageCropper, type PickedImage, cropToBlob, openImage } from "./ImageCropper";
 

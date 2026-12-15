@@ -29,13 +29,17 @@ import { tableGeometry } from "../geometry";
 import { cachedLayoutLine } from "../layout";
 import type { Visibility } from "../visibility";
 import { type CoverArt, type CoverInfo, drawCover } from "./cover";
-import { type Base, type FrameSpec, type VideoOptions, type VideoPlan, baseKey } from "./plan";
+import {
+  type Base,
+  FRAME,
+  type FrameSpec,
+  type VideoOptions,
+  type VideoPlan,
+  baseKey,
+} from "./plan";
 import { font, wrap } from "./text";
 
-export const FRAME: Record<Orientation, { w: number; h: number }> = {
-  landscape: { w: 1920, h: 1080 },
-  portrait: { w: 1080, h: 1920 },
-};
+export { FRAME };
 
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -124,6 +128,8 @@ export interface Compositor {
   ready: (spec: FrameSpec) => boolean;
   /** paint a prepared frame */
   draw: (ctx: Ctx2D, spec: FrameSpec) => void;
+  /** the title card or the cover alone, over what is on `ctx` (changing a cover, F4.18) */
+  drawTitle: (ctx: Ctx2D, opacity: number) => void;
   dispose: () => void;
 }
 
@@ -604,5 +610,10 @@ export function createCompositor(a: CompositorArgs): Compositor {
     logo = backdrop = null;
   }
 
-  return { size, prepare, ready, draw, dispose };
+  const drawTitle = (ctx: Ctx2D, opacity: number) => {
+    drawCard(ctx, "title", opacity);
+    ctx.globalAlpha = 1;
+  };
+
+  return { size, prepare, ready, draw, drawTitle, dispose };
 }

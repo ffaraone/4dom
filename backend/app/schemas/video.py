@@ -40,6 +40,21 @@ class VideoMeta(BaseModel):
         return self
 
 
+class CoverChange(BaseModel):
+    """A new cover for a saved video (F4.18), sent with its new file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cover: Literal[VideoCover.generated, VideoCover.upload]
+    cover_background: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")
+
+    @model_validator(mode="after")
+    def _background(self) -> "CoverChange":
+        if self.cover != VideoCover.generated:
+            self.cover_background = None
+        return self
+
+
 class VideoUpdate(BaseModel):
     """Rename, publish or unpublish (F8.8)."""
 
