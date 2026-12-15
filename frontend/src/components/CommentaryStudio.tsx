@@ -31,6 +31,7 @@ import {
   type Compositor,
   FRAME,
   createCompositor,
+  drawCoverStill,
   drawPip,
   loadFonts,
 } from "../domino/video/compose";
@@ -46,6 +47,7 @@ import {
   nearestCorner,
   pipRect,
 } from "../domino/video/live";
+import { type CoverChoice, coverMeta, initialCover } from "../domino/video/cover";
 import { FPS, type FrameSpec } from "../domino/video/plan";
 import {
   type Recording,
@@ -57,6 +59,7 @@ import { videoSettings } from "../domino/video/settings";
 import type { Visibility } from "../domino/visibility";
 import { useFormat } from "../i18n/format";
 import { ConfirmDialog } from "./AppModal";
+import { CoverPicker, useCoverArt } from "./CoverPicker";
 import { Notice } from "./Notice";
 import { RecordingPreview, type RecordingResult } from "./RecordingPreview";
 import { formatLength } from "./VideoExportDialog";
@@ -298,16 +301,18 @@ export default function CommentaryStudio({
   const rootRef = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
   const release = useRef<(() => void) | null>(null);
+  const [cover, setCover] = useState<CoverChoice>(() => initialCover(video.title_card));
+  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user);
 
   const options: LiveOptions = useMemo(
     () => ({
       captions: video.captions,
       countdown: video.countdown,
-      titleCard: video.title_card,
+      titleCard: cover.kind !== "none",
       endCard: video.end_card,
       pauseMark: video.pause_mark,
     }),
-    [video.captions, video.countdown, video.title_card, video.end_card, video.pause_mark],
+    [video.captions, video.countdown, cover.kind, video.end_card, video.pause_mark],
   );
 
   // one session per view; a retake resets it
@@ -353,6 +358,7 @@ export default function CommentaryStudio({
       t,
       fmt,
       cacheSize: 12,
+      cover: coverArt,
     });
     const { w, h } = compositor.size;
     const canvas = canvasRef.current;
@@ -371,7 +377,25 @@ export default function CommentaryStudio({
       compositor.dispose();
     };
     // `layoutKey` and `visKey` stand for `layout` and `visibility`, new objects on each render
-  }, [game, layoutKey, snaps, visKey, video.orientation, t, fmt, session]);
+  }, [game, layoutKey, snaps, visKey, video.orientation, t, fmt, session, coverArt]);
+
+  // the cover as the recording starts with it
+  const drawCoverPreview = useCallback(
+    (canvas: HTMLCanvasElement) =>
+      drawCoverStill(canvas, {
+        game,
+        layout,
+        snaps,
+        visibility,
+        options: { orientation: video.orientation },
+        plan: session.plan,
+        t,
+        fmt,
+        cover: coverArt,
+      }),
+    // `layoutKey` and `visKey` stand for `layout` and `visibility`, new objects on each render
+    [game, layoutKey, snaps, visKey, video.orientation, session, t, fmt, coverArt],
+  );
 
   // the camera picture's source
   useEffect(() => {
@@ -595,6 +619,11 @@ export default function CommentaryStudio({
   );
 
   const set = (patch: Partial<VideoSettings>) => setVideo({ ...video, ...patch });
+  // no cover is remembered (title_card); a picture is not
+  const changeCover = (next: CoverChoice) => {
+    setCover(next);
+    if ((next.kind !== "none") !== video.title_card) set({ title_card: next.kind !== "none" });
+  };
 
   const record = async () => {
     const canvas = canvasRef.current;
@@ -695,7 +724,12 @@ export default function CommentaryStudio({
   const fitSeconds = space ? Math.min(MAX_SECONDS, space.free / BYTES_PER_SECOND) : MAX_SECONDS;
   const full = space !== null && space.limit < 8 * 1024 * 1024;
   const canRecord =
-    stage === "setup" && !!micTrack && test === "ok" && (!camTrack || camReady) && !full;
+    stage === "setup" &&
+    !!micTrack &&
+    test === "ok" &&
+    (!camTrack || camReady) &&
+    !full &&
+    coverReady;
 
   const status = media.asking
     ? t("game.video.studio.asking")
@@ -862,12 +896,15 @@ export default function CommentaryStudio({
             </div>
           </div>
 
+          <CoverPicker
+            choice={cover}
+            onChange={changeCover}
+            orientation={video.orientation}
+            drawPreview={drawCoverPreview}
+            previewKey={drawCoverPreview}
+          />
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Checkbox
-              label={t("game.video.titleCard")}
-              isSelected={video.title_card}
-              onChange={(title_card) => set({ title_card })}
-            />
             <Checkbox
               label={t("game.video.endCard")}
               isSelected={video.end_card}
@@ -954,6 +991,7 @@ export default function CommentaryStudio({
         result={stage === "preview" ? result : null}
         game={game}
         orientation={video.orientation}
+        cover={coverMeta(cover)}
         onRetake={retake}
         onDone={onClose}
         onSaved={() => {

@@ -144,6 +144,15 @@ A replay (F3) can be exported as a short video file. The user can optionally rec
 | F4.13 | Must | Save the video to the game on the server, so it can be watched and downloaded again any number of times, and later shared with a class (F7). Needs a storage limit per user and a retention policy. |
 | F4.14 | Could | Draw on the table while recording (arrows, circles) to point at tiles. |
 
+**Requirements — cover**
+
+| ID | Priority | Requirement |
+| --- | --- | --- |
+| F4.15 | Must | The author can upload a picture as the video's **cover**: it fills the first 3 seconds of the video (in place of the title card) and is the video's picture in the catalogue (F8.11). Only the logo is added on top. |
+| F4.16 | Must | Without an upload, a cover is **generated**: a background picture picked at random from a small set of freely licensed domino photos, the author's avatar (photo or initials), the title, the pairs, the date and the logo. The author can also choose **no cover** (the video starts on the table, as today). |
+| F4.17 | Should | Before recording or exporting, the author can pick another background for a generated cover (*shuffle*) and sees a preview of the cover. |
+| F4.18 | Must | The cover of a saved video can be **changed**: the first 3 seconds of the file are replaced in the browser, the rest of the video and its sound are kept as they are, and the new file and picture replace the old ones on the server. Only videos saved with a cover can change it. |
+
 **Acceptance criteria**
 
 - A 20-move export at 2× produces an MP4 that plays on iOS, Android and WhatsApp, with no drift between table and audio.

@@ -10,6 +10,7 @@ from app.cli import prune_media_files
 from app.core.config import get_settings
 from app.core.mp4 import NotMp4, read_mp4
 from tests.helpers import deal
+from tests.helpers import login as login_as
 
 MB = 1024 * 1024
 
@@ -125,6 +126,28 @@ async def test_upload_list_and_play(admin_client, media):
 
     r = await admin_client.get(f"/api/videos/{video['id']}")
     assert r.json()["title"] == "Lesson 1"
+
+
+async def test_cover_metadata(admin_client, media):
+    """F4.15, F4.16: the cover's kind and a generated cover's background are kept."""
+    gid = await new_game(admin_client)
+    r = await upload(admin_client, gid)
+    assert r.status_code == 201, r.text
+    # videos made without a cover, and before covers, start on the table
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("none", None)
+
+    r = await upload(admin_client, gid, cover="generated", cover_background="tiles-on-felt-2")
+    assert r.status_code == 201, r.text
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("generated", "tiles-on-felt-2")
+
+    # a background only means something for a generated cover
+    r = await upload(admin_client, gid, cover="upload", cover_background="tiles-on-felt-2")
+    assert r.status_code == 201, r.text
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("upload", None)
+
+    for bad in ({"cover": "photo"}, {"cover": "generated", "cover_background": "../x"}):
+        r = await upload(admin_client, gid, **bad)
+        assert r.status_code == 422, bad
 
 
 async def test_download_many_times_and_seek(admin_client, media):
@@ -307,3 +330,85 @@ async def test_prune_media(admin_client, media):
     await prune_media_files()
     # the saved video and the file younger than an hour (an upload in progress) stay
     assert {p.name for p in files(media)} == {f"{vid}.mp4", fresh.name}
+
+
+async def replace(client, vid, body: bytes, ctype="video/mp4", **change):
+    return await client.put(
+        f"/api/videos/{vid}/file",
+        params={"cover": "upload", **change},
+        content=body,
+        headers={"content-type": ctype},
+    )
+
+
+async def test_change_cover(admin_client, media):
+    """F4.18: the browser sends the whole file with a new first 3 s; the same video only."""
+    gid = await new_game(admin_client)
+    r = await upload(admin_client, gid, cover="generated", cover_background="black-tiles")
+    vid = r.json()["id"]
+    assert (await upload(admin_client, gid)).status_code == 201  # no cover
+
+    new = mp4(seconds=12.53, audio=True, total=5000)  # a frame longer, a new head
+    r = await replace(admin_client, vid, new)
+    assert r.status_code == 200, r.text
+    video = r.json()
+    assert (video["cover"], video["cover_background"]) == ("upload", None)
+    assert video["size"] == 5000 and video["duration"] == pytest.approx(12.53)
+    assert video["has_audio"] is True
+    # replaced in place: no second file, no temporary file left
+    assert len(files(media)) == 2
+    r = await admin_client.get(f"/api/videos/{vid}/file")
+    assert r.content == new
+    listing = (await admin_client.get(f"/api/games/{gid}/videos")).json()
+    assert listing["usage"] == 5000 + len(mp4())
+
+    r = await replace(admin_client, vid, mp4(), cover="generated", cover_background="coloured-pips")
+    assert r.status_code == 200
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("generated", "coloured-pips")
+
+    # not the same video: refused, the file is kept
+    for body in (mp4(seconds=15), mp4(size=(1080, 1920))):
+        r = await replace(admin_client, vid, body)
+        assert r.status_code == 422, r.text
+        assert r.json()["detail"]["code"] == "videos.not_same_video"
+    r = await replace(admin_client, vid, b"<html>", ctype="video/mp4")
+    assert r.status_code == 415
+    r = await replace(admin_client, vid, mp4(), ctype="video/webm")
+    assert r.status_code == 415
+    # a cover is a cover: "none" cannot be asked for
+    assert (await replace(admin_client, vid, mp4(), cover="none")).status_code == 422
+    assert (await admin_client.get(f"/api/videos/{vid}/file")).content == mp4()
+    assert len(files(media)) == 2
+
+    # a video saved without a cover has no 3 s to replace
+    plain = next(v for v in listing["videos"] if v["id"] != vid)
+    r = await replace(admin_client, plain["id"], mp4())
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "videos.no_cover"
+
+
+async def test_change_cover_who_and_quota(admin_client, people, media):
+    gid = people["game"]
+    # the game's owner saves one, an editor another
+    mine = (await upload(admin_client, gid, cover="generated", cover_background="x")).json()["id"]
+    await login_as(admin_client, "editor")
+    theirs = (await upload(admin_client, gid, cover="upload")).json()["id"]
+
+    # an editor may not change the owner's video; a viewer neither; a stranger does not see it
+    assert (await replace(admin_client, mine, mp4())).status_code == 403
+    await login_as(admin_client, "viewer")
+    assert (await replace(admin_client, theirs, mp4())).status_code == 403
+    await login_as(admin_client, "stranger")
+    assert (await replace(admin_client, mine, mp4())).status_code == 404
+
+    # the game's owner may: the new file counts in the quota of who saved it (the editor)
+    get_settings().video_quota_mb = 1
+    await login_as(admin_client, "owner")
+    big = mp4(total=900 * 1024)
+    assert (await replace(admin_client, theirs, big)).status_code == 200
+    # the old file's bytes are given back: a file just as large fits again
+    assert (await replace(admin_client, theirs, big)).status_code == 200
+    r = await replace(admin_client, theirs, mp4(total=MB + 1024))
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "videos.quota_exceeded"
+    await login_as(admin_client, "editor")
+    usage = (await admin_client.get(f"/api/games/{gid}/videos")).json()["usage"]
+    assert usage == 900 * 1024

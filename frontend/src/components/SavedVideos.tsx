@@ -8,6 +8,7 @@ import {
   Film,
   Globe,
   GlobeLock,
+  Image as ImageIcon,
   Mic,
   Pencil,
   Play,
@@ -25,6 +26,7 @@ import type { Video, VideoList } from "../api/types";
 import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 import { AppModal, ConfirmDialog } from "./AppModal";
+import { ChangeCoverDialog, canChangeCover } from "./ChangeCoverDialog";
 import { PublicBadge } from "./ContentCards";
 import { formatLength } from "./VideoExportDialog";
 
@@ -74,6 +76,7 @@ export function SavedVideos({
   const [playing, setPlaying] = useState<Video | null>(null);
   const [renaming, setRenaming] = useState<Video | null>(null);
   const [deleting, setDeleting] = useState<Video | null>(null);
+  const [changingCover, setChangingCover] = useState<Video | null>(null);
 
   if (error) return <p className="text-xs text-error-primary">{errorMessage(error)}</p>;
   if (!list) return <p className="text-xs text-tertiary">{t("common.loading")}</p>;
@@ -88,6 +91,7 @@ export function SavedVideos({
     else if (key === "play") setPlaying(video);
     else if (key === "download") downloadUrl(api.videos.fileUrl(video.id, true));
     else if (key === "rename") setRenaming(video);
+    else if (key === "cover") setChangingCover(video);
     else if (key === "delete") setDeleting(video);
   };
 
@@ -155,6 +159,13 @@ export function SavedVideos({
                         label={t("game.video.list.rename")}
                       />
                     )}
+                    {canChangeCover(v) && (
+                      <Dropdown.Item
+                        id="cover"
+                        icon={ImageIcon}
+                        label={t("game.video.changeCover.action")}
+                      />
+                    )}
                     {v.access === "owner" && (
                       <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
                     )}
@@ -175,6 +186,11 @@ export function SavedVideos({
         <p className="text-xs text-error-primary">{errorMessage(actionError)}</p>
       ) : null}
       <PlayerDialog video={playing} onClose={() => setPlaying(null)} />
+      <ChangeCoverDialog
+        video={changingCover}
+        onClose={() => setChangingCover(null)}
+        onChanged={() => void reload()}
+      />
       <RenameDialog
         video={renaming}
         onClose={() => setRenaming(null)}
@@ -222,7 +238,7 @@ function PlayerDialog({ video, onClose }: { video: Video | null; onClose: () => 
     >
       {video && (
         <video
-          src={api.videos.fileUrl(video.id)}
+          src={api.videos.fileUrl(video.id, false, video.size)}
           controls
           autoPlay
           playsInline

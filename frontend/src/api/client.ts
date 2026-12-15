@@ -77,22 +77,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 /**
- * Upload a video: the MP4 is the request body, the metadata the query string. Uses
- * XMLHttpRequest, because `fetch` cannot report upload progress.
+ * Send an MP4 as the request body, with progress. Uses XMLHttpRequest, because `fetch` cannot
+ * report upload progress.
  */
-function uploadVideo(
-  gameId: string,
-  meta: VideoMeta,
+function sendVideo(
+  method: "POST" | "PUT",
+  url: string,
   file: Blob,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<Video> {
-  const query = new URLSearchParams(
-    Object.entries(meta).map(([k, v]) => [k, String(v)] as [string, string]),
-  );
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/games/${gameId}/videos?${query}`);
+    xhr.open(method, url);
     xhr.withCredentials = true;
     xhr.setRequestHeader("Content-Type", "video/mp4");
     xhr.responseType = "json";
@@ -110,6 +107,40 @@ function uploadVideo(
     }
     xhr.send(file);
   });
+}
+
+/** Upload a video: the MP4 is the request body, the metadata the query string. */
+function uploadVideo(
+  gameId: string,
+  meta: VideoMeta,
+  file: Blob,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<Video> {
+  return sendVideo(
+    "POST",
+    `/api/games/${gameId}/videos?${query({ ...meta })}`,
+    file,
+    onProgress,
+    signal,
+  );
+}
+
+/** Replace a saved video's file with the same video under a new cover (F4.18). */
+function replaceVideoFile(
+  id: string,
+  cover: Pick<VideoMeta, "cover" | "cover_background">,
+  file: Blob,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<Video> {
+  return sendVideo(
+    "PUT",
+    `/api/videos/${id}/file?${query({ ...cover })}`,
+    file,
+    onProgress,
+    signal,
+  );
 }
 
 const json = (body: unknown) => JSON.stringify(body);
@@ -254,6 +285,7 @@ export const api = {
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),
     upload: uploadVideo,
+    replaceFile: replaceVideoFile,
     get: (id: string) => request<Video>(`/videos/${id}`),
     rename: (id: string, title: string) =>
       request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ title }) }),
@@ -273,8 +305,13 @@ export const api = {
         headers: { "Content-Type": poster.type || "image/jpeg" },
       }),
     remove: (id: string) => request<void>(`/videos/${id}`, { method: "DELETE" }),
-    /** The file, for `<video src>`; with `download`, the browser saves it. */
-    fileUrl: (id: string, download = false) =>
-      `/api/videos/${id}/file${download ? "?download=1" : ""}`,
+    /**
+     * The file, for `<video src>`; with `download`, the browser saves it. `version` (the
+     * file's size) makes a new URL when a new cover replaces the file (F4.18).
+     */
+    fileUrl: (id: string, download = false, version?: number) => {
+      const q = query({ download: download ? 1 : undefined, v: version });
+      return `/api/videos/${id}/file${q ? `?${q}` : ""}`;
+    },
   },
 };

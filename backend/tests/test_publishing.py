@@ -156,12 +156,13 @@ async def test_poster(admin_client, people, media):
         f"/api/videos/{vid}/poster", content=jpeg(), headers={"content-type": "image/jpeg"}
     )
     assert r.status_code == 200, r.text
-    assert r.json()["has_poster"] and r.json()["poster_url"] == f"/api/videos/{vid}/poster"
+    assert r.json()["has_poster"]
+    assert r.json()["poster_url"].startswith(f"/api/videos/{vid}/poster?v=")
     r = await admin_client.get(f"/api/videos/{vid}/poster")
     assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
     assert b"CameraMaker" not in r.content
     with Image.open(BytesIO(r.content)) as img:
-        assert img.size == (960, 540)
+        assert img.size == (1280, 720)
 
     r = await admin_client.put(f"/api/videos/{vid}/poster", content=b"nope")
     assert r.status_code == 422 and r.json()["detail"]["code"] == "videos.poster_invalid"

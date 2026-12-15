@@ -241,7 +241,35 @@
       "orientation": "Format",
       "landscape": "Landscape 16:9",
       "portrait": "Portrait 9:16",
-      "titleCard": "Title card",
+      "changeCover": {
+        "action": "Change cover",
+        "title": "Change the cover",
+        "description": "The first 3 seconds of the video get the new cover, which is also its picture in the catalogue. The rest of the video and its sound stay as they are.",
+        "submit": "Change cover",
+        "download": "Getting the video… {{percent}}",
+        "make": "Making the new cover… {{percent}}",
+        "save": "Saving the video… {{percent}}",
+        "help": "Keep this page open. The old video stays until the new one is saved.",
+        "done": "“{{title}}” has its new cover."
+      },
+      "cover": {
+        "label": "Cover",
+        "generated": "Generated",
+        "upload": "Your picture",
+        "none": "None",
+        "shuffle": "Another picture",
+        "choose": "Choose a picture…",
+        "change": "Change the picture",
+        "use": "Use this picture",
+        "preview": "The video's cover",
+        "cropLabel": "The cover: drag to move the picture",
+        "cropHelp": "Drag the picture to place it in the frame, and zoom with the slider.",
+        "help": {
+          "generated": "A domino photo with your profile photo, the title and the players. It opens the video for 3 seconds and is its picture in the catalogue.",
+          "upload": "Your picture with the logo. It opens the video for 3 seconds and is its picture in the catalogue. JPEG, PNG or WebP.",
+          "none": "The video starts on the table. Its picture in the catalogue is taken from the video, and its cover cannot be added later."
+        }
+      },
       "endCard": "End card with the result",
       "captions": "Captions for each move",
       "countdown": "Thinking countdown",
@@ -515,7 +543,9 @@
       "too_large": "The video is larger than {{max_mb}} MB.",
       "owner_only": "Only the person who saved this video, or the game's owner, can do this.",
       "not_yours": "Only the person who saved this video can do this.",
-      "poster_invalid": "The video's picture could not be read."
+      "poster_invalid": "The video's picture could not be read.",
+      "no_cover": "This video was saved without a cover, so it cannot get one now.",
+      "not_same_video": "The new file is not the same video: its size or its length is different."
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",

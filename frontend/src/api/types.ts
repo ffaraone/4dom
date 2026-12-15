@@ -88,6 +88,12 @@ export type PipCorner = VideoSettings["pip_corner"];
 
 export type VideoKind = "export" | "commentary";
 
+/**
+ * What a video's first 3 seconds show (F4.15, F4.16), also its poster. Mirrors `VideoCover`
+ * in backend/app/models/video.py.
+ */
+export type VideoCoverKind = "none" | "generated" | "upload";
+
 /** A video saved to a game (F4.13). Mirrors `VideoOut` in backend/app/schemas/video.py. */
 export interface Video {
   id: string;
@@ -106,6 +112,9 @@ export interface Video {
   range_from: number;
   range_to: number;
   language: Language;
+  cover: VideoCoverKind;
+  /** the background photo of a generated cover (a file in assets/covers) */
+  cover_background: string | null;
   created_at: string;
   /** what the caller may do: `owner` renames and deletes, `view` watches and downloads */
   access: "owner" | "view";
@@ -140,6 +149,8 @@ export interface VideoMeta {
   range_to: number;
   has_camera?: boolean;
   language: Language;
+  cover?: VideoCoverKind;
+  cover_background?: string;
 }
 
 /** A game's videos, and the caller's space in bytes. */

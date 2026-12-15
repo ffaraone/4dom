@@ -1,5 +1,5 @@
 /** One saved video on its own page (F8.8): watched by anyone who may see it. */
-import { ArrowLeft, Download, Gamepad2, Globe, GlobeLock } from "lucide-react";
+import { ArrowLeft, Download, Gamepad2, Globe, GlobeLock, Image as ImageIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { api } from "../api/client";
 import type { Video } from "../api/types";
+import { ChangeCoverDialog, canChangeCover } from "../components/ChangeCoverDialog";
 import { PublicBadge } from "../components/ContentCards";
 import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
@@ -24,6 +25,7 @@ export function VideoPage() {
   const [video, setVideo] = useState<Video | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [changingCover, setChangingCover] = useState(false);
 
   useEffect(() => {
     setVideo(null);
@@ -59,8 +61,9 @@ export function VideoPage() {
       ) : (
         <article className="flex flex-col gap-4">
           <video
-            key={video.id}
-            src={api.videos.fileUrl(video.id)}
+            // a new cover is a new file (F4.18): a new player for it
+            key={`${video.id}:${video.size}`}
+            src={api.videos.fileUrl(video.id, false, video.size)}
             poster={video.poster_url ?? undefined}
             controls
             playsInline
@@ -118,6 +121,16 @@ export function VideoPage() {
                   {video.audience === "public" ? t("publish.unpublish") : t("publish.publish")}
                 </Button>
               )}
+              {canChangeCover(video) && video.game && (
+                <Button
+                  color="secondary"
+                  size="sm"
+                  iconLeading={ImageIcon}
+                  onPress={() => setChangingCover(true)}
+                >
+                  {t("game.video.changeCover.action")}
+                </Button>
+              )}
               <Button
                 color="secondary"
                 size="sm"
@@ -143,6 +156,11 @@ export function VideoPage() {
             </div>
           )}
           {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
+          <ChangeCoverDialog
+            video={changingCover ? video : null}
+            onClose={() => setChangingCover(false)}
+            onChanged={setVideo}
+          />
         </article>
       )}
     </Page>
