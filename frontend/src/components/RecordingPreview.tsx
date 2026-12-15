@@ -24,6 +24,8 @@ export interface RecordingResult {
   /** the lowest and highest positions shown */
   range: [number, number];
   hasCamera: boolean;
+  /** the cover put before the recording (F4.15); none when it could not be added */
+  cover: Pick<VideoMeta, "cover" | "cover_background">;
 }
 
 interface Props {
@@ -31,8 +33,6 @@ interface Props {
   result: RecordingResult | null;
   game: Game;
   orientation: Orientation;
-  /** the cover the recording starts with (F4.15) */
-  cover: Pick<VideoMeta, "cover" | "cover_background">;
   onRetake: () => void;
   /** closed after a save, or discarded */
   onDone: () => void;
@@ -41,15 +41,7 @@ interface Props {
 
 type Stage = "idle" | "uploading" | "saved";
 
-export function RecordingPreview({
-  result,
-  game,
-  orientation,
-  cover,
-  onRetake,
-  onDone,
-  onSaved,
-}: Props) {
+export function RecordingPreview({ result, game, orientation, onRetake, onDone, onSaved }: Props) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const [stage, setStage] = useState<Stage>("idle");
@@ -92,7 +84,7 @@ export function RecordingPreview({
           range_to: shown.range[1],
           has_camera: shown.hasCamera,
           language: i18n.language as Language,
-          ...cover,
+          ...shown.cover,
         },
         shown.blob,
         setProgress,

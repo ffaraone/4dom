@@ -72,7 +72,14 @@ w.__run = async (lang: string) => {
     layout: g.layout,
     visibility: [...preset("all")],
     replay: { ...DEFAULT_REPLAY, speed: 2 },
-    options: { orientation, range, titleCard: true, endCard: true, captions: true, countdown: true },
+    options: {
+      orientation,
+      range,
+      titleCard: true,
+      endCard: true,
+      captions: true,
+      countdown: true,
+    },
     t: i18next.t,
     fmt: formatters(lang),
   });
@@ -81,15 +88,11 @@ w.__run = async (lang: string) => {
     ["generated-photo", { kind: "generated", background: COVER_BACKGROUNDS[3] }, avatar, [0, n]],
     ["generated-initials", { kind: "generated", background: COVER_BACKGROUNDS[4] }, null, [5, 12]],
     ["generated-missing", { kind: "generated", background: "nope" }, null, [0, n]],
-    ["upload", { kind: "upload", image: upload }, null, [0, n]],
+    ["upload", { kind: "upload", image: upload }, avatar, [0, n]],
   ] as const;
   for (const orientation of ["landscape", "portrait"] as const) {
     for (const [name, choice, avatarUrl, range] of cases) {
-      const art = await loadCoverArt(choice, { name: "Marta Rodríguez", avatar_url: avatarUrl }, [
-        { name: "Marta Rodríguez", avatar_url: avatar },
-        { name: "Luis Pérez", avatar_url: null },
-        { name: "Ana Gómez", avatar_url: avatar },
-      ]);
+      const art = await loadCoverArt(choice, { name: "Marta Rodríguez", avatar_url: avatarUrl });
       const args = { ...base(orientation, [...range] as [number, number]), cover: art };
       for (const t of [0, 2.8]) {
         const canvas = document.createElement("canvas");

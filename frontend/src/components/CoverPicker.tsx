@@ -29,25 +29,14 @@ const KINDS: Kind[] = ["generated", "upload", "none"];
  * The bitmaps of a cover choice, loaded when it changes. `ready`: the video can start (no
  * cover, or its bitmaps are loaded).
  */
-export function useCoverArt(
-  choice: CoverChoice,
-  author: CoverAuthor | null,
-  /** the game's authors, for an uploaded cover */
-  authors: readonly CoverAuthor[] = [],
-) {
+export function useCoverArt(choice: CoverChoice, author: CoverAuthor | null) {
   const [loaded, setLoaded] = useState<{ for: CoverChoice; art: CoverArt | null } | null>(null);
   const name = author?.name ?? "";
   const avatar = author?.avatar_url ?? null;
-  // by value: a reloaded game gives a new array of the same people
-  const people = JSON.stringify(authors.map((p) => [p.name, p.avatar_url ?? null]));
   useEffect(() => {
     let live = true;
     let art: CoverArt | null = null;
-    const list = (JSON.parse(people) as [string, string | null][]).map(([n, a]) => ({
-      name: n,
-      avatar_url: a,
-    }));
-    void loadCoverArt(choice, { name, avatar_url: avatar }, list)
+    void loadCoverArt(choice, { name, avatar_url: avatar })
       .then((a) => {
         if (live) {
           art = a;
@@ -62,7 +51,7 @@ export function useCoverArt(
       live = false;
       closeCoverArt(art);
     };
-  }, [choice, name, avatar, people]);
+  }, [choice, name, avatar]);
   const current = loaded?.for === choice ? loaded.art : null;
   return { art: current, ready: choice.kind === "none" || current !== null };
 }

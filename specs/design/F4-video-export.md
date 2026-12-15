@@ -765,13 +765,15 @@ Taken on 2026-12-14 (see [Cover](#cover-f415f418)):
 15. **A cover replaces the title card** for the first 3 s and is the catalogue poster.
 16. **The cover of a saved video can be changed** by replacing the first 3 s of the file in
     the browser; the rest of the video and its sound are copied, not encoded again.
-17. **An uploaded cover gets the logo, the title and the game's authors** (their photos or
-    initials, at most 4, and all the names) over soft shades at the top and bottom, so the
-    words read on any picture. (First it had the logo only; changed after trying it.)
-    In a commentary the **voice and the replay start when the cover has gone**: the microphone
-    goes through a Web Audio gain that opens at 3 s (30 ms fade-in), the replay is held
-    paused on the start position until then, and a notice over the preview (not in the file)
-    counts down.
+17. **An uploaded cover gets the same overlay as a generated one**: the picture takes the
+    photo's place (darkened), with the logo, the author's avatar and name, the title, the
+    pairs and the date. (First it had the logo only, then its own layout; changed after
+    trying them.)
+    A **commentary is recorded without its cover**: the cover is never on screen while
+    recording. After Stop, `prependCover` puts it before the recording (3 s, fading into the
+    first frame) and moves every packet 3 s later, so nothing said or shown is under the
+    cover; the video is 3 s longer. The audio starts at 3 s (an empty edit). A cover that
+    cannot be added leaves the recording as it is, saved with no cover.
 18. ***No cover* stays** an option; *Generated* is the default.
 19. **The author's avatar on public covers** is fine: profiles are public already.
 

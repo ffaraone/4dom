@@ -49,6 +49,7 @@ import {
 } from "../domino/video/live";
 import { type CoverChoice, coverMeta, initialCover } from "../domino/video/cover";
 import { FPS, type FrameSpec, TITLE_SECONDS } from "../domino/video/plan";
+import type { CompositorArgs } from "../domino/video/compose";
 import {
   type Recording,
   keepAwake,
@@ -81,7 +82,7 @@ interface Props {
 }
 
 type Stage = "setup" | "countdown" | "recording" | "finishing" | "preview";
-type NoticeKind = StopReason | "hidden" | "failed" | null;
+type NoticeKind = StopReason | "hidden" | "failed" | "noCover" | null;
 
 const CAMERA_KEY = "4dom.video.camera";
 const MIC_KEY = "4dom.video.mic";
@@ -260,8 +261,6 @@ interface Loop {
   drag: { x: number; y: number; dx: number; dy: number } | null;
   lastDraw: number;
   wasHidden: boolean;
-  /** the replay's time while the cover is on: it stays there, paused, until the cover goes */
-  hold: { position: number; t: number } | null;
 }
 
 export default function CommentaryStudio({
@@ -297,6 +296,7 @@ export default function CommentaryStudio({
   const [elapsed, setElapsed] = useState(0);
   const [result, setResult] = useState<RecordingResult | null>(null);
   const [confirmStop, setConfirmStop] = useState(false);
+  const [coverProgress, setCoverProgress] = useState<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const camRef = useRef<HTMLVideoElement>(null);
@@ -304,17 +304,18 @@ export default function CommentaryStudio({
   const cancelled = useRef(false);
   const release = useRef<(() => void) | null>(null);
   const [cover, setCover] = useState<CoverChoice>(() => initialCover(video.title_card));
-  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user, game.authors);
+  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user);
 
   const options: LiveOptions = useMemo(
     () => ({
       captions: video.captions,
       countdown: video.countdown,
-      titleCard: cover.kind !== "none",
+      // the cover is put before the recording once it is made (`finish`): never on screen
+      titleCard: false,
       endCard: video.end_card,
       pauseMark: video.pause_mark,
     }),
-    [video.captions, video.countdown, cover.kind, video.end_card, video.pause_mark],
+    [video.captions, video.countdown, video.end_card, video.pause_mark],
   );
 
   // one session per view; a retake resets it
@@ -337,7 +338,6 @@ export default function CommentaryStudio({
     drag: null,
     lastDraw: 0,
     wasHidden: false,
-    hold: null,
   });
 
   // what the draw loop reads on every frame
@@ -361,7 +361,6 @@ export default function CommentaryStudio({
       t,
       fmt,
       cacheSize: 12,
-      cover: coverArt,
     });
     const { w, h } = compositor.size;
     const canvas = canvasRef.current;
@@ -380,9 +379,9 @@ export default function CommentaryStudio({
       compositor.dispose();
     };
     // `layoutKey` and `visKey` stand for `layout` and `visibility`, new objects on each render
-  }, [game, layoutKey, snaps, visKey, video.orientation, t, fmt, session, coverArt]);
+  }, [game, layoutKey, snaps, visKey, video.orientation, t, fmt, session]);
 
-  // the cover as the recording starts with it
+  // the cover as it will go before the recording
   const drawCoverPreview = useCallback(
     (canvas: HTMLCanvasElement) =>
       drawCoverStill(canvas, {
@@ -461,18 +460,78 @@ export default function CommentaryStudio({
   const stopRef = useRef(stop);
   stopRef.current = stop;
 
+  // what `finish` puts before the recording: the cover chosen in the set up, if any
+  const coverJob = useRef<{ choice: CoverChoice; args: CompositorArgs | null }>({
+    choice: cover,
+    args: null,
+  });
+  coverJob.current = {
+    choice: cover,
+    args:
+      cover.kind !== "none" && coverArt
+        ? {
+            game,
+            layout,
+            snaps,
+            visibility,
+            options: { orientation: video.orientation },
+            plan: session.plan,
+            t,
+            fmt,
+            cover: coverArt,
+          }
+        : null,
+  };
+  const coverAbort = useRef<AbortController | null>(null);
+
+  /**
+   * The recording with the cover before it (F4.15): the cover is never on screen while
+   * recording, so the voice and the replay are never under it. A cover that cannot be added
+   * leaves the recording as it is, without one.
+   */
+  const addCover = useCallback(async (blob: Blob): Promise<{ blob: Blob; cover: CoverChoice }> => {
+    const { choice, args } = coverJob.current;
+    if (!args) return { blob, cover: { kind: "none" } };
+    const abort = new AbortController();
+    coverAbort.current = abort;
+    setCoverProgress(0);
+    try {
+      const { prependCover } = await import("../domino/video/rewriteCover");
+      const out = await prependCover(blob, args, setCoverProgress, abort.signal);
+      return { blob: out.blob, cover: choice };
+    } catch (e) {
+      if (abort.signal.aborted) throw e;
+      console.error("commentary cover", e);
+      setNotice("noCover");
+      return { blob, cover: { kind: "none" } };
+    } finally {
+      coverAbort.current = null;
+      setCoverProgress(null);
+    }
+  }, []);
+
   const finish = useCallback(() => {
     const l = loop.current;
     const rec = l.recording;
     if (!rec || l.finishing) return;
     l.finishing = true;
-    const duration = session.elapsed(performance.now());
+    const recorded = session.elapsed(performance.now());
     const range = session.range;
     const hasCamera = live.current.camera;
     rec
       .finish()
-      .then((blob) => {
-        setResult({ blob, url: URL.createObjectURL(blob), duration, range, hasCamera });
+      .then(addCover)
+      .then(({ blob, cover: used }) => {
+        if (cancelled.current) return;
+        const duration = recorded + (used.kind === "none" ? 0 : TITLE_SECONDS);
+        setResult({
+          blob,
+          url: URL.createObjectURL(blob),
+          duration,
+          range,
+          hasCamera,
+          cover: coverMeta(used),
+        });
         setStage("preview");
       })
       .catch((e) => {
@@ -487,7 +546,7 @@ export default function CommentaryStudio({
         release.current?.();
         release.current = null;
       });
-  }, [session]);
+  }, [session, addCover]);
   const finishRef = useRef(finish);
   finishRef.current = finish;
 
@@ -511,11 +570,6 @@ export default function CommentaryStudio({
       if (!out || !comp || !l.scene || !l.prev) return;
       const sceneCtx = l.scene.getContext("2d")!;
       session.update({ timeline: p.timeline, options: p.options });
-      // under the cover the replay waits on the start position: it starts with the voice
-      if (l.hold !== null) {
-        if (!l.recording || session.phase(now) !== "title") l.hold = null;
-        else if (p.clock.playing || p.clock.now() !== l.hold.t) p.clock.goTo(l.hold.position);
-      }
       const state = { clock: p.clock.now(), paused: !p.clock.playing, reveal: p.reveal };
       const spec = session.frame(now, state);
 
@@ -613,6 +667,7 @@ export default function CommentaryStudio({
     cancelled.current = false;
     return () => {
       cancelled.current = true;
+      coverAbort.current?.abort();
       void loop.current.recording?.cancel();
       loop.current.recording = null;
       release.current?.();
@@ -646,10 +701,8 @@ export default function CommentaryStudio({
     // the replay waits, paused, on the start position
     const c = live.current.clock;
     c.goTo(c.frame.position);
-    const withCover = cover.kind !== "none";
     try {
-      // with a cover, the voice starts when the cover has gone, never over it
-      const rec = await startRecording(canvas, micTrack, { muted: withCover });
+      const rec = await startRecording(canvas, micTrack);
       if (cancelled.current) {
         void rec.cancel();
         return;
@@ -662,10 +715,6 @@ export default function CommentaryStudio({
         stopRef.current();
       });
       session.start(performance.now());
-      if (withCover) {
-        rec.unmuteIn(TITLE_SECONDS);
-        loop.current.hold = { position: c.frame.position, t: c.now() };
-      }
       setElapsed(0);
       setStage("recording");
       // the keys go to the replay, not to a button: no key stops the recording
@@ -786,16 +835,6 @@ export default function CommentaryStudio({
             })}
           </div>
         )}
-        {stage === "recording" && cover.kind !== "none" && elapsed < TITLE_SECONDS && (
-          // on screen only: the cover is on, the replay and the voice start after it
-          <div className="pointer-events-none absolute inset-x-0 bottom-16 flex justify-center">
-            <span className="rounded-full bg-black/70 px-4 py-2 text-sm font-semibold text-white">
-              {t("game.video.studio.coverOn", {
-                count: Math.max(1, Math.ceil(TITLE_SECONDS - elapsed)),
-              })}
-            </span>
-          </div>
-        )}
         {stage === "countdown" && (
           <div
             className="pointer-events-none absolute inset-0 flex items-center justify-center"
@@ -829,7 +868,9 @@ export default function CommentaryStudio({
             {stage === "countdown"
               ? t("game.video.studio.countdown", { count })
               : stage === "finishing"
-                ? t("game.video.studio.finishing")
+                ? coverProgress !== null
+                  ? t("game.video.studio.addingCover", { percent: Math.round(coverProgress * 100) })
+                  : t("game.video.studio.finishing")
                 : t("game.video.studio.recordingHelp")}
           </p>
         </div>
@@ -1015,7 +1056,6 @@ export default function CommentaryStudio({
         result={stage === "preview" ? result : null}
         game={game}
         orientation={video.orientation}
-        cover={coverMeta(cover)}
         onRetake={retake}
         onDone={onClose}
         onSaved={() => {
