@@ -99,7 +99,7 @@ export function VideoExportDialog({
   const [cover, setCover] = useState<CoverChoice>(() => initialCover(video.title_card));
   const coverOn = useRef(video.title_card);
   coverOn.current = video.title_card;
-  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user, game.authors);
+  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user);
 
   // a fresh dialog shows the whole hand, with a new generated cover (or none)
   useEffect(() => {

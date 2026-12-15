@@ -11,6 +11,11 @@
  *    copied; otherwise (another encoder, another browser) every frame from K on is encoded
  *    again. Audio packets are always copied, so the voice stays where it was.
  *
+ * `prependCover` does the same for a commentary just recorded, which has no cover: the cover
+ * goes before it (fading into its first frame) and every packet, video and audio, moves 3 s
+ * later, so nothing that was said or shown is covered. The audio then starts at 3 s (an empty
+ * edit in the MP4).
+ *
  * See the spike results in specs/design/F4-video-export.md. Loaded on demand, like the export.
  */
 import {
@@ -92,15 +97,38 @@ function checkAbort(signal: AbortSignal) {
 }
 
 /**
- * The video `src` with a new cover. `args` are the compositor's (the game, the video's
- * format, range and language, and the new cover). `onProgress` gets 0..1.
+ * The video `src` with a new cover in place of its first 3 s. `args` are the compositor's (the
+ * game, the video's format, range and language, and the new cover). `onProgress` gets 0..1.
  */
-export async function rewriteCover(
+export function rewriteCover(
   src: Blob,
   args: CompositorArgs,
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
 ): Promise<RewriteResult> {
+  return withCover(src, args, onProgress, signal, false);
+}
+
+/** The video `src` with a cover put before it: 3 s longer. */
+export function prependCover(
+  src: Blob,
+  args: CompositorArgs,
+  onProgress: (fraction: number) => void,
+  signal: AbortSignal,
+): Promise<RewriteResult> {
+  return withCover(src, args, onProgress, signal, true);
+}
+
+async function withCover(
+  src: Blob,
+  args: CompositorArgs,
+  onProgress: (fraction: number) => void,
+  signal: AbortSignal,
+  prepend: boolean,
+): Promise<RewriteResult> {
+  // where the original's frames start, and how much later they go
+  const from = prepend ? 0 : T;
+  const shift = prepend ? T : 0;
   await loadFonts();
   const input = new Input({ source: new BlobSource(src), formats: ALL_FORMATS });
   const compositor = createCompositor(args);
@@ -118,8 +146,10 @@ export async function rewriteCover(
     const duration = await input.computeDuration();
     const vsink = new EncodedPacketSink(vt);
 
-    let key = await vsink.getKeyPacket(T);
-    if (key && key.timestamp < T - 1e-3) key = await vsink.getNextKeyPacket(key);
+    // prepending: the first packet, a key frame (a recording's may start a little after 0)
+    let key = prepend ? await vsink.getFirstPacket() : await vsink.getKeyPacket(from);
+    if (key && !prepend && key.timestamp < from - 1e-3) key = await vsink.getNextKeyPacket(key);
+    if (key && key.type !== "key") key = await vsink.getNextKeyPacket(key);
     const K = key ? key.timestamp : Infinity;
 
     // the head (and, in the fallback, every frame), encoded with WebCodecs directly so its
@@ -147,7 +177,7 @@ export async function rewriteCover(
 
     // the frame the cover fades into
     let base: ImageBitmap | null = null;
-    const baseSample = await samples.getSample(T);
+    const baseSample = await samples.getSample(from);
     if (baseSample) {
       const frame = baseSample.toVideoFrame();
       base = await createImageBitmap(frame);
@@ -194,9 +224,9 @@ export async function rewriteCover(
     base?.close();
 
     // the original frames up to the key frame, encoded again
-    const reencodeFrom = async (from: number, to: number) => {
+    const reencodeFrom = async (start: number, to: number) => {
       let n = 0;
-      for await (const s of samples.samples(from, to)) {
+      for await (const s of samples.samples(start, to)) {
         checkAbort(signal);
         if (s.timestamp >= to - 1e-3) {
           s.close();
@@ -205,14 +235,14 @@ export async function rewriteCover(
         s.draw(ctx, 0, 0, W, H);
         const { timestamp, duration: d } = s;
         s.close();
-        await push(timestamp, d || 1 / FPS);
+        await push(timestamp + shift, d || 1 / FPS);
         n++;
         if (Number.isFinite(duration) && duration > 0)
           onProgress(Math.min(0.95, 0.3 + (0.65 * timestamp) / duration));
       }
       return n;
     };
-    let reencoded = await reencodeFrom(T, K);
+    let reencoded = K > from ? await reencodeFrom(from, K) : 0;
     await enc.flush();
     if (encError) throw encError;
 
@@ -256,7 +286,7 @@ export async function rewriteCover(
     if (copy && key) {
       for await (const p of vsink.packets(key)) {
         checkAbort(signal);
-        await vsrc.add(p);
+        await vsrc.add(shift ? p.clone({ timestamp: p.timestamp + shift }) : p);
         if (Number.isFinite(duration) && duration > 0)
           onProgress(Math.min(0.95, 0.3 + (0.65 * p.timestamp) / duration));
       }
@@ -267,7 +297,7 @@ export async function rewriteCover(
         s.draw(ctx, 0, 0, W, H);
         const { timestamp, duration: d } = s;
         s.close();
-        await push(timestamp, d || 1 / FPS);
+        await push(timestamp + shift, d || 1 / FPS);
         reencoded++;
         await write(queue.splice(0));
         if (Number.isFinite(duration) && duration > 0)
@@ -285,7 +315,10 @@ export async function rewriteCover(
       let afirst = true;
       for await (const p of asink.packets()) {
         checkAbort(signal);
-        await asrc.add(p, afirst && acfg ? { decoderConfig: acfg } : undefined);
+        await asrc.add(
+          shift ? p.clone({ timestamp: p.timestamp + shift }) : p,
+          afirst && acfg ? { decoderConfig: acfg } : undefined,
+        );
         afirst = false;
       }
     }

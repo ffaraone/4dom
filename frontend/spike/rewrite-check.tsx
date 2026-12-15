@@ -8,7 +8,9 @@ import fixture from "../src/domino/replay-fixture.json";
 import { snapshots } from "../src/domino/timeline";
 import { COVER_BACKGROUNDS, loadCoverArt } from "../src/domino/video/cover";
 import { exportVideo } from "../src/domino/video/exportVideo";
-import { rewriteCover } from "../src/domino/video/rewriteCover";
+import { prependCover, rewriteCover } from "../src/domino/video/rewriteCover";
+import { MediaStreamAudioTrackSource, MediaStreamVideoTrackSource } from "mediabunny";
+import { VIDEO_BITRATE } from "../src/domino/video/capabilities";
 import { preset } from "../src/domino/visibility";
 import { formatters } from "../src/i18n/format";
 import "../src/i18n";
@@ -62,6 +64,52 @@ async function withSound(seconds: number) {
   return new Blob([output.target.buffer!], { type: "video/mp4" });
 }
 
+/** a commentary as the studio records it: a moving canvas and a tone for the microphone */
+async function recorded(seconds: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1920;
+  canvas.height = 1080;
+  document.body.append(canvas);
+  const ctx = canvas.getContext("2d")!;
+  const ac = new AudioContext();
+  const osc = ac.createOscillator();
+  osc.frequency.value = 440;
+  const dest = ac.createMediaStreamDestination();
+  osc.connect(dest);
+  osc.start();
+  let on = true;
+  const t0 = performance.now();
+  const draw = () => {
+    if (!on) return;
+    const s = (performance.now() - t0) / 1000;
+    ctx.fillStyle = `hsl(${(Math.floor(s) * 47) % 360} 60% 35%)`;
+    ctx.fillRect(0, 0, 1920, 1080);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 200px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${s.toFixed(2)}s`, 960, 600);
+    requestAnimationFrame(draw);
+  };
+  draw();
+  // recordCommentary.ts's set up, with Opus (no AAC encoder on Linux)
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
+  const vtrack = canvas.captureStream(30).getVideoTracks()[0];
+  const video = new MediaStreamVideoTrackSource(vtrack as MediaStreamVideoTrack, { codec: "avc", bitrate: VIDEO_BITRATE, keyFrameInterval: 2 }, { frameRate: 30 });
+  output.addVideoTrack(video, { frameRate: 30 });
+  const audio = new MediaStreamAudioTrackSource(dest.stream.getAudioTracks()[0] as MediaStreamAudioTrack, { codec: "opus", bitrate: 128000 });
+  output.addAudioTrack(audio);
+  await output.start();
+  await new Promise((r) => setTimeout(r, seconds * 1000));
+  await output.finalize();
+  vtrack.stop();
+  const blob = new Blob([output.target.buffer!], { type: "video/mp4" });
+  on = false;
+  osc.stop();
+  await ac.close();
+  canvas.remove();
+  return blob;
+}
+
 w.__run = async (browser: string) => {
   out.ua = navigator.userAgent;
   await i18next.changeLanguage("en");
@@ -100,6 +148,21 @@ w.__run = async (browser: string) => {
     } catch (e) {
       out[name] = { error: String(e), stack: (e as Error).stack };
     }
+  }
+  // a commentary just recorded: the cover goes before it
+  try {
+    const src = await recorded(6);
+    files[`${browser}-recorded-src.mp4`] = src;
+    const t0 = performance.now();
+    const r = await prependCover(
+      src,
+      { game: g, layout: g.layout, snaps: snapshots(g), visibility: preset("all"), options: { orientation: "landscape" }, plan: { from: 0, to: 10 }, t: i18next.t, fmt, cover: next },
+      () => {}, new AbortController().signal,
+    );
+    files[`${browser}-recorded-new.mp4`] = r.blob;
+    out.recorded = { ms: Math.round(performance.now() - t0), mode: r.mode, reencoded: r.reencoded, in: src.size, out: r.blob.size };
+  } catch (e) {
+    out.recorded = { error: String(e), stack: (e as Error).stack };
   }
   out.done = true;
 };

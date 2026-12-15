@@ -266,7 +266,7 @@
         "cropHelp": "Drag the picture to place it in the frame, and zoom with the slider.",
         "help": {
           "generated": "A domino photo with your profile photo, the title and the players. It opens the video for 3 seconds and is its picture in the catalogue.",
-          "upload": "Your picture with the logo. It opens the video for 3 seconds and is its picture in the catalogue. JPEG, PNG or WebP.",
+          "upload": "Your picture with your profile photo, the title and the players, as the generated cover. It opens the video for 3 seconds and is its picture in the catalogue. JPEG, PNG or WebP.",
           "none": "The video starts on the table. Its picture in the catalogue is taken from the video, and its cover cannot be added later."
         }
       },
@@ -363,7 +363,8 @@
           "time": "The recording reached 10 minutes and stopped.",
           "size": "The recording reached the size limit and stopped.",
           "hidden": "The tab was hidden for a while: the picture froze in the video during that time.",
-          "failed": "The recording failed. Try again, or use another browser."
+          "failed": "The recording failed. Try again, or use another browser.",
+          "noCover": "The cover could not be added: the video is saved without it."
         },
         "previewTitle": "Your commentary",
         "previewDescription": "Watch it, then save it to the game or download it.",
@@ -372,8 +373,7 @@
         "discard": "Discard",
         "discardTitle": "Discard the recording?",
         "discardMessage": "It is not saved and cannot be recovered.",
-        "coverOn_one": "Cover on: the replay and your voice start in {{count}} second",
-        "coverOn_other": "Cover on: the replay and your voice start in {{count}} seconds"
+        "addingCover": "Adding the cover… {{percent}}%"
       },
       "viewOnlyHelp": "This game is shared with you read-only: the video can be downloaded to this device, not saved to the game."
     },

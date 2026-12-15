@@ -266,7 +266,7 @@
         "cropHelp": "Arrastra la imagen para colocarla en el marco y acércala con el control deslizante.",
         "help": {
           "generated": "Una foto de dominó con tu foto de perfil, el título y los jugadores. Abre el vídeo durante 3 segundos y es su imagen en el catálogo.",
-          "upload": "Tu imagen con el logotipo. Abre el vídeo durante 3 segundos y es su imagen en el catálogo. JPEG, PNG o WebP.",
+          "upload": "Tu imagen con tu foto de perfil, el título y los jugadores, como la portada generada. Abre el vídeo durante 3 segundos y es su imagen en el catálogo. JPEG, PNG o WebP.",
           "none": "El vídeo empieza en la mesa. Su imagen en el catálogo se toma del vídeo y no se le podrá añadir una portada después."
         }
       },
@@ -363,7 +363,8 @@
           "time": "La grabación ha llegado a 10 minutos y se ha detenido.",
           "size": "La grabación ha llegado al tamaño máximo y se ha detenido.",
           "hidden": "La pestaña estuvo oculta un rato: la imagen se congeló en el vídeo durante ese tiempo.",
-          "failed": "La grabación ha fallado. Inténtalo de nuevo o usa otro navegador."
+          "failed": "La grabación ha fallado. Inténtalo de nuevo o usa otro navegador.",
+          "noCover": "No se pudo añadir la portada: el vídeo se guarda sin ella."
         },
         "previewTitle": "Tu comentario",
         "previewDescription": "Míralo y después guárdalo en la partida o descárgalo.",
@@ -372,8 +373,7 @@
         "discard": "Descartar",
         "discardTitle": "¿Descartar la grabación?",
         "discardMessage": "No está guardada y no se puede recuperar.",
-        "coverOn_one": "Portada en pantalla: la repetición y tu voz empiezan en {{count}} segundo",
-        "coverOn_other": "Portada en pantalla: la repetición y tu voz empiezan en {{count}} segundos"
+        "addingCover": "Añadiendo la portada… {{percent}}%"
       },
       "viewOnlyHelp": "Esta partida está compartida contigo en solo lectura: puedes descargar el vídeo en este dispositivo, pero no guardarlo en la partida."
     },

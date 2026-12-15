@@ -3,10 +3,6 @@
  * the microphone, encoded together to MP4 (H.264 + AAC) by Mediabunny. Both sources take
  * their timestamps from the same media clock, so the voice stays with the picture; the replay
  * clock is not used for time.
- *
- * With a cover (F4.15) the microphone is silent until the cover has gone: the voice starts with
- * the replay, never over the cover. The microphone then goes through a Web Audio gain that
- * opens at that moment (`unmuteIn`).
  */
 import {
   BufferTarget,
@@ -28,57 +24,16 @@ export interface Recording {
   cancel: () => Promise<void>;
   /** rejects when an encoder fails */
   failed: Promise<never>;
-  /** with `muted`: let the microphone through `seconds` from now (a 30 ms fade-in) */
-  unmuteIn: (seconds: number) => void;
 }
 
-/** Fade-in of the voice when the cover has gone, so it does not start with a click. */
-const UNMUTE_RAMP = 0.03;
-
-/**
- * The microphone through a gain that starts closed: the track to record, the gain, and what
- * to release. Null when Web Audio cannot do it (then the microphone is recorded as it is).
- */
-async function gatedMic(mic: MediaStreamTrack) {
-  if (typeof AudioContext === "undefined") return null;
-  const input = mic.clone();
-  try {
-    const ctx = new AudioContext();
-    if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    const dest = ctx.createMediaStreamDestination();
-    ctx
-      .createMediaStreamSource(new MediaStream([input]))
-      .connect(gain)
-      .connect(dest);
-    const track = dest.stream.getAudioTracks()[0];
-    const release = () => {
-      track.stop();
-      input.stop();
-      void ctx.close().catch(() => undefined);
-    };
-    return { ctx, gain, track, release };
-  } catch (e) {
-    console.warn("the microphone cannot be muted under the cover", e);
-    input.stop();
-    return null;
-  }
-}
-
-/**
- * Start recording `canvas` and `mic`. Resolves once both are being captured. `muted`: the
- * microphone is silent until `unmuteIn` (a recording that starts with a cover).
- */
+/** Start recording `canvas` and `mic`. Resolves once both are being captured. */
 export async function startRecording(
   canvas: HTMLCanvasElement,
   mic: MediaStreamTrack,
-  { muted = false }: { muted?: boolean } = {},
 ): Promise<Recording> {
   const vtrack = canvas.captureStream(FPS).getVideoTracks()[0];
-  const gate = muted ? await gatedMic(mic) : null;
   // a clone, so finishing the file never stops the microphone the page still uses
-  const atrack = gate?.track ?? mic.clone();
+  const atrack = mic.clone();
   let bytes = 0;
   const packets = { video: 0, audio: 0 };
 
@@ -116,7 +71,6 @@ export async function startRecording(
   const release = () => {
     vtrack.stop();
     atrack.stop();
-    gate?.release();
   };
 
   try {
@@ -145,12 +99,6 @@ export async function startRecording(
       release();
     },
     failed,
-    unmuteIn(seconds) {
-      if (!gate) return;
-      const at = gate.ctx.currentTime + Math.max(0, seconds);
-      gate.gain.gain.setValueAtTime(0, at);
-      gate.gain.gain.linearRampToValueAtTime(1, at + UNMUTE_RAMP);
-    },
   };
 }
 
