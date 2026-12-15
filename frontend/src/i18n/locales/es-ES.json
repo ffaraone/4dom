@@ -371,7 +371,9 @@
         "retake": "Grabar de nuevo",
         "discard": "Descartar",
         "discardTitle": "¿Descartar la grabación?",
-        "discardMessage": "No está guardada y no se puede recuperar."
+        "discardMessage": "No está guardada y no se puede recuperar.",
+        "coverOn_one": "Portada en pantalla: la repetición y tu voz empiezan en {{count}} segundo",
+        "coverOn_other": "Portada en pantalla: la repetición y tu voz empiezan en {{count}} segundos"
       },
       "viewOnlyHelp": "Esta partida está compartida contigo en solo lectura: puedes descargar el vídeo en este dispositivo, pero no guardarlo en la partida."
     },
