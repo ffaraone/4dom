@@ -85,7 +85,11 @@ w.__run = async (lang: string) => {
   ] as const;
   for (const orientation of ["landscape", "portrait"] as const) {
     for (const [name, choice, avatarUrl, range] of cases) {
-      const art = await loadCoverArt(choice, { name: "Marta Rodríguez", avatar_url: avatarUrl });
+      const art = await loadCoverArt(choice, { name: "Marta Rodríguez", avatar_url: avatarUrl }, [
+        { name: "Marta Rodríguez", avatar_url: avatar },
+        { name: "Luis Pérez", avatar_url: null },
+        { name: "Ana Gómez", avatar_url: avatar },
+      ]);
       const args = { ...base(orientation, [...range] as [number, number]), cover: art };
       for (const t of [0, 2.8]) {
         const canvas = document.createElement("canvas");

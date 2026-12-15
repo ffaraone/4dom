@@ -5,7 +5,8 @@
  * - `generated`: a background photo from `assets/covers/` (CC0 or public domain, see its
  *   CREDITS.md), darkened, with the author's avatar, the title, the pairs, the date and the
  *   logo.
- * - `upload`: the author's picture, cropped to the frame, with the logo only.
+ * - `upload`: the author's picture, cropped to the frame, with the logo, the title and the
+ *   game's authors (their photos or initials, and names) over it.
  *
  * The choice (`CoverChoice`) is what the set up view holds; `loadCoverArt` turns it into the
  * bitmaps the compositor draws (`CoverArt`), and `drawCover` draws them.
@@ -31,7 +32,16 @@ export type CoverArt =
       avatar: ImageBitmap | null;
       author: string;
     }
-  | { kind: "upload"; image: ImageBitmap };
+  | { kind: "upload"; image: ImageBitmap; authors: CoverPerson[] };
+
+/** Someone shown on a cover: a photo, or the initials when there is none. */
+export interface CoverPerson {
+  name: string;
+  avatar: ImageBitmap | null;
+}
+
+/** At most this many authors' photos on an uploaded cover (all the names are written). */
+export const MAX_COVER_AVATARS = 4;
 
 export interface CoverAuthor {
   name: string;
@@ -85,10 +95,23 @@ async function bitmapFrom(url: string): Promise<ImageBitmap | null> {
 export async function loadCoverArt(
   choice: CoverChoice,
   author: CoverAuthor,
+  /** the game's authors, for an uploaded cover */
+  authors: CoverAuthor[] = [],
 ): Promise<CoverArt | null> {
   if (choice.kind === "none") return null;
   if (choice.kind === "upload") {
-    return choice.image ? { kind: "upload", image: await createImageBitmap(choice.image) } : null;
+    if (!choice.image) return null;
+    const [image, ...avatars] = await Promise.all([
+      createImageBitmap(choice.image),
+      ...authors.map((p, i) =>
+        p.avatar_url && i < MAX_COVER_AVATARS ? bitmapFrom(p.avatar_url) : null,
+      ),
+    ]);
+    return {
+      kind: "upload",
+      image,
+      authors: authors.map((p, i) => ({ name: p.name, avatar: avatars[i] ?? null })),
+    };
   }
   const url = await backgroundUrl(choice.background);
   const [background, avatar] = await Promise.all([
@@ -100,8 +123,10 @@ export async function loadCoverArt(
 
 export function closeCoverArt(art: CoverArt | null | undefined) {
   if (!art) return;
-  if (art.kind === "upload") art.image.close();
-  else {
+  if (art.kind === "upload") {
+    art.image.close();
+    for (const p of art.authors) p.avatar?.close();
+  } else {
     art.background?.close();
     art.avatar?.close();
   }
@@ -131,6 +156,111 @@ function fill(ctx: Ctx2D, img: ImageBitmap, x: number, y: number, w: number, h: 
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
 }
 
+/** A round photo (or the initials on felt) of diameter `d` centred on (cx, cy), in a ring. */
+function drawAvatar(
+  ctx: Ctx2D,
+  person: CoverPerson,
+  cx: number,
+  cy: number,
+  d: number,
+  ring: number,
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  ctx.clip();
+  if (person.avatar) fill(ctx, person.avatar, cx - d / 2, cy - d / 2, d, d);
+  else {
+    ctx.fillStyle = BRAND_FELT;
+    ctx.fillRect(cx - d / 2, cy - d / 2, d, d);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = font(700, Math.round(d * 0.36));
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initials(person.name), cx, cy + d * 0.02);
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
+  ctx.lineWidth = ring;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.stroke();
+}
+
+/** A vertical shade from `from` to `to` (y), transparent to `alpha` black. */
+function shade(ctx: Ctx2D, w: number, from: number, to: number, alpha: number) {
+  const g = ctx.createLinearGradient(0, from, 0, to);
+  g.addColorStop(0, "rgba(0, 0, 0, 0)");
+  g.addColorStop(1, `rgba(0, 0, 0, ${alpha})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, Math.min(from, to), w, Math.abs(to - from));
+}
+
+/** The uploaded picture, with the logo on top and the title and authors at the bottom. */
+function drawUploaded(
+  ctx: Ctx2D,
+  size: { w: number; h: number },
+  art: Extract<CoverArt, { kind: "upload" }>,
+  info: CoverInfo,
+  brand: BrandDrawer,
+) {
+  const { w, h } = size;
+  const portrait = h > w;
+  fill(ctx, art.image, 0, 0, w, h);
+  // shades so the words read on any picture (portrait keeps clear of a phone's controls)
+  shade(ctx, w, portrait ? 520 : 300, 0, 0.55);
+  shade(ctx, w, h - (portrait ? 820 : 480), h, 0.8);
+
+  const logoH = portrait ? 130 : 100;
+  brand(ctx, w / 2, portrait ? 200 : 60, logoH);
+
+  const cx = w / 2;
+  const maxW = w - (portrait ? 140 : 360);
+  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+
+  // the authors, at the bottom: their photos side by side, overlapping, then the names
+  const rowY = h - (portrait ? 250 : 100);
+  const d = portrait ? 96 : 76;
+  const shown = art.authors.slice(0, MAX_COVER_AVATARS);
+  const names = art.authors.map((p) => p.name).join(", ");
+  const nameSize = portrait ? 40 : 34;
+  ctx.font = font(600, nameSize);
+  if (shown.length) {
+    const step = d * 0.72;
+    const photosW = d + step * (shown.length - 1);
+    const gap = 24;
+    const namesW = Math.min(ctx.measureText(names).width, maxW - photosW - gap);
+    let x = cx - (photosW + gap + namesW) / 2 + d / 2;
+    ctx.save();
+    ctx.shadowColor = "transparent";
+    for (const p of shown) {
+      drawAvatar(ctx, p, x, rowY, d, portrait ? 5 : 4);
+      x += step;
+    }
+    ctx.restore();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(names, x - step + d / 2 + gap, rowY + 2, namesW);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+  }
+
+  // the title above them, at most 2 lines
+  const titleSize = portrait ? 76 : 64;
+  const lh = Math.round(titleSize * 1.15);
+  ctx.font = font(700, titleSize);
+  const lines = wrap(ctx, info.title, maxW).slice(0, 2);
+  let y = rowY - (shown.length ? d / 2 + (portrait ? 56 : 44) : 0) - (lines.length - 1) * lh;
+  for (const line of lines) {
+    ctx.fillText(line, cx, y, maxW);
+    y += lh;
+  }
+}
+
 /** Draws the logo `h` high, centred on x, with its top at y (the compositor's). */
 export type BrandDrawer = (ctx: Ctx2D, x: number, y: number, h: number) => void;
 
@@ -153,16 +283,7 @@ export function drawCover(
   alpha(1);
 
   if (art.kind === "upload") {
-    fill(ctx, art.image, 0, 0, w, h);
-    // a dark strip at the bottom, so the logo reads on any picture
-    const strip = portrait ? 520 : 300;
-    const g = ctx.createLinearGradient(0, h - strip, 0, h);
-    g.addColorStop(0, "rgba(0, 0, 0, 0)");
-    g.addColorStop(1, "rgba(0, 0, 0, 0.6)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, h - strip, w, strip);
-    const logoH = portrait ? 140 : 110;
-    brand(ctx, w / 2, h - logoH - (portrait ? 170 : 60), logoH);
+    drawUploaded(ctx, size, art, info, brand);
     ctx.restore();
     return;
   }
@@ -189,26 +310,7 @@ export function drawCover(
   const d = portrait ? 300 : 230;
   const cx = w / 2;
   const cy = portrait ? 770 : 440;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
-  ctx.clip();
-  if (art.avatar) fill(ctx, art.avatar, cx - d / 2, cy - d / 2, d, d);
-  else {
-    ctx.fillStyle = BRAND_FELT;
-    ctx.fillRect(cx - d / 2, cy - d / 2, d, d);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = font(700, Math.round(d * 0.36));
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(initials(art.author), cx, cy + d * 0.02);
-  }
-  ctx.restore();
-  ctx.beginPath();
-  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2);
-  ctx.lineWidth = portrait ? 8 : 6;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-  ctx.stroke();
+  drawAvatar(ctx, { name: art.author, avatar: art.avatar }, cx, cy, d, portrait ? 8 : 6);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";

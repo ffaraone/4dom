@@ -371,7 +371,9 @@
         "retake": "Record again",
         "discard": "Discard",
         "discardTitle": "Discard the recording?",
-        "discardMessage": "It is not saved and cannot be recovered."
+        "discardMessage": "It is not saved and cannot be recovered.",
+        "coverOn_one": "Cover on: the replay and your voice start in {{count}} second",
+        "coverOn_other": "Cover on: the replay and your voice start in {{count}} seconds"
       },
       "viewOnlyHelp": "This game is shared with you read-only: the video can be downloaded to this device, not saved to the game."
     },

@@ -100,7 +100,7 @@ export function ChangeCoverDialog({
   useEffect(() => () => abort.current?.abort(), []);
 
   const author = shown?.owner ?? null;
-  const { art, ready } = useCoverArt(choice, author);
+  const { art, ready } = useCoverArt(choice, author, game?.authors);
 
   const args = useMemo(() => {
     if (!game || !shown) return null;
