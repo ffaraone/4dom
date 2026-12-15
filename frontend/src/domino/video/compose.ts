@@ -28,7 +28,9 @@ import { type FlightPose, flightPose } from "../flight";
 import { tableGeometry } from "../geometry";
 import { cachedLayoutLine } from "../layout";
 import type { Visibility } from "../visibility";
+import { type CoverArt, type CoverInfo, drawCover } from "./cover";
 import { type Base, type FrameSpec, type VideoOptions, type VideoPlan, baseKey } from "./plan";
+import { font, wrap } from "./text";
 
 export const FRAME: Record<Orientation, { w: number; h: number }> = {
   landscape: { w: 1920, h: 1080 },
@@ -43,9 +45,6 @@ interface Rect {
   w: number;
   h: number;
 }
-
-const FONT = '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-const font = (weight: number, size: number) => `${weight} ${size}px ${FONT}`;
 
 /** Wait for the app's font, so the first frames are not drawn in a fallback. */
 export async function loadFonts(): Promise<void> {
@@ -80,22 +79,6 @@ export function frameLayout(orientation: Orientation, tableAspect: number) {
   return { table, strip, brand };
 }
 
-/** Lines of `text` that fit in `width` at the current font. */
-function wrap(ctx: Ctx2D, text: string, width: number): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > width) {
-      lines.push(line);
-      line = word;
-    } else line = next;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
 export interface CompositorArgs {
   game: Game;
   layout: LayoutSettings;
@@ -108,6 +91,29 @@ export interface CompositorArgs {
   fmt: Formatters;
   /** table pictures kept (default 6: a plain export goes forward only) */
   cacheSize?: number;
+  /** the cover (F4.15) drawn in place of the title card; the caller owns its bitmaps */
+  cover?: CoverArt | null;
+}
+
+/** The cover (the video's first frame, F4.15) on `canvas`: the set up view's preview. */
+export async function drawCoverStill(canvas: HTMLCanvasElement, a: CompositorArgs): Promise<void> {
+  await loadFonts();
+  const compositor = createCompositor(a);
+  try {
+    const at = a.plan.from;
+    const spec: FrameSpec = {
+      card: { kind: "title", opacity: 1 },
+      base: { position: at, kind: "rest" },
+      position: at,
+    };
+    await compositor.prepare(spec);
+    canvas.width = compositor.size.w;
+    canvas.height = compositor.size.h;
+    const ctx = canvas.getContext("2d");
+    if (ctx) compositor.draw(ctx, spec);
+  } finally {
+    compositor.dispose();
+  }
 }
 
 export interface Compositor {
@@ -461,7 +467,31 @@ export function createCompositor(a: CompositorArgs): Compositor {
     return y;
   }
 
+  /** What a generated cover writes: the title card's text. */
+  function coverInfo(): CoverInfo {
+    const details: string[] = [];
+    if (!Number.isNaN(Date.parse(game.created_at))) details.push(fmt.date(game.created_at));
+    if (plan.from > 0 || plan.to < n)
+      details.push(t("game.video.titleRange", { from: plan.from, to: plan.to }));
+    return {
+      title: game.title,
+      pairs: [0, 1].map((pair) => ({ label: pairName(pair), color: PAIR_COLORS[pair] })),
+      details,
+    };
+  }
+
   function drawCard(ctx: Ctx2D, kind: "title" | "end", opacity: number) {
+    if (kind === "title" && a.cover) {
+      drawCover(
+        ctx,
+        size,
+        a.cover,
+        coverInfo(),
+        (c, x, y, h) => drawBrand(c, x, y, h, true),
+        opacity,
+      );
+      return;
+    }
     /** every alpha in the card is relative to the card's own fade */
     const alpha = (x: number) => (ctx.globalAlpha = opacity * x);
     alpha(1);

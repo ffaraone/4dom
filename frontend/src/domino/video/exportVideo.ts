@@ -15,6 +15,7 @@ import { snapshots } from "../timeline";
 import type { Visibility } from "../visibility";
 import { VIDEO_BITRATE } from "./capabilities";
 import { type Ctx2D, createCompositor, loadFonts } from "./compose";
+import type { CoverArt } from "./cover";
 import { FPS, type VideoOptions, frameSpecAt, planVideo } from "./plan";
 
 export interface ExportArgs {
@@ -26,6 +27,8 @@ export interface ExportArgs {
   options: VideoOptions;
   t: TFunction;
   fmt: Formatters;
+  /** the cover in place of the title card (F4.15); the caller owns its bitmaps */
+  cover?: CoverArt | null;
 }
 
 function setup(a: ExportArgs) {
@@ -89,6 +92,7 @@ export async function exportVideo(
   });
   output.addVideoTrack(source, { frameRate: FPS });
 
+  const coverEnd = plan.title > 0 ? Math.round(plan.title * FPS) : -1;
   try {
     await output.start();
     for (let k = 0; k < plan.frames; k++) {
@@ -96,8 +100,9 @@ export async function exportVideo(
       const s = spec(k / FPS);
       await compositor.prepare(s);
       compositor.draw(ctx, s);
-      // waits for the encoder when it is behind (back pressure)
-      await source.add(k / FPS, 1 / FPS);
+      // waits for the encoder when it is behind (back pressure). A key frame where the cover
+      // ends: changing the cover later re-encodes the cover only (F4.18)
+      await source.add(k / FPS, 1 / FPS, k === coverEnd ? { keyFrame: true } : undefined);
       if (k % 15 === 0) onProgress(k / plan.frames);
     }
     await output.finalize();

@@ -88,7 +88,9 @@ function uploadVideo(
   signal?: AbortSignal,
 ): Promise<Video> {
   const query = new URLSearchParams(
-    Object.entries(meta).map(([k, v]) => [k, String(v)] as [string, string]),
+    Object.entries(meta)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, String(v)] as [string, string]),
   );
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();

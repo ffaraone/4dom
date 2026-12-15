@@ -214,6 +214,8 @@ async def upload_video(
         range_from=meta.range_from,
         range_to=meta.range_to,
         language=meta.language,
+        cover=meta.cover,
+        cover_background=meta.cover_background,
     )
     db.add(video)
     try:
@@ -260,7 +262,7 @@ async def video_file(
 @router.put("/videos/{video_id}/poster", response_model=VideoOut)
 async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: CurrentUser) -> VideoOut:
     """The video's poster: the request body is a JPEG, PNG or WebP still (at most 5 MB),
-    stored as a JPEG at most 960 pixels wide."""
+    stored as a JPEG at most 1280 pixels wide."""
     video, access = await get_video(db, user, video_id, Access.view)
     if video.owner_id != user.id:
         raise _not_yours()

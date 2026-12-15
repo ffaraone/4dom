@@ -127,6 +127,28 @@ async def test_upload_list_and_play(admin_client, media):
     assert r.json()["title"] == "Lesson 1"
 
 
+async def test_cover_metadata(admin_client, media):
+    """F4.15, F4.16: the cover's kind and a generated cover's background are kept."""
+    gid = await new_game(admin_client)
+    r = await upload(admin_client, gid)
+    assert r.status_code == 201, r.text
+    # videos made without a cover, and before covers, start on the table
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("none", None)
+
+    r = await upload(admin_client, gid, cover="generated", cover_background="tiles-on-felt-2")
+    assert r.status_code == 201, r.text
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("generated", "tiles-on-felt-2")
+
+    # a background only means something for a generated cover
+    r = await upload(admin_client, gid, cover="upload", cover_background="tiles-on-felt-2")
+    assert r.status_code == 201, r.text
+    assert (r.json()["cover"], r.json()["cover_background"]) == ("upload", None)
+
+    for bad in ({"cover": "photo"}, {"cover": "generated", "cover_background": "../x"}):
+        r = await upload(admin_client, gid, **bad)
+        assert r.status_code == 422, bad
+
+
 async def test_download_many_times_and_seek(admin_client, media):
     gid = await new_game(admin_client)
     body = mp4(total=10_000)

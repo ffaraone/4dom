@@ -1,6 +1,6 @@
 # F4 — Video export with commentator: design
 
-Status: approved · Last updated: 2026-12-12 · Requirements: [F4 in feature-requirements.md](../feature-requirements.md#f4--video-export-with-commentator)
+Status: approved · Last updated: 2026-12-14 (cover, F4.15–F4.18: draft) · Requirements: [F4 in feature-requirements.md](../feature-requirements.md#f4--video-export-with-commentator)
 
 ## Summary
 
@@ -596,6 +596,118 @@ and a mention on the Replay page), screenshots, seed data.
 | Hand visibility applies in the video (F2.4) | Frame-plan test: hidden seats are backs, flight from the middle slot, no early caption |
 | Range, speed and thinking time are respected (F4.1, F4.2) | `plan.test.ts`; the read-back duration matches the plan |
 
+## Cover (F4.15–F4.18)
+
+Added on 2026-12-14. A video's first 3 seconds are its **cover**, and the same picture is its
+poster in the catalogue (F8.11). The cover takes the title card's place (same length,
+`TITLE_SECONDS = 3`, same fade into the first position), so the plan (`plan.ts`) and the live
+session (`live.ts`) keep their timing; only what the card shows changes.
+
+### Kinds
+
+| `cover` | What the first 3 s show | Poster |
+| --- | --- | --- |
+| `generated` (default) | A background photo, darkened, with the author's avatar in a circle (photo, or initials as in `UserAvatar`), the title, the pairs (with their colours), the date, the range when it is not the whole hand, and the logo | The cover |
+| `upload` | The author's picture, cropped to the video's frame (16:9 or 9:16) and scaled to fill it, with **only the logo** on top (over a dark gradient at the bottom, so it reads on any picture) | The cover |
+| `none` | The table from the first frame: no title card | A still from the video, as today |
+
+Videos saved before covers are `none`.
+
+### Drawing: `domino/video/cover.ts` (new)
+
+- `type Cover = { kind: "upload"; image: ImageBitmap } | { kind: "generated"; background:
+  string; avatar: ImageBitmap | null }`, and `drawCover(ctx, size, cover, info, opacity)`.
+  `info` is what the title card already uses (title, pairs, date, range) plus the author's
+  name and initials.
+- `compose.ts`: `drawCard("title")` calls `drawCover` when the options carry a cover. The
+  live recording does the same in its title phase. The camera picture is not drawn over the
+  cover (it appears with the fade, as it does now with the title card).
+- The poster is `drawCover` at full opacity, rendered once to a JPEG of at most 1280 px
+  (`poster.ts`); `posterFromVideo` stays for `none`.
+- The avatar comes from the profile photo URL (same origin, so the canvas is not tainted);
+  without a photo, the initials on the avatar colour.
+
+### Background photos
+
+- 6 to 10 photos of dominoes in `frontend/src/assets/covers/`, **CC0 or public domain** only
+  (Wikimedia Commons, Openverse), so no credit is owed inside the video. Each is cropped to a
+  square of about 1920 px (covers both orientations), WebP, about 200 kB, and loaded on demand
+  (`import.meta.glob` with `eager: false`), never in the main bundle.
+- `assets/covers/CREDITS.md` lists each file with its source URL, author and licence; a
+  vitest check fails when a file is missing from it.
+- The pick is random; the name of the file picked is saved with the video
+  (`cover_background`) so the same cover can be drawn again (for example after a change of
+  title). *Shuffle* picks another one, never the same twice in a row.
+
+### Set up (export and recording)
+
+- The *Title card* switch becomes a **Cover** choice: *Generated* (a preview thumbnail and
+  *Shuffle*), *Upload a picture…* (the cropper from `EditProfileDialog`, its ratio locked to
+  the orientation; JPEG, PNG or WebP up to 5 MB), *None*.
+- `users.video.title_card` becomes the default cover kind (`generated` when it was on,
+  `none` when it was off); an uploaded picture is not remembered between videos.
+- The picture stays in the browser until *Save* (F4.11): a plain download uploads nothing.
+
+### Changing the cover of a saved video (F4.18)
+
+The file is made in the browser, so the browser makes the new one too. It **does not encode
+the whole video again**: it replaces the head and copies the rest
+(`domino/video/rewriteCover.ts`, loaded on demand, with Mediabunny):
+
+1. Download the MP4 (`/api/videos/{id}/file`) and open it (`Input`, `BlobSource`).
+2. Find **K**, the first video key frame at or after 3 s (`EncodedPacketSink.getKeyPacket`,
+   then `getNextKeyPacket`).
+3. Encode a new head with a `VideoEncoder` configured from the track (its codec string, size,
+   the usual bitrate): the new cover for [0, 3 s), fading in its last 0.5 s into the frame at
+   3 s (decoded once, `VideoSampleSink.getSample(3)`), then the original frames of [3 s, K),
+   decoded and encoded again.
+4. Compare the head's SPS and PPS with the original's (parsed from both `avcC` boxes). If they
+   are the same, write a new MP4: the head's packets, the original video packets from K on,
+   copied (`EncodedVideoPacketSource`), and every audio packet, copied
+   (`EncodedAudioPacketSource`), with the **original** decoder configs. If they differ, encode
+   every video frame again (the fallback; the audio is still copied).
+5. Draw the new poster, upload the file (`PUT /api/videos/{id}/file`) and then the poster.
+
+The cut costs at most one key frame interval of re-encoded frames after the cover (2 s; none
+for plain exports, which now force a key frame at exactly 3 s). In a commentary the camera
+picture is still during the 0.5 s fade (the fade goes over the frame at 3 s). The length, the
+frames after K and the sound are unchanged, so the commentary stays in sync. A video saved
+with `none` has no 3 s to replace and cannot get a cover later (adding 3 s would shift
+everything; left for later).
+
+The plain export (`exportVideo.ts`) asks for a key frame at 3 s when it has a cover
+(`source.add(t, d, { keyFrame: true })`), so changing its cover re-encodes the cover only.
+
+### Server
+
+- `videos` gains `cover` (enum `video_cover`: `none`, `generated`, `upload`; server default
+  `none`) and `cover_background` (`String(64)`, nullable). Sent with the upload; `VideoOut`
+  returns `cover` (and the background, for the owner). Migration via `make revision`.
+- `PUT /api/videos/{id}/file?cover=…&cover_background=…` replaces the file. Level `owner` on
+  the video (`core/access.py`: its saver, its game's owner, admins), as rename and poster.
+  Checks, besides the upload's (`videos.not_mp4`, `videos.too_large`): the video has a cover
+  (`videos.no_cover`, 409); the new file's length is within 0.1 s of the old one and its
+  frame size is the same (`videos.not_same_video`, 422); the quota counts the **difference**
+  in size (`videos.quota_exceeded`). The file is written to a temporary file and renamed over
+  the old one. Ratings, publication and the title are kept.
+- `poster_jpeg` keeps posters up to 1280 px wide (960 now), so portrait covers stay sharp.
+- New error codes go in `API_ERROR_CODES`, `error-codes.json` and every locale.
+
+### Saved videos
+
+- *Change cover* in the video's menu (`SavedVideos`, `VideoPage`), for those who may: the same
+  Cover choice (without *None*), a preview, then a progress bar (download, rewrite, upload)
+  with *Cancel*. The old file is served until the new one is in place.
+- Browsers that cannot encode H.264 do not show *Change cover* (as for export).
+
+### Work plan (cover)
+
+1. Spec and spike (this section, `frontend/spike/cover.*`).
+2. `cover.ts` + background photos + set up UI + key frame at 3 s + `cover` and
+   `cover_background` on upload (migration). The poster from the cover.
+3. *Change cover*: `rewriteCover.ts`, `PUT /videos/{id}/file`, the UI on saved videos.
+4. README API table and the user guide, when asked.
+
 ## Alternatives considered
 
 - **`MediaRecorder` on the canvas stream.** Simpler, but the output format depends on the
@@ -647,6 +759,15 @@ Taken later on 2026-12-12:
 14. **The commentator has every playback control while recording**: play, pause, step back
     and forward, start, end, scrubber, speed and reveal, with their keys. The recording runs
     on while the replay is paused (see [Commentary](#commentary-f47f412)).
+
+Taken on 2026-12-14 (see [Cover](#cover-f415f418)):
+
+15. **A cover replaces the title card** for the first 3 s and is the catalogue poster.
+16. **The cover of a saved video can be changed** by replacing the first 3 s of the file in
+    the browser; the rest of the video and its sound are copied, not encoded again.
+17. **An uploaded cover gets the logo only**, no title or names on top.
+18. ***No cover* stays** an option; *Generated* is the default.
+19. **The author's avatar on public covers** is fine: profiles are public already.
 
 ## Implementation notes
 
@@ -828,3 +949,62 @@ Added on 2026-12-12, where the code differs from the plan above or adds to it:
 - **Still to do on real devices** (step 16): AAC on Chrome for Windows and macOS, Safari and
   Android; the clap test for sync at 0, 5 and 10 minutes; a 10-minute take to see the limit
   stop it; the files on iOS, Android, WhatsApp and YouTube.
+
+### Spike results: changing a cover (F4.18)
+
+Run on 2026-12-14 with Mediabunny 1.66.7, headless in the Playwright image (Linux), with the
+spike page `frontend/spike/cover.html` and its runner `spike/run_cover.py`, in Chrome 159
+(stable channel) and Firefox 132. Sources: synthetic 10 s videos (1920×1080, key frames every
+2 s, with an Opus tone, since Linux has no AAC encoder; and with a forced key frame at 3 s),
+an 8 s portrait one, and a real 55 s plain export of the fixture game. Each was rewritten in
+two modes: **head** (new cover, copy from K) and **full** (every frame encoded again).
+
+| | Chrome | Firefox |
+| --- | --- | --- |
+| Head rewrite, 10 s source | 1.6–1.8 s | 3.0–3.6 s |
+| Head rewrite, 55 s export (K = 4 s, 30 frames re-encoded) | 2.2 s | 4.3 s |
+| Full rewrite, 55 s export | 19.5 s | 39.6 s |
+| Head's `avcC` equal to the original's | Yes, byte for byte | No: Firefox repeats each parameter set's header byte; the SPS and PPS are the same once that is removed |
+| `ffmpeg -v error` decode of every output | No errors | No errors (with the original's decoder config, see below) |
+| Frames and duration | Same as the source | Same as the source |
+| Video packets from K, audio packets | Same MD5 as the source | Same MD5 as the source |
+
+- **Firefox's `avcC`**: the description `VideoEncoder` hands out in Firefox 132 is malformed
+  (reserved bits clear, the NAL header byte doubled). Written as is, `ffmpeg` reports
+  `sps_id 1 out of range` (even in the full mode). Mediabunny's own `CanvasSource` writes a
+  correct one, so this only affects a `VideoEncoder` used directly. The rewrite therefore
+  compares the parsed SPS and PPS (dropping a doubled header byte) and writes the **original
+  file's** decoder config when they match. The full re-encode is kept as the fallback when
+  they do not; it was not needed in any run.
+- **Frames around the cut** (1.0, 2.8, 3.5 and 5.0 s): the new cover, the cover fading into
+  the frame at 3 s, then the original video, with no visible jump at K.
+- **Speed**: the head rewrite costs about 3 s of encoding whatever the video's length (plus
+  reading and writing the file); the full one about a third (Chrome) to two thirds (Firefox)
+  of the video's length. For a 10-minute lesson that is the difference between a few seconds
+  and several minutes.
+- **Still to check** before step 3 ships: AAC audio copied in a real commentary (Chrome on
+  macOS or Windows), Safari, and the rewritten files on iOS, Android and WhatsApp.
+
+### Cover, step 2: covers on new videos
+
+Added on 2026-12-14, where the code differs from the plan above or adds to it:
+
+- **Photos**: five, not six to ten. Wikimedia Commons has few CC0 or public-domain photos
+  of dominoes without identifiable people at events; more can be added to
+  `assets/covers/` at any time (name them in lower case with dashes, never rename one).
+  Openverse now needs an API key, so the search used the Commons API.
+- **`users.video.title_card`** stays a boolean: on means a new video starts with a
+  generated cover, off with none. Picking *None* or a cover in the set up updates it.
+- **Poster**: no new code. The poster is still the frame at 1 s, which is the cover alone
+  when there is one; posters are now up to 1280 px wide (server and browser).
+- **Preview**: the cover picker draws the video's first frame (`drawStill` at 0 s in the
+  export, `drawCoverStill` in the recording view). *Export* and *Record* wait until the
+  cover's pictures are loaded; *Your picture* without a picture keeps them disabled.
+- **Cropper**: `utils/crop.ts` takes an aspect (1 for profile photos), and the cropper is a
+  shared component (`ImageCropper.tsx`). A cover picture is cropped to the frame's size
+  (1920×1080 or 1080×1920) and cropped again when the format changes.
+- **Key frame**: the plain export asks for one at the end of the cover; a check export had
+  key frames at 0, 2, **3**, 4, 6 … s.
+- **Checked** with `frontend/spike/cover-check.html` (`run_cover_check.py`) in Chrome 159:
+  each kind of cover in both formats, with a photo, with initials, with a missing
+  background (the felt instead), and the fade at 2.8 s.

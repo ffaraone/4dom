@@ -26,6 +26,14 @@ class VideoKind(enum.StrEnum):
     commentary = "commentary"  # recorded live, with a voice (and a camera)
 
 
+class VideoCover(enum.StrEnum):
+    """What the video's first 3 seconds show (F4.15, F4.16): its cover is also its poster."""
+
+    none = "none"  # the table from the first frame (videos made before covers too)
+    generated = "generated"  # a background photo, the author's avatar, the title, the logo
+    upload = "upload"  # the author's picture, with the logo
+
+
 class Video(Base):
     """A video of a game, made in the browser (F4). The file is in the media storage at
     ``video_key(video)``; this row is its metadata."""
@@ -55,6 +63,11 @@ class Video(Base):
     range_to: Mapped[int] = mapped_column(Integer)
     # the language of the cards and captions
     language: Mapped[str] = mapped_column(String(16))
+    # the cover (F4.15): what the first 3 s show, and the background photo of a generated one
+    cover: Mapped[VideoCover] = mapped_column(
+        Enum(VideoCover, name="video_cover"), default=VideoCover.none, server_default="none"
+    )
+    cover_background: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # a still picture for cards (F8.11), at ``poster_key(video)``
     has_poster: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # published on its own (F8.8): its game stays private unless published too

@@ -1,11 +1,12 @@
 /**
  * A poster for a saved video (F8.11): a still taken from the file in the browser, sent after
- * the video itself. Best effort: a video without a poster shows an icon on its card.
+ * the video itself. At 1 s a video with a cover (F4.15) shows the cover alone, so the poster
+ * is the cover. Best effort: a video without a poster shows an icon on its card.
  */
 import { api } from "../../api/client";
 
-/** Posters are at most this wide (the server keeps at most 960). */
-const WIDTH = 960;
+/** Posters are at most this wide (the server keeps at most 1280). */
+const WIDTH = 1280;
 
 /** The frame at `at` seconds (or the middle of a shorter video), as a JPEG. */
 export function posterFromVideo(file: Blob, at = 1): Promise<Blob | null> {

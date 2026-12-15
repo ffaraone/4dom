@@ -10,7 +10,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { api } from "../api/client";
 import { savePoster } from "../domino/video/poster";
-import type { Game, Language, Orientation } from "../api/types";
+import type { Game, Language, Orientation, VideoMeta } from "../api/types";
 import { download } from "../domino/export";
 import { useFormat } from "../i18n/format";
 import { AppModal, ConfirmDialog } from "./AppModal";
@@ -31,6 +31,8 @@ interface Props {
   result: RecordingResult | null;
   game: Game;
   orientation: Orientation;
+  /** the cover the recording starts with (F4.15) */
+  cover: Pick<VideoMeta, "cover" | "cover_background">;
   onRetake: () => void;
   /** closed after a save, or discarded */
   onDone: () => void;
@@ -39,7 +41,15 @@ interface Props {
 
 type Stage = "idle" | "uploading" | "saved";
 
-export function RecordingPreview({ result, game, orientation, onRetake, onDone, onSaved }: Props) {
+export function RecordingPreview({
+  result,
+  game,
+  orientation,
+  cover,
+  onRetake,
+  onDone,
+  onSaved,
+}: Props) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const [stage, setStage] = useState<Stage>("idle");
@@ -82,6 +92,7 @@ export function RecordingPreview({ result, game, orientation, onRetake, onDone, 
           range_to: shown.range[1],
           has_camera: shown.hasCamera,
           language: i18n.language as Language,
+          ...cover,
         },
         shown.blob,
         setProgress,

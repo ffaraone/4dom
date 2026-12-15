@@ -4,13 +4,12 @@
  * browser by domino/video/exportVideo.ts, loaded on demand.
  */
 import { Clapperboard, Download, Upload } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { api } from "../api/client";
-import { savePoster } from "../domino/video/poster";
 import type {
   Game,
   Language,
@@ -22,11 +21,14 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { download } from "../domino/export";
 import { buildTimeline } from "../domino/playback";
+import { type CoverChoice, coverMeta, initialCover } from "../domino/video/cover";
 import { type VideoOptions, clampRange, planVideo } from "../domino/video/plan";
+import { savePoster } from "../domino/video/poster";
 import { videoSettings } from "../domino/video/settings";
 import type { Visibility } from "../domino/visibility";
 import { useFormat } from "../i18n/format";
 import { AppModal } from "./AppModal";
+import { CoverPicker, useCoverArt } from "./CoverPicker";
 
 interface Props {
   isOpen: boolean;
@@ -94,13 +96,18 @@ export function VideoExportDialog({
   const [uploadError, setUploadError] = useState<unknown>(null);
   const abort = useRef<AbortController | null>(null);
   const preview = useRef<HTMLCanvasElement>(null);
+  const [cover, setCover] = useState<CoverChoice>(() => initialCover(video.title_card));
+  const coverOn = useRef(video.title_card);
+  coverOn.current = video.title_card;
+  const { art: coverArt, ready: coverReady } = useCoverArt(cover, user);
 
-  // a fresh dialog shows the whole hand
+  // a fresh dialog shows the whole hand, with a new generated cover (or none)
   useEffect(() => {
     if (isOpen) {
       setRange([0, n]);
       setStage("options");
       setProgress(0);
+      setCover(initialCover(coverOn.current));
     }
   }, [isOpen, n]);
 
@@ -108,27 +115,26 @@ export function VideoExportDialog({
     () => ({
       orientation: video.orientation,
       range: clampRange(range, n),
-      titleCard: video.title_card,
+      titleCard: cover.kind !== "none",
       endCard: video.end_card,
       captions: video.captions,
       countdown: video.countdown,
     }),
-    [
-      video.orientation,
-      video.title_card,
-      video.end_card,
-      video.captions,
-      video.countdown,
-      range,
-      n,
-    ],
+    [video.orientation, cover.kind, video.end_card, video.captions, video.countdown, range, n],
   );
   const timeline = useMemo(() => buildTimeline(game.moves, replay), [game.moves, replay]);
   const plan = useMemo(() => planVideo(timeline, n, options), [timeline, n, options]);
 
   const args = useMemo(
-    () => ({ game, layout, visibility, replay, options, t, fmt }),
-    [game, layout, visibility, replay, options, t, fmt],
+    () => ({ game, layout, visibility, replay, options, t, fmt, cover: coverArt }),
+    [game, layout, visibility, replay, options, t, fmt, coverArt],
+  );
+
+  // the cover as the video shows it: its first frame
+  const drawCoverPreview = useCallback(
+    (canvas: HTMLCanvasElement) =>
+      import("../domino/video/exportVideo").then((m) => m.drawStill(canvas, args, 0)),
+    [args],
   );
 
   // the first frame of the table, redrawn when a choice changes
@@ -157,6 +163,11 @@ export function VideoExportDialog({
   );
 
   const set = (patch: Partial<VideoSettings>) => setVideo({ ...video, ...patch });
+  // no cover is remembered (title_card); a picture is not
+  const changeCover = (next: CoverChoice) => {
+    setCover(next);
+    if ((next.kind !== "none") !== video.title_card) set({ title_card: next.kind !== "none" });
+  };
 
   const close = () => {
     abort.current?.abort();
@@ -215,6 +226,7 @@ export function VideoExportDialog({
           range_from: plan.from,
           range_to: plan.to,
           language: i18n.language as Language,
+          ...coverMeta(cover),
         },
         result.blob,
         setProgress,
@@ -279,6 +291,7 @@ export function VideoExportDialog({
       submitDisabled={
         stage === "running" ||
         stage === "uploading" ||
+        ((stage === "options" || stage === "error") && !coverReady) ||
         (stage === "done" && canSave && !title.trim())
       }
       cancelLabel={stage === "done" ? t("common.close") : undefined}
@@ -319,12 +332,15 @@ export function VideoExportDialog({
             </div>
           </div>
 
+          <CoverPicker
+            choice={cover}
+            onChange={changeCover}
+            orientation={video.orientation}
+            drawPreview={drawCoverPreview}
+            previewKey={args}
+          />
+
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Checkbox
-              label={t("game.video.titleCard")}
-              isSelected={video.title_card}
-              onChange={(title_card) => set({ title_card })}
-            />
             <Checkbox
               label={t("game.video.endCard")}
               isSelected={video.end_card}

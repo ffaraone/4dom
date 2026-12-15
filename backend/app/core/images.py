@@ -9,7 +9,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 AVATAR_SIZE = 512
 # a poster is at most this wide (a card shows it much smaller)
-POSTER_WIDTH = 960
+POSTER_WIDTH = 1280
 # larger files are refused before they are decoded
 MAX_SIDE = 4096
 FORMATS = frozenset({"JPEG", "PNG", "WEBP"})

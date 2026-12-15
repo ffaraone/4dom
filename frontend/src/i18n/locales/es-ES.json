@@ -241,7 +241,24 @@
       "orientation": "Formato",
       "landscape": "Horizontal 16:9",
       "portrait": "Vertical 9:16",
-      "titleCard": "Portada",
+      "cover": {
+        "label": "Portada",
+        "generated": "Generada",
+        "upload": "Tu imagen",
+        "none": "Ninguna",
+        "shuffle": "Otra foto",
+        "choose": "Elegir una imagen…",
+        "change": "Cambiar la imagen",
+        "use": "Usar esta imagen",
+        "preview": "La portada del vídeo",
+        "cropLabel": "La portada: arrastra para mover la imagen",
+        "cropHelp": "Arrastra la imagen para colocarla en el marco y acércala con el control deslizante.",
+        "help": {
+          "generated": "Una foto de dominó con tu foto de perfil, el título y los jugadores. Abre el vídeo durante 3 segundos y es su imagen en el catálogo.",
+          "upload": "Tu imagen con el logotipo. Abre el vídeo durante 3 segundos y es su imagen en el catálogo. JPEG, PNG o WebP.",
+          "none": "El vídeo empieza en la mesa. Su imagen en el catálogo se toma del vídeo y no se le podrá añadir una portada después."
+        }
+      },
       "endCard": "Cierre con el resultado",
       "captions": "Subtítulos de cada jugada",
       "countdown": "Cuenta atrás de la reflexión",

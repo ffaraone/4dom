@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.i18n import Language
 from app.models.audience import Audience
-from app.models.video import VideoKind
+from app.models.video import VideoCover, VideoKind
 from app.schemas.game import GameRef
 from app.schemas.rating import ItemRating
 from app.schemas.user import UserCard
@@ -27,11 +27,16 @@ class VideoMeta(BaseModel):
     range_to: int = Field(ge=0, le=_MAX_POSITION)
     has_camera: bool = False
     language: Language
+    cover: VideoCover = VideoCover.none
+    # the background photo of a generated cover: a file name in the frontend's set
+    cover_background: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")
 
     @model_validator(mode="after")
     def _ordered(self) -> "VideoMeta":
         if self.range_from > self.range_to:
             raise ValueError("range_from must not be after range_to")
+        if self.cover != VideoCover.generated:
+            self.cover_background = None
         return self
 
 
@@ -61,6 +66,8 @@ class VideoOut(BaseModel):
     range_from: int
     range_to: int
     language: Language
+    cover: VideoCover = VideoCover.none
+    cover_background: str | None = None
     created_at: datetime
     # what the caller may do: "owner" renames and deletes, "view" watches and downloads
     access: Literal["owner", "view"] = "owner"

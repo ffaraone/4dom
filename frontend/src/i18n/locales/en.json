@@ -241,7 +241,24 @@
       "orientation": "Format",
       "landscape": "Landscape 16:9",
       "portrait": "Portrait 9:16",
-      "titleCard": "Title card",
+      "cover": {
+        "label": "Cover",
+        "generated": "Generated",
+        "upload": "Your picture",
+        "none": "None",
+        "shuffle": "Another picture",
+        "choose": "Choose a picture…",
+        "change": "Change the picture",
+        "use": "Use this picture",
+        "preview": "The video's cover",
+        "cropLabel": "The cover: drag to move the picture",
+        "cropHelp": "Drag the picture to place it in the frame, and zoom with the slider.",
+        "help": {
+          "generated": "A domino photo with your profile photo, the title and the players. It opens the video for 3 seconds and is its picture in the catalogue.",
+          "upload": "Your picture with the logo. It opens the video for 3 seconds and is its picture in the catalogue. JPEG, PNG or WebP.",
+          "none": "The video starts on the table. Its picture in the catalogue is taken from the video, and its cover cannot be added later."
+        }
+      },
       "endCard": "End card with the result",
       "captions": "Captions for each move",
       "countdown": "Thinking countdown",
