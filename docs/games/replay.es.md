@@ -88,5 +88,6 @@ Con la repetición en pausa, la dirección del navegador incluye la posición, p
 pueda ver la partida) llega a la pestaña Repetición en esa jugada.
 
 !!! note "Nota"
-    Los usuarios normales solo ven sus propias partidas, así que un enlace a tu partida funciona
-    para ti y para los administradores. Consulta [Gestionar partidas](manage.md).
+    El enlace solo funciona para quien puede ver la partida: su propietario, las personas con
+    quienes está compartida y los administradores, o todo el mundo cuando está publicada.
+    Consulta [Compartir una partida](../sharing/share.md).

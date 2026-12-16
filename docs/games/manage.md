@@ -6,8 +6,10 @@ recently changed first.
 ![The games list](../screenshots/02-games-list.png)
 
 !!! info "Who sees which games"
-    Regular users see and edit **only their own** games. Administrators see and can edit
-    **every** game.
+    **My games** lists the games you created. **Shared with me** lists the games other people
+    [shared with you](../sharing/share.md#games-shared-with-you). Administrators also have
+    **All games**, read-only. Published games are in **Explore**; see
+    [Publishing and rating](../sharing/publish.md).
 
 ## Create a game
 
@@ -46,7 +48,11 @@ You can change the display settings at any time. The player names, the hands and
 player are **locked once moves exist**. To change them,
 [reset the moves](play.md#undo-and-reset) first.
 
+A game you can only view (shared read-only, published, or any game for an administrator) opens
+on **Replay**, the only tab you see. See [Sharing a game](../sharing/share.md#who-can-do-what).
+
 ## Delete a game
 
 Open the :material-dots-vertical: menu at the end of the game's row, choose **Delete**, then
-confirm with **Delete** in the window that opens. Deleting a game cannot be undone.
+confirm with **Delete** in the window that opens. Deleting a game also deletes its videos, and
+cannot be undone. Only the game's owner (or an administrator) can delete it; editors cannot.

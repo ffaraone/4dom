@@ -69,6 +69,9 @@ plugins:
             Recording the moves: Registrar las jugadas
             Display and export: Presentación y exportación
             Replaying a hand: Repetir una mano
+            Sharing and publishing: Compartir y publicar
+            Sharing a game: Compartir una partida
+            Publishing and rating: Publicar y valorar
             Administration: Administración
             Managing accounts: Gestionar cuentas
             Reference: Referencia
@@ -100,6 +103,9 @@ nav:
       - Recording the moves: games/play.md
       - Display and export: games/display.md
       - Replaying a hand: games/replay.md
+  - Sharing and publishing:
+      - Sharing a game: sharing/share.md
+      - Publishing and rating: sharing/publish.md
   - Administration:
       - Managing accounts: admin/accounts.md
   - Reference:
