@@ -44,7 +44,9 @@ En la lista:
 - **Rol**: elige *Usuario* o *Administrador* (solo el propietario).
 - **Activa**: apaga el interruptor para **bloquear** una cuenta. La persona ya no puede iniciar
   sesión, y las partidas que posee, con sus vídeos, quedan ocultas para todos salvo los
-  administradores. No se borra nada: vuelve a encenderlo y todo vuelve a estar como antes. Las
+  administradores. Las personas con quienes las compartía también pierden el acceso, y las
+  valoraciones de esas partidas y vídeos dejan de contar, también para sus editores. No se borra
+  nada: vuelve a encenderlo y todo vuelve a estar como antes. Las
   partidas que solo edita siguen donde están, y las valoraciones que dio siguen contando. Los
   administradores no se pueden bloquear: primero cambia su rol a *Usuario* (solo el
   propietario).

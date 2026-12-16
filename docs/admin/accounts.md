@@ -39,7 +39,9 @@ In the list:
 - **Role**: choose *User* or *Admin* (owner only).
 - **Active**: switch it off to **block** an account. The person can no longer sign in, and
   the games they own, with those games' videos, are hidden from everyone but administrators.
-  Nothing is deleted: switch it on again and everything is back. Games they only edit stay
+  The people they shared them with lose access too, and the ratings of those games and videos
+  stop counting, also for their editors. Nothing is deleted: switch it on again and everything
+  is back. Games they only edit stay
   where they are, and the ratings they gave keep counting. Administrators cannot be blocked:
   change their role to *User* first (owner only).
 - **Password**: shows whether the account has a password (*Set*) or not (*Not set*).

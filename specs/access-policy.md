@@ -152,6 +152,10 @@ the games they own, and the videos of those games, are hidden from everyone but 
 (404), whether public or shared. Games owned by someone else where the blocked user is an
 editor stay available. Unblocking brings everything back as it was.
 
+While the owner is blocked, their games' editors and viewers lose access to those games and
+their videos like everyone else, and the ratings of those games and videos stop counting for
+everyone, the editors' own profile ratings included. They all come back on unblocking.
+
 Ratings **given** by a blocked user keep counting in averages.
 
 ## Login tracking
