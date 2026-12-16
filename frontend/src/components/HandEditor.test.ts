@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_TILES, sameTile } from "../api/types";
-import { completeHand, seatToComplete, shuffleDeal } from "./HandEditor";
+import { completeHand, seatToComplete, shuffleDeal, swapSeats } from "./HandEditor";
 
 describe("completing the last hand", () => {
   it("fills the one short hand with the tiles nobody holds", () => {
@@ -21,5 +21,19 @@ describe("completing the last hand", () => {
     expect(seatToComplete(dealt)).toBeNull();
     expect(seatToComplete([dealt[0], dealt[1], [], []])).toBeNull();
     expect(seatToComplete([[], dealt[1], dealt[2], dealt[3]])).toBe(0);
+  });
+});
+
+describe("swapping two seats", () => {
+  it("moves the players with their tiles, and the opener with them", () => {
+    const hands = shuffleDeal();
+    const players = ["Ann", "Bob", "Cy", "Di"];
+    const next = swapSeats({ hands, players, firstSeat: 1 }, 1, 3);
+    expect(next.players).toEqual(["Ann", "Di", "Cy", "Bob"]);
+    expect(next.hands[1]).toEqual(hands[3]);
+    expect(next.hands[3]).toEqual(hands[1]);
+    expect(next.hands[0]).toEqual(hands[0]);
+    expect(next.firstSeat).toBe(3);
+    expect(swapSeats({ hands, players, firstSeat: 0 }, 1, 3).firstSeat).toBe(0);
   });
 });

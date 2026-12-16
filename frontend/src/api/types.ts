@@ -256,13 +256,19 @@ export interface Rules {
 }
 
 export interface LayoutSettings {
+  /** the felt's size in units; no longer offered by the UI and dropped by `displayLayout` */
   table?: { w: number; h: number };
   /** indexes of placed tiles before which the arm turns counter-clockwise */
   forced_turns?: number[];
   /** indexes of placed tiles that must NOT turn even if the automatic rule would */
   no_turns?: number[];
+  /** no longer used: the line always bends by itself at the edge (dropped by `displayLayout`) */
   auto_turns?: boolean;
+  /** move numbers on the tiles (default on) */
   show_numbers?: boolean;
+  /** a mark on each placed tile naming who played it (default off) */
+  show_players?: boolean;
+  /** no longer used: the hands are always drawn (dropped by `displayLayout`) */
   show_hands?: boolean;
   /** face up (true) or face down (false) per seat; missing = all face up */
   visible_hands?: [boolean, boolean, boolean, boolean];
@@ -361,6 +367,8 @@ export interface Game {
   /** the owner, then the editors (co-authors) */
   authors: UserCard[];
   rating: ItemRating;
+  /** the number of users it is shared with; only for its owner */
+  shared_count: number;
   audience: Audience;
   /** first published; kept when unpublished */
   published_at: string | null;

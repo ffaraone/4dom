@@ -80,6 +80,13 @@ async def test_editor_plays_and_renames_but_cannot_delete_share_or_publish(admin
         assert r.json()["detail"]["code"] == "games.owner_only"
 
 
+async def test_the_owner_sees_how_many_have_the_game(admin_client, people):
+    gid = people["game"]
+    assert (await admin_client.get(f"/api/games/{gid}")).json()["shared_count"] == 2
+    await login(admin_client, "editor")
+    assert (await admin_client.get(f"/api/games/{gid}")).json()["shared_count"] == 0
+
+
 async def test_lists_mine_and_shared(admin_client, people):
     gid = people["game"]
     r = await admin_client.get("/api/games")

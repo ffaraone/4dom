@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api/client";
 import type { Game, Video } from "../api/types";
+import { displayLayout } from "../domino/layout";
 import { snapshots } from "../domino/timeline";
 import { exportSupport } from "../domino/video/capabilities";
 import { type CoverChoice, coverMeta, pickBackground } from "../domino/video/cover";
@@ -108,7 +109,7 @@ export function ChangeCoverDialog({
     const lang = shown.language;
     return {
       game,
-      layout: game.layout,
+      layout: displayLayout(game.layout),
       snaps: snapshots(game),
       visibility: preset("all"),
       options: {

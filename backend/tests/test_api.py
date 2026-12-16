@@ -437,6 +437,31 @@ async def test_auto_pass_and_undo_together(admin_client):
     assert len(r.json()["moves"]) == 5
 
 
+async def test_undo_takes_back_the_automatic_plays(admin_client):
+    # east and north each have a single possible move after south opens
+    hands = [[[6, 6], [0, 0]], [[6, 5], [1, 0]], [[5, 5], [2, 2]], [[3, 3]]]
+    r = await admin_client.post(
+        "/api/games",
+        json={"title": "F", "hands": hands, "rules": {"require_full_hands": False}},
+    )
+    gid = r.json()["id"]
+    url = f"/api/games/{gid}/moves"
+    r = await admin_client.post(url, json={"tile": [6, 6]})
+    assert r.json()["state"]["forced"] is True
+    r = await admin_client.post(url, json={"tile": [6, 5], "end": 1})
+    assert r.status_code == 200, r.text
+    r = await admin_client.post(url, json={"tile": [5, 5], "end": 1})
+    assert r.status_code == 200, r.text
+    assert r.json()["state"]["forced_moves"][:2] == [1, 2]
+    # without auto_play, a single move goes
+    r = await admin_client.delete(f"{url}/last", params={"auto_pass": True})
+    assert len(r.json()["moves"]) == 2
+    await admin_client.post(url, json={"tile": [5, 5], "end": 1})
+    # with it, the forced plays go with the move that led to them
+    r = await admin_client.delete(f"{url}/last", params={"auto_pass": True, "auto_play": True})
+    assert r.json()["moves"] == []
+
+
 async def test_closed_game_shows_the_result_at_once(admin_client):
     hands = [[[1, 1], [6, 6]], [[5, 5]], [[4, 4], [2, 2]], [[3, 3]]]
     r = await admin_client.post(

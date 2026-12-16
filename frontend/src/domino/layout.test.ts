@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlacedTile } from "../api/types";
 import {
+  displayLayout,
   CALLOUT,
   type LineLayout,
   cachedLayoutLine,
@@ -163,6 +164,38 @@ describe("thinking callouts", () => {
   it("are only placed for the requested tiles", () => {
     const line = layoutLine(longHand(6));
     expect(placeCallouts(line, [2, 4]).map((c) => c.index)).toEqual([2, 4]);
+  });
+});
+
+describe("player callouts", () => {
+  it("go on the other side of the tile from its thinking mark", () => {
+    const line = layoutLine(longHand(14));
+    const all = line.tiles.map((t) => t.index);
+    const thinking = placeCallouts(
+      line,
+      all.filter((i) => i % 3 === 0),
+    );
+    const players = placeCallouts(line, all, { opposite: thinking, inward: true });
+    expect(players).toHaveLength(14);
+    for (const th of thinking) {
+      const tile = line.tiles.find((t) => t.index === th.index)!;
+      const p = players.find((c) => c.index === th.index)!;
+      // opposite sides: the two bubbles point away from each other from the tile centre
+      const a = { x: th.x - tile.cx, y: th.y - tile.cy };
+      const b = { x: p.x - tile.cx, y: p.y - tile.cy };
+      expect(a.x * b.x + a.y * b.y).toBeLessThan(0);
+    }
+    // and never on top of a thinking mark
+    for (const p of players)
+      for (const th of thinking)
+        expect(Math.hypot(p.x - th.x, p.y - th.y)).toBeGreaterThanOrEqual(2 * CALLOUT.r);
+  });
+
+  it("face the centre of the table when the tile has no thinking mark", () => {
+    const line = layoutLine([placed(0, 0, [6, 3], 0, 3, 6, true)]);
+    const [out] = placeCallouts(line, [0]);
+    const [inward] = placeCallouts(line, [0], { inward: true });
+    expect(inward.x).toBeCloseTo(-out.x);
   });
 });
 
@@ -335,5 +368,19 @@ describe("cachedLayoutLine", () => {
     // another settings object, or another array with the same tiles, is laid out again
     expect(cachedLayoutLine(moves, { table: { w: 30, h: 14 } })).not.toBe(first);
     expect(cachedLayoutLine([...moves], settings)).not.toBe(first);
+  });
+});
+
+describe("displayLayout", () => {
+  it("drops the settings the page no longer offers", () => {
+    const shown = displayLayout({
+      table: { w: 30, h: 10 },
+      show_hands: false,
+      auto_turns: false,
+      show_numbers: false,
+    });
+    expect(shown).toEqual({ show_numbers: false });
+    const plain = { show_numbers: true };
+    expect(displayLayout(plain)).toBe(plain);
   });
 });

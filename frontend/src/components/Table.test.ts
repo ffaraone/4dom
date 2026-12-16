@@ -5,7 +5,7 @@ import type { Game, GameState, Tile } from "../api/types";
 import { tileKey } from "../api/types";
 import "../i18n";
 import { preset } from "../domino/visibility";
-import { DominoTable } from "./Table";
+import { DominoTable, playerTags } from "./Table";
 
 // a full deal: seat s holds the 7 tiles from index 7s
 const ALL: Tile[] = [];
@@ -126,6 +126,12 @@ describe("DominoTable replay overlay", () => {
       renderToStaticMarkup(
         createElement(DominoTable, { game: placedGame, state, layout: {}, replay }),
       );
+    // who played it: off by default, south's initial when asked for
+    expect(draw()).not.toContain('data-callout="player"');
+    const tagged = renderToStaticMarkup(
+      createElement(DominoTable, { game: placedGame, state, layout: { show_players: true } }),
+    );
+    expect(tagged).toMatch(/data-callout="player".*>A<\/text>/);
     expect(draw()).toContain("<title>1. ");
     expect(draw()).toContain(">L</text>");
     const svg = draw({ hidden: 0 });
@@ -140,5 +146,23 @@ describe("DominoTable replay overlay", () => {
     const svg = renderWith({ pass: { seat: 2 } });
     expect((svg.match(/data-replay-pass=""/g) ?? []).length).toBe(1);
     expect(svg).toContain(">pass</text>");
+  });
+});
+
+describe("player tags", () => {
+  const seats = ["S", "E", "N", "W"];
+  it("are initials when they tell the players apart", () => {
+    expect(playerTags(["Ana", "Luis", "Marta", "Pablo"], seats)).toEqual(["A", "L", "M", "P"]);
+  });
+  it("use more letters, then the seats, when they do not", () => {
+    expect(playerTags(["Ana Ruiz", "Ana Gil", "Marta", "Pablo"], seats)).toEqual([
+      "AR",
+      "AG",
+      "M",
+      "P",
+    ]);
+    expect(playerTags(["Mar", "Mia", "Ana", "Pablo"], seats)).toEqual(["MA", "MI", "AN", "PA"]);
+    expect(playerTags(["Ana", "Andrés", "Marta", "Pablo"], seats)).toEqual(seats);
+    expect(playerTags(["Ana", "Ana", "", "Pablo"], seats)).toEqual(seats);
   });
 });

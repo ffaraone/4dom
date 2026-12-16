@@ -52,10 +52,29 @@ export async function rasterise(xml: string, width: number, height: number): Pro
   }
 }
 
-export async function downloadPng(svg: SVGSVGElement, filename: string, scale = 3): Promise<void> {
-  const w = svg.viewBox.baseVal.width || svg.clientWidth;
-  const h = svg.viewBox.baseVal.height || svg.clientHeight;
-  const bitmap = await rasterise(serializeSvg(svg), w * scale, h * scale);
+/** The picture's own size (its viewBox), in pixels. */
+export function svgSize(svg: SVGSVGElement): { w: number; h: number } {
+  return {
+    w: svg.viewBox.baseVal.width || svg.clientWidth,
+    h: svg.viewBox.baseVal.height || svg.clientHeight,
+  };
+}
+
+/** The height that keeps the proportions of a `size` picture `width` pixels wide. */
+export const heightFor = (size: { w: number; h: number }, width: number) =>
+  Math.max(1, Math.round((width * size.h) / size.w));
+/** The width that keeps the proportions of a `size` picture `height` pixels high. */
+export const widthFor = (size: { w: number; h: number }, height: number) =>
+  Math.max(1, Math.round((height * size.w) / size.h));
+
+/** A PNG `width` pixels wide; the height keeps the picture's proportions. */
+export async function downloadPng(
+  svg: SVGSVGElement,
+  filename: string,
+  width: number,
+): Promise<void> {
+  const size = svgSize(svg);
+  const bitmap = await rasterise(serializeSvg(svg), width, heightFor(size, width));
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;

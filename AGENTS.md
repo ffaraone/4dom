@@ -137,6 +137,11 @@ cd frontend && npm run format                   # prettier --write src
 Pre-commit hooks: `prek install` once (`.pre-commit-config.yaml`: ruff, prettier, basic
 hygiene).
 
+On the maintainer's Linux host, `node`, `npx` and `uv` are not installed: run the tools inside
+the containers (`docker compose exec -T frontend …`, `docker compose exec -T -w /app/backend app
+uv run …`). The GitHub CLI is installed with Homebrew and may not be on the `PATH`: use
+`/home/linuxbrew/.linuxbrew/bin/gh` (already logged in) to open pull requests.
+
 ## Conventions
 
 - **Python**: 3.12, ruff (line length 100, rules `E F I UP B SIM`), type hints everywhere,
