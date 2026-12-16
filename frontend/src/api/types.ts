@@ -114,14 +114,15 @@ export type VideoCoverKind = "none" | "generated" | "upload";
 /** Where a request to publish a video stands; `null`: no request (or accepted). */
 export type VideoReview = "pending" | "rejected";
 
-export type NotificationKind = "video_accepted" | "video_rejected";
+export type NotificationKind = "video_accepted" | "video_rejected" | "game_picked" | "video_picked";
 
 /** An in-app notification; `data` holds the params of its sentence. */
 export interface AppNotification {
   id: string;
   kind: NotificationKind;
   video_id: string | null;
-  data: { title?: string; reason?: string | null };
+  /** `game_id`: the picked game (game_picked) */
+  data: { title?: string; reason?: string | null; game_id?: string };
   created_at: string;
   read_at: string | null;
 }
@@ -174,6 +175,11 @@ export interface Video {
   can_review: boolean;
   audience: Audience;
   published_at: string | null;
+  /** a Capicúa Pick: `pick` shows the seal (public items); admins pick and take picks back */
+  pick: boolean;
+  picked_at: string | null;
+  can_pick: boolean;
+  can_unpick: boolean;
   has_poster: boolean;
   /** a still for cards (F8.11) */
   poster_url: string | null;
@@ -378,6 +384,11 @@ export interface Game {
   audience: Audience;
   /** first published; kept when unpublished */
   published_at: string | null;
+  /** a Capicúa Pick: `pick` shows the seal (public items); admins pick and take picks back */
+  pick: boolean;
+  picked_at: string | null;
+  can_pick: boolean;
+  can_unpick: boolean;
   /** the game this one was copied from (F8.17), when the caller may open it */
   copied_from: GameRef | null;
   state: GameState | null;
@@ -410,6 +421,11 @@ export interface GameSummary {
   shared_count: number;
   audience: Audience;
   published_at: string | null;
+  /** a Capicúa Pick: `pick` shows the seal (public items); admins pick and take picks back */
+  pick: boolean;
+  picked_at: string | null;
+  can_pick: boolean;
+  can_unpick: boolean;
   /** how the hand stands: only on Explore and profiles; null there for an incomplete setup */
   status?: GameState["status"] | null;
   result?: GameResult | null;

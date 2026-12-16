@@ -29,7 +29,7 @@ it as SVG/PNG.
 | Path                          | Contents                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
-| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `archives.py` (export a game to a ZIP file, import one), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
+| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `archives.py` (export a game to a ZIP file, import one), `picks.py` (Capicúa Picks), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
 | `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare` (an edit share makes a co-author), `Video`, `GameRating`, `VideoRating`; `Audience` (`private`/`public`, `audience.py`) |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
 | `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header), `archive.py` (the ZIP format of an exported game and its checks), `geoip.py` (last login: client IP and its place from a local DB-IP Lite file, `make geoip`) |
@@ -38,8 +38,8 @@ it as SVG/PNG.
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
 | `backend/tests/`              | `test_engine.py` (pure), `test_api.py` (httpx ASGI client)               |
 | `frontend/src/pages/`         | `LoginPage`, `GamesPage`, `GamePage` (setup/play/display tabs), `PeoplePage`, `ProfilePage`, `ExplorePage` (also the published lists of a profile), `VideoPage`, `AdminPage` |
-| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PublishDialog.tsx`, `CountryFlag.tsx` + `CountrySelect.tsx`, `StarRating.tsx` (stars to read and to give), `GameAbout.tsx` (a game's authors, rating and description) with `MarkdownEditor.tsx` and `MarkdownView.tsx` (loaded on demand; never renders raw HTML or images) |
-| `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
+| `frontend/src/components/`    | `Tile.tsx`, `Table.tsx` (SVG scene), `HandEditor.tsx`, `AppModal.tsx` (modals, confirm), `PageHeader.tsx`, `Notice.tsx`, `Logo.tsx`, `ShareDialog.tsx`, `UserAvatar.tsx` (photo or initials), `EditProfileDialog.tsx` (with the photo cropper), `VideoExportDialog.tsx`, `SavedVideos.tsx`, `CommentaryStudio.tsx` (recording a commentary, loaded on demand), `RecordingPreview.tsx`, `ContentCards.tsx` (game and video cards, *Public* badge), `PickSeal.tsx` (the Capicúa Pick seal and badge), `PublishDialog.tsx`, `CountryFlag.tsx` + `CountrySelect.tsx`, `StarRating.tsx` (stars to read and to give), `GameAbout.tsx` (a game's authors, rating and description) with `MarkdownEditor.tsx` and `MarkdownView.tsx` (loaded on demand; never renders raw HTML or images) |
+| `frontend/src/brand/`         | The public name **Capicúa** (KPQA): `brand.ts` and the logo files (`capicua-logo.svg`, `capicua-logo-on-felt.svg`, `capicua-icon.svg`, and the Pick seal `capicua-pick.svg`); `public/favicon.svg` is a copy of the icon (kept equal by a test) |
 | `frontend/src/components/{base,application,foundations}/` | Untitled UI React components, copied into the repo (see **UI kit**) |
 | `frontend/src/providers/`     | `theme-provider.tsx` (light/dark/system), `router-provider.tsx` (React Aria links → React Router) |
 | `frontend/src/domino/`        | `layout.ts` (line geometry, bends), `geometry.ts` (hands and labels on the table), `flight.ts` (a tile's path to the line), `describe.ts` (moves and results in words), `export.ts` (SVG/PNG), `visibility.ts` (face-up hands), `timeline.ts` (table after *n* moves), `playback.ts` + `useReplayClock.ts` (replay timing) |
@@ -92,6 +92,10 @@ it as SVG/PNG.
     notification (e-mail later). Changing a public or
     pending video sends it back to review. Unpublishing never needs review.
   - Only public games and videos can be rated, and never by their authors.
+  - **Capicúa Picks**: any admin picks a public game or video (their own too) and takes picks
+    back; the seal shows only while the item is public; Explore shows the 4 best rated picks
+    on top. "Capicúa Pick" is never translated. Strings name the platform with `{{brand}}`
+    (an i18next default variable).
   - **Admins see everything and moderate, they never edit**: they delete and unpublish
     games, unpublish and delete videos, review video publication requests and block users (not
     other admins). They never change a game's setup, moves, title, description, display,

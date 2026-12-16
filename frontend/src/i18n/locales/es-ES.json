@@ -613,6 +613,9 @@
       "invalid_video": "Un vídeo del archivo de la partida está dañado ({{file}}).",
       "too_large": "{{file}}, en el archivo de la partida, ocupa más de {{max_mb}} MB.",
       "not_enabled": "La importación y la exportación no están activadas para tu cuenta. Pide a un administrador que las active."
+    },
+    "picks": {
+      "not_public": "Solo las partidas y los vídeos publicados pueden ser un {{brand}} Pick."
     }
   },
   "share": {
@@ -781,6 +784,24 @@
     "unread_one": "{{count}} notificación sin leer",
     "unread_other": "{{count}} notificaciones sin leer",
     "video_accepted": "«{{title}}» ya está publicado.",
-    "video_rejected": "«{{title}}» no se ha publicado: {{reason}}"
+    "video_rejected": "«{{title}}» no se ha publicado: {{reason}}",
+    "game_picked": "¡«{{title}}» es ahora un {{brand}} Pick!",
+    "video_picked": "¡Tu vídeo «{{title}}» es ahora un {{brand}} Pick!"
+  },
+  "picks": {
+    "label": "{{brand}} Pick",
+    "title": "{{brand}} Picks",
+    "subtitle": {
+      "games": "Partidas elegidas por nuestro equipo, las mejor valoradas primero.",
+      "videos": "Vídeos elegidos por nuestro equipo, los mejor valorados primero."
+    },
+    "seeAll": "Ver todos los Picks",
+    "only": "Solo Picks",
+    "add": "Añadir a los Picks",
+    "remove": "Quitar de los Picks",
+    "empty": {
+      "games": "Todavía no hay ninguna partida entre los Picks.",
+      "videos": "Todavía no hay ningún vídeo entre los Picks."
+    }
   }
 }

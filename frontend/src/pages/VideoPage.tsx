@@ -1,5 +1,13 @@
 /** One saved video on its own page (F8.8): watched by anyone who may see it. */
-import { ArrowLeft, Download, Gamepad2, Globe, GlobeLock, Image as ImageIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  Award,
+  Download,
+  Gamepad2,
+  Globe,
+  GlobeLock,
+  Image as ImageIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -9,6 +17,7 @@ import { api } from "../api/client";
 import type { Video } from "../api/types";
 import { ChangeCoverDialog, canChangeCover } from "../components/ChangeCoverDialog";
 import { PublicBadge } from "../components/ContentCards";
+import { PickBadge } from "../components/PickSeal";
 import { Notice } from "../components/Notice";
 import { Page } from "../components/PageHeader";
 import { RatingPanel } from "../components/StarRating";
@@ -40,6 +49,19 @@ export function VideoPage() {
     setBusy(true);
     try {
       setVideo(await setPublication(video, !wantsPublic(video)));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** an admin picks the video, or takes the pick back */
+  const togglePick = async () => {
+    if (!video) return;
+    setBusy(true);
+    try {
+      setVideo(await api.videos.pick(video.id, !video.can_unpick));
     } catch (e) {
       setError(e);
     } finally {
@@ -98,6 +120,7 @@ export function VideoPage() {
                   {t(`game.video.list.kind.${video.kind}`)}
                 </Badge>
                 {video.audience === "public" && <PublicBadge />}
+                {video.pick && <PickBadge />}
                 <ReviewBadge video={video} />
               </div>
               {video.game && (
@@ -111,6 +134,17 @@ export function VideoPage() {
               )}
             </div>
             <div className="flex gap-2">
+              {(video.can_pick || video.can_unpick) && (
+                <Button
+                  color="secondary"
+                  size="sm"
+                  iconLeading={Award}
+                  isLoading={busy}
+                  onPress={() => void togglePick()}
+                >
+                  {video.can_unpick ? t("picks.remove") : t("picks.add")}
+                </Button>
+              )}
               {(video.can_publish || video.can_unpublish || video.can_withdraw) && (
                 <Button
                   color="secondary"

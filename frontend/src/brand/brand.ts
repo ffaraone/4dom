@@ -10,10 +10,13 @@
  * - `capicua-logo.svg`: the wordmark on a transparent background (app, video);
  * - `capicua-logo-on-felt.svg`: the same on the green felt (channel art, thumbnails);
  * - `capicua-icon.svg`: the square icon; `public/favicon.svg` is a copy (a test keeps them
- *   equal).
+ *   equal);
+ * - `capicua-pick.svg`: the seal of a *Capicúa Pick* (a game or video an admin chose): a brass
+ *   rosette with red ribbons around the icon's "ú" tile on the felt.
  */
 import iconSvg from "./capicua-icon.svg?raw";
 import logoSvg from "./capicua-logo.svg?raw";
+import pickSvg from "./capicua-pick.svg?raw";
 
 export const BRAND = {
   name: "Capicúa",
@@ -50,3 +53,24 @@ export function iconMarkup(size?: number): string {
 /** A URL an `<img>` can show, for SVG markup. */
 export const svgUrl = (markup: string) =>
   `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+
+/** The Capicúa Pick seal, for an `<img>`. */
+export const PICK_SEAL_URL = svgUrl(pickSvg);
+
+/**
+ * The logo's drawing, to put inside another SVG (the backs of the table's tiles): no `<svg>`,
+ * title or metadata, its ids prefixed with `prefix` so they cannot clash with the host's, and
+ * moved so the tiles' box (`LOGO_BOX`) is centred on the origin.
+ */
+export function logoInlineMarkup(prefix: string): string {
+  const inner = logoSvg
+    .replace(/<metadata>[\s\S]*?<\/metadata>/, "")
+    .replace(/^[\s\S]*?<svg[^>]*>/, "")
+    .replace(/<\/svg>\s*$/, "")
+    .replace(/<title>[\s\S]*?<\/title>/, "")
+    .replace(/\bid="([^"]+)"/g, `id="${prefix}$1"`)
+    .replace(/url\(#([^)]+)\)/g, `url(#${prefix}$1)`)
+    .replace(/href="#([^"]+)"/g, `href="#${prefix}$1"`);
+  const { x, y, w, h } = LOGO_BOX;
+  return `<g transform="translate(${-(x + w / 2)} ${-(y + h / 2)})">${inner}</g>`;
+}

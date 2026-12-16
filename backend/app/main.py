@@ -11,6 +11,7 @@ from app.api import (
     explore,
     games,
     notifications,
+    picks,
     reviews,
     shares,
     users,
@@ -64,6 +65,7 @@ api.include_router(videos.router)
 api.include_router(explore.router)
 api.include_router(reviews.router)
 api.include_router(notifications.router)
+api.include_router(picks.router)
 
 
 @api.get("/health", tags=["meta"])

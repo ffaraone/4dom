@@ -19,6 +19,8 @@ Levels are ordered: ``owner`` includes ``edit``, which includes ``view``.
 - Ratings: only public items are rated, never by their authors (the game's owner and
   editors, for the game and for its videos). The ratings of a private item are seen only by
   its authors and admins.
+- Capicúa Picks: an admin picks a public game or video (their own too); any admin takes a
+  pick back. A pick is shown only while its item is public.
 - A blocked user's content is not available: the games they own, and those games' videos,
   are hidden from everyone but admins, whatever their audience or shares. Games they only
   edit stay where they are. Unblocking brings everything back.
@@ -158,6 +160,44 @@ async def check_may_rate_video(db: AsyncSession, user: User, video: Video) -> No
     game = await db.get(Game, video.game_id)
     if game is not None and await is_game_author(db, user, game):
         raise _own_content()
+
+
+def _admin_only() -> ApiError:
+    return ApiError(status.HTTP_403_FORBIDDEN, "auth.admin_only", "admin only")
+
+
+def check_may_pick(user: User, item: Game | Video) -> None:
+    """An admin picks a public game or video, their own too."""
+    if not is_admin(user):
+        raise _admin_only()
+    if item.audience != Audience.public:
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "picks.not_public", "only published content can be picked"
+        )
+
+
+def check_may_unpick(user: User) -> None:
+    if not is_admin(user):
+        raise _admin_only()
+
+
+def shows_pick(item: Game | Video) -> bool:
+    """The seal is shown while the item is public."""
+    return item.picked_at is not None and item.audience == Audience.public
+
+
+def pick_fields(user: User, item: Game | Video) -> dict:
+    """What a game or video's output says about its pick, as ``user`` sees it: the seal
+    (``pick``) while it is public; the date for that, and for admins always (to take back
+    the pick of an item that is no longer public); what an admin may do."""
+    admin = is_admin(user)
+    public = item.audience == Audience.public
+    return {
+        "pick": shows_pick(item),
+        "picked_at": item.picked_at if public or admin else None,
+        "can_pick": admin and public and item.picked_at is None,
+        "can_unpick": admin and item.picked_at is not None,
+    }
 
 
 def public_games() -> Select:

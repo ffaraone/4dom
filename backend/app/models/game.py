@@ -44,6 +44,13 @@ class Game(Base):
     )
     # the first time it was published; kept when it is unpublished and published again
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # a Capicúa Pick: chosen by an admin (specs/access-policy.md); shown while it is public
+    picked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    picked_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     # the game this one is a copy of (F8.17); None when that game is gone
     copied_from_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("games.id", ondelete="SET NULL"), nullable=True

@@ -103,6 +103,12 @@ class VideoOut(BaseModel):
     published_at: datetime | None = None
     has_poster: bool = False
     poster_url: str | None = None
+    # a Capicúa Pick (specs/access-policy.md): ``pick`` shows the seal (public items only);
+    # admins pick public content they do not author, and take picks back
+    pick: bool = False
+    picked_at: datetime | None = None
+    can_pick: bool = False
+    can_unpick: bool = False
     # who saved it (its file counts in their quota); its authors are its game's
     owner: UserCard | None = None
     # its game, when the caller may open it (a public video of a private game: None)
