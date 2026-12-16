@@ -92,7 +92,7 @@ function stateErrorText(game: Game): string | null {
   );
 }
 
-type LayoutFlag = "show_labels" | "show_numbers" | "show_players" | "auto_turns";
+type LayoutFlag = "show_labels" | "show_numbers" | "show_players";
 
 /** A yes/no setting of the Display tab, saved with the game's layout. */
 function LayoutCheckbox({
@@ -1029,13 +1029,6 @@ export function GamePage() {
                 field="show_players"
                 label={t("game.display.showPlayers")}
                 fallback={false}
-                onChange={setLayout}
-              />
-              <LayoutCheckbox
-                layout={layout}
-                field="auto_turns"
-                label={t("game.display.autoTurns")}
-                fallback={true}
                 onChange={setLayout}
               />
               <p className="text-xs text-tertiary">

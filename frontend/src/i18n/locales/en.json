@@ -184,7 +184,6 @@
       "revealHelp": "Not saved. While the hands are revealed, the exports show them too.",
       "showLabels": "Show player names",
       "showNumbers": "Number the tiles in order of play",
-      "autoTurns": "Bend the line automatically at the edge (counter-clockwise)",
       "bendHelp": "In the <b>play</b> tab, click a tile on the table to force a bend before it; click again to forbid a bend; a third click restores the automatic behaviour.",
       "bends": "Forced: {{forced}} · forbidden: {{forbidden}}.",
       "none": "none",

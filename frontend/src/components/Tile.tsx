@@ -49,8 +49,6 @@ export interface TileProps {
   /** move number badge, centred on a corner; kept upright regardless of the tile rotation */
   badge?: string;
   badgeColor?: string;
-  /** who played the tile (a short tag), on the opposite corner; kept upright */
-  tag?: string;
   /** visual emphasis for the current selection / last move */
   highlight?: "selected" | "last" | "playable" | "dim";
   onClick?: () => void;
@@ -173,7 +171,6 @@ export const DominoTile = memo(function DominoTile({
   angle = 0,
   badge,
   badgeColor = "#2b4c7e",
-  tag,
   highlight,
   onClick,
   title,
@@ -256,34 +253,6 @@ export const DominoTile = memo(function DominoTile({
             fill="#fff"
           >
             {badge}
-          </text>
-        </g>
-      )}
-      {tag && (
-        <g
-          transform={`translate(${w / 2} ${h / 2}) rotate(${-angle})`}
-          pointerEvents="none"
-          data-tile-tag=""
-        >
-          <rect
-            x={-unit * (0.11 + 0.08 * [...tag].length)}
-            y={-unit * 0.15}
-            width={unit * (0.22 + 0.16 * [...tag].length)}
-            height={unit * 0.3}
-            rx={unit * 0.15}
-            fill="#fdfaf2"
-            stroke={badgeColor}
-            strokeWidth={unit * 0.04}
-          />
-          <text
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={unit * 0.19}
-            fontFamily="ui-sans-serif, system-ui, Helvetica, Arial"
-            fontWeight={800}
-            fill={badgeColor}
-          >
-            {tag}
           </text>
         </g>
       )}

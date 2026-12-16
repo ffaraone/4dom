@@ -184,7 +184,6 @@
       "revealHelp": "No se guarda. Mientras las manos estén a la vista, las exportaciones también las muestran.",
       "showLabels": "Mostrar los nombres de los jugadores",
       "showNumbers": "Numerar las fichas en orden de juego",
-      "autoTurns": "Doblar la línea automáticamente en el borde (en sentido antihorario)",
       "bendHelp": "En la pestaña <b>juego</b>, haz clic en una ficha de la mesa para forzar un giro antes de ella; un segundo clic prohíbe el giro; un tercero vuelve al comportamiento automático.",
       "bends": "Forzados: {{forced}} · prohibidos: {{forbidden}}.",
       "none": "ninguno",

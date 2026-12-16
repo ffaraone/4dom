@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
 import { SEAT_KEYS, pairOf, sameTile, tileKey } from "../api/types";
 import { FLIGHT_EASING, flightTurn } from "../domino/flight";
-import { labelName, labelUnits, tableGeometry } from "../domino/geometry";
-import { CALLOUT, cachedLayoutLine, placeCallouts } from "../domino/layout";
+import { HAND_EDGE, LABEL_HALF, labelName, labelUnits, tableGeometry } from "../domino/geometry";
+import { CALLOUT, type Callout, cachedLayoutLine, placeCallouts } from "../domino/layout";
 import { sortHand } from "../domino/timeline";
 import { ALL_VISIBLE, type Visibility } from "../domino/visibility";
 import { DominoTile, Mark, type MarkStyle, TileBack, TileDefs } from "./Tile";
@@ -234,12 +234,7 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
   const hands = state?.hands ?? game.hands;
   const names = [0, 1, 2, 3].map((seat) => game.players[seat] || seatShort(seat));
   const tags = playerTags(names, [0, 1, 2, 3].map(seatShort));
-  const { W, H, ox, oy, tw, th, rim, handTransform, labelPos } = tableGeometry(
-    layout,
-    hands,
-    unit,
-    names,
-  );
+  const { W, H, ox, oy, tw, th, rim, handTransform, labelPos } = tableGeometry(layout, unit);
   const current = state?.current_seat ?? null;
   const legal = state?.legal_moves ?? [];
   const lastIndex = line.tiles.length ? line.tiles[line.tiles.length - 1].index : -1;
@@ -260,11 +255,68 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
         : [],
     [line, placed, showThinking],
   );
+  const seatByIndex = new Map((placed ?? []).map((p) => [p.index, p.seat]));
+  // who played each tile: on the other side of the tile from its thinking mark
+  const playerCallouts = useMemo(
+    () =>
+      showPlayers
+        ? placeCallouts(
+            line,
+            (placed ?? []).map((p) => p.index),
+            { opposite: callouts, inward: true },
+          )
+        : [],
+    [line, placed, showPlayers, callouts],
+  );
 
-  /** width of the highlight behind a seat's label, from the length of its first line */
+  /** a callout's leader and bubble, for a tile that is not in flight or hidden */
+  function callout(c: Callout, mark: MarkStyle | undefined, kind: string) {
+    // a tile in flight gets its marks when it lands
+    if (!mark || replay?.flying?.index === c.index || replay?.hidden === c.index) return null;
+    const x = ox + c.x * unit;
+    const y = oy + c.y * unit;
+    const ax = ox + c.ax * unit;
+    const ay = oy + c.ay * unit;
+    return (
+      <g key={`${kind}-${c.index}`} pointerEvents="none" data-callout={kind}>
+        <line
+          x1={ax}
+          y1={ay}
+          x2={x}
+          y2={y}
+          stroke="#1b1b1b"
+          strokeWidth={unit * 0.09}
+          strokeLinecap="round"
+        />
+        <line
+          x1={ax}
+          y1={ay}
+          x2={x}
+          y2={y}
+          stroke={mark.fill}
+          strokeWidth={unit * 0.04}
+          strokeLinecap="round"
+        />
+        <Mark {...mark} unit={unit} r={CALLOUT.r} cx={x} cy={y} />
+      </g>
+    );
+  }
+
+  const thinkingBubbles = callouts.map((c) =>
+    callout(c, thinkingMark(thinkingByIndex.get(c.index)), "thinking"),
+  );
+  const playerBubbles = playerCallouts.map((c) => {
+    const seat = seatByIndex.get(c.index);
+    const mark =
+      seat === undefined
+        ? undefined
+        : { text: tags[seat], fill: PAIR_COLORS[pairOf(seat)], color: "#fff" };
+    return callout(c, mark, "player");
+  });
+
+  /** width of the highlight behind a seat's label */
   function labelWidth(seat: number, status: string): number {
-    const sideSeat = seat === 1 || seat === 3;
-    const extra = !sideSeat && status ? (status.length + 5) * 0.22 : 0;
+    const extra = status ? (status.length + 5) * 0.22 : 0;
     return (labelUnits(names[seat]) + extra) * unit;
   }
 
@@ -370,7 +422,6 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
             right={t.right}
             badge={showNumbers ? String(t.index + 1) : undefined}
             badgeColor={PAIR_COLORS[pairOf(t.seat)]}
-            tag={showPlayers ? tags[t.seat] : undefined}
             highlight={interactive && t.index === lastIndex ? "last" : undefined}
             onClick={
               interactive && onToggleTurn && !t.isFirst ? () => onToggleTurn(t.index) : undefined
@@ -397,39 +448,9 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
         );
       })}
 
-      {/* thinking-time callouts, outside the tiles */}
-      {callouts.map((c) => {
-        const mark = thinkingMark(thinkingByIndex.get(c.index));
-        // a tile in flight gets its mark when it lands
-        if (!mark || replay?.flying?.index === c.index || replay?.hidden === c.index) return null;
-        const x = ox + c.x * unit;
-        const y = oy + c.y * unit;
-        const ax = ox + c.ax * unit;
-        const ay = oy + c.ay * unit;
-        return (
-          <g key={c.index} pointerEvents="none">
-            <line
-              x1={ax}
-              y1={ay}
-              x2={x}
-              y2={y}
-              stroke="#1b1b1b"
-              strokeWidth={unit * 0.09}
-              strokeLinecap="round"
-            />
-            <line
-              x1={ax}
-              y1={ay}
-              x2={x}
-              y2={y}
-              stroke={mark.fill}
-              strokeWidth={unit * 0.04}
-              strokeLinecap="round"
-            />
-            <Mark {...mark} unit={unit} r={CALLOUT.r} cx={x} cy={y} />
-          </g>
-        );
-      })}
+      {/* thinking-time callouts, outside the tiles; who played each tile, on the other side */}
+      {thinkingBubbles}
+      {playerBubbles}
 
       {/* open ends */}
       {interactive &&
@@ -475,7 +496,6 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
         const isCurrent = current === seat;
         const lp = labelPos(seat);
         const passCount = passes.filter((p) => p.seat === seat).length;
-        const sideSeat = seat === 1 || seat === 3;
         const status = [
           state?.first_seat === seat ? tx("table.opens") : null,
           passCount ? tx("table.passed", { count: passCount }) : null,
@@ -526,10 +546,10 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                     className="replay-thinking"
                     data-replay-thinking=""
                     x={-labelWidth(seat, status) / 2}
-                    y={-unit * 0.38}
+                    y={-unit * LABEL_HALF}
                     width={labelWidth(seat, status)}
-                    height={unit * 0.76}
-                    rx={unit * 0.38}
+                    height={unit * 2 * LABEL_HALF}
+                    rx={unit * LABEL_HALF}
                     fill="#f3b53f"
                     fillOpacity={0.3}
                     stroke="#f3b53f"
@@ -556,24 +576,12 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
                     {"● "}
                   </tspan>
                   {labelName(names[seat])}
-                  {!sideSeat && status && (
+                  {status && (
                     <tspan fill={theme.text} opacity={0.65} fontWeight={400}>
                       {`  ·  ${status}`}
                     </tspan>
                   )}
                 </text>
-                {sideSeat && status && (
-                  <text
-                    y={unit * 0.48}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontSize={unit * 0.3}
-                    fill={theme.text}
-                    opacity={0.65}
-                  >
-                    {status}
-                  </text>
-                )}
               </g>
             )}
             {replay?.pass?.seat === seat && (
@@ -589,7 +597,10 @@ export const DominoTable = forwardRef<SVGSVGElement, TableProps>(function Domino
 
       {/* legend for the thinking marks: the letters are the same in every language */}
       {anyThinking && (
-        <g transform={`translate(${ox - tw / 2 + unit * 0.5} ${oy + th / 2 + rim + unit * 0.35})`}>
+        // under south's hand: south's label is between the rim and the hand
+        <g
+          transform={`translate(${ox - tw / 2 + unit * 0.5} ${oy + th / 2 + rim + unit * (HAND_EDGE + 0.25)})`}
+        >
           <text fontSize={unit * 0.28} fill={theme.text} opacity={0.75} dominantBaseline="central">
             <tspan fontWeight={600}>{tx("table.thinkingTime")} </tspan>
           </text>

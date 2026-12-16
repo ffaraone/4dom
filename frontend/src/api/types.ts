@@ -262,6 +262,7 @@ export interface LayoutSettings {
   forced_turns?: number[];
   /** indexes of placed tiles that must NOT turn even if the automatic rule would */
   no_turns?: number[];
+  /** no longer used: the line always bends by itself at the edge (dropped by `displayLayout`) */
   auto_turns?: boolean;
   /** move numbers on the tiles (default on) */
   show_numbers?: boolean;

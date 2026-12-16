@@ -11,7 +11,7 @@ import type { TFunction } from "i18next";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Game, GameState, LayoutSettings, Orientation } from "../../api/types";
-import { SEAT_KEYS, pairOf } from "../../api/types";
+import { pairOf } from "../../api/types";
 import {
   DominoTable,
   PAIR_COLORS,
@@ -173,18 +173,14 @@ export function createCompositor(a: CompositorArgs): Compositor {
   const n = game.moves.length;
 
   // the table at the size it is drawn at: one unit = this many canvas pixels
-  // the names the table draws (DominoTable): they size the picture
-  const names = [0, 1, 2, 3].map(
-    (seat) => game.players[seat] || t(`seatsShort.${SEAT_KEYS[seat]}`),
-  );
-  const geo1 = tableGeometry(layout, game.hands, 1, names);
+  const geo1 = tableGeometry(layout, 1);
   const {
     table: tableRect,
     strip,
     brand: brandSpot,
   } = frameLayout(options.orientation, geo1.W / geo1.H);
   const unit = tableRect.w / geo1.W;
-  const geo = tableGeometry(layout, game.hands, unit, names);
+  const geo = tableGeometry(layout, unit);
 
   const bases = new Map<string, ImageBitmap>();
   const tiles = new Map<number, ImageBitmap>();

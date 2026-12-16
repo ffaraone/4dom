@@ -127,11 +127,11 @@ describe("DominoTable replay overlay", () => {
         createElement(DominoTable, { game: placedGame, state, layout: {}, replay }),
       );
     // who played it: off by default, south's initial when asked for
-    expect(draw()).not.toContain("data-tile-tag");
+    expect(draw()).not.toContain('data-callout="player"');
     const tagged = renderToStaticMarkup(
       createElement(DominoTable, { game: placedGame, state, layout: { show_players: true } }),
     );
-    expect(tagged).toMatch(/data-tile-tag="">.*>A<\/text>/);
+    expect(tagged).toMatch(/data-callout="player".*>A<\/text>/);
     expect(draw()).toContain("<title>1. ");
     expect(draw()).toContain(">L</text>");
     const svg = draw({ hidden: 0 });
