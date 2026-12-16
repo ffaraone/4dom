@@ -18,6 +18,7 @@ from app.core.access import (
     grants,
     is_admin,
     may_moderate,
+    pick_fields,
     share_access,
     too_little,
 )
@@ -111,6 +112,8 @@ async def to_out(db: AsyncSession, game: Game, access: Access, user: User) -> Ga
     out.can_unpublish = game.audience == Audience.public and may_moderate(user, access)
     authors, ratings = await credits(db, [game], user)
     out.authors = authors[game.id]
+    for key, value in pick_fields(user, game).items():
+        setattr(out, key, value)
     out.owner = next((a for a in out.authors if a.id == game.owner_id), None)
     out.rating = ratings[game.id]
     out.copied_from = await _copied_from(db, user, game)
@@ -197,6 +200,8 @@ async def summaries(
         summary.can_delete = may_moderate(user, access)
         summary.can_unpublish = g.audience == Audience.public and may_moderate(user, access)
         summary.authors = authors[g.id]
+        for key, value in pick_fields(user, g).items():
+            setattr(summary, key, value)
         summary.owner = next((a for a in summary.authors if a.id == g.owner_id), None)
         summary.rating = ratings[g.id]
         summary.shared_count = counts.get(g.id, 0)

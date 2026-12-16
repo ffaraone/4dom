@@ -6,6 +6,7 @@ import { tileKey } from "../api/types";
 import "../i18n";
 import { preset } from "../domino/visibility";
 import { DominoTable, playerTags } from "./Table";
+import { readable } from "./Tile";
 
 // a full deal: seat s holds the 7 tiles from index 7s
 const ALL: Tile[] = [];
@@ -164,5 +165,20 @@ describe("player tags", () => {
     expect(playerTags(["Mar", "Mia", "Ana", "Pablo"], seats)).toEqual(["MA", "MI", "AN", "PA"]);
     expect(playerTags(["Ana", "Andrés", "Marta", "Pablo"], seats)).toEqual(seats);
     expect(playerTags(["Ana", "Ana", "", "Pablo"], seats)).toEqual(seats);
+  });
+});
+
+describe("tile backs", () => {
+  it("carry the whole logo, drawn once and used by every back", () => {
+    const svg = render(preset("seat", 0));
+    expect(svg.match(/id="tile-back-logo"/g)).toHaveLength(1);
+    expect(svg.match(/href="#tile-back-logo"/g)).toHaveLength(21);
+    // the logo's own ids are prefixed, so they cannot clash with the table's
+    expect(svg).toContain('id="tile-back-logo-pipR"');
+    expect(svg).not.toContain('id="pipR"');
+  });
+
+  it("never show the logo upside down", () => {
+    expect([0, 90, 180, 270, -90, 360, 135].map(readable)).toEqual([0, 0, 180, 180, 180, 0, 180]);
   });
 });

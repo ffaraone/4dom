@@ -8,6 +8,7 @@
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 import type { Language } from "../api/types";
+import { BRAND } from "../brand/brand";
 import en from "./locales/en.json";
 import esES from "./locales/es-ES.json";
 
@@ -88,7 +89,8 @@ void i18next.use(initReactI18next).init({
   fallbackLng: DEFAULT_LANGUAGE,
   supportedLngs: [...SUPPORTED_LANGUAGES],
   load: "currentOnly",
-  interpolation: { escapeValue: false }, // React escapes
+  // React escapes; every string may name the platform as {{brand}}
+  interpolation: { escapeValue: false, defaultVariables: { brand: BRAND.name } },
   returnNull: false,
 });
 if (globalThis.document) document.documentElement.lang = i18next.language;

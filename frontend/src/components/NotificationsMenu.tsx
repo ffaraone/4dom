@@ -12,6 +12,7 @@ import {
   Popover as AriaPopover,
 } from "react-aria-components";
 import { Link } from "react-router-dom";
+import { PickSeal } from "./PickSeal";
 import { cx } from "@/utils/cx";
 import { api } from "../api/client";
 import type { AppNotification, NotificationList } from "../api/types";
@@ -24,20 +25,30 @@ function Item({ note }: { note: AppNotification }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const accepted = note.kind === "video_accepted";
+  const picked = note.kind === "game_picked" || note.kind === "video_picked";
   const Icon = accepted ? CircleCheck : CircleX;
+  const link = note.video_id
+    ? `/videos/${note.video_id}`
+    : note.data.game_id
+      ? `/games/${note.data.game_id}`
+      : null;
   const text = t(`notifications.${note.kind}`, {
     title: note.data.title ?? "",
     reason: note.data.reason ?? "",
   });
   const body = (
     <span className="flex gap-3">
-      <Icon
-        className={cx(
-          "mt-0.5 size-5 shrink-0",
-          accepted ? "text-fg-success-primary" : "text-fg-error-primary",
-        )}
-        aria-hidden
-      />
+      {picked ? (
+        <PickSeal size="sm" className="-mt-0.5" decorative />
+      ) : (
+        <Icon
+          className={cx(
+            "mt-0.5 size-5 shrink-0",
+            accepted ? "text-fg-success-primary" : "text-fg-error-primary",
+          )}
+          aria-hidden
+        />
+      )}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span
           className={cx("text-sm", note.read_at ? "text-secondary" : "font-semibold text-primary")}
@@ -50,8 +61,8 @@ function Item({ note }: { note: AppNotification }) {
   );
   return (
     <li className="border-b border-secondary last:border-0">
-      {note.video_id ? (
-        <Link to={`/videos/${note.video_id}`} className="block px-4 py-3 hover:bg-primary_hover">
+      {link ? (
+        <Link to={link} className="block px-4 py-3 hover:bg-primary_hover">
           {body}
         </Link>
       ) : (

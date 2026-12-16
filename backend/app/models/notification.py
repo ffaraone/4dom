@@ -12,6 +12,8 @@ from app.db.base import Base
 class NotificationKind(enum.StrEnum):
     video_accepted = "video_accepted"  # an admin published the video
     video_rejected = "video_rejected"  # an admin did not; ``data["reason"]`` says why
+    game_picked = "game_picked"  # an admin made the game a Capicúa Pick; ``data["game_id"]``
+    video_picked = "video_picked"  # the same for a video
 
 
 class Notification(Base):

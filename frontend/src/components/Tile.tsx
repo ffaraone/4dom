@@ -3,6 +3,7 @@
  * the tile spans [-unit, unit] horizontally and [-unit/2, unit/2] vertically.
  */
 import { memo } from "react";
+import { LOGO_BOX, logoInlineMarkup } from "../brand/brand";
 
 const PIP_LAYOUT: Record<number, [number, number][]> = {
   0: [],
@@ -94,6 +95,8 @@ export function TileDefs({ unit }: { unit: number }) {
           <feMergeNode in="SourceGraphic" />
         </feMerge>
       </filter>
+      {/* the logo on the tiles' backs (TileBack): drawn once, used by every back */}
+      <g id="tile-back-logo" dangerouslySetInnerHTML={{ __html: BACK_LOGO }} />
     </defs>
   );
 }
@@ -260,43 +263,18 @@ export const DominoTile = memo(function DominoTile({
   );
 });
 
-/** The "u" of the Capicúa logo (brand/capicua-icon.svg), centred near (0, -31.5). */
-const LOGO_U =
-  "M-5.28 -11.34C1.16 -11.34 5.1 -14.92 7.25 -20.5L7.42 -11.84H19.16V-51.84H6.67V-29.01C6.67 -24.36 3.92 -21.61 -0.16 -21.61C-4.24 -21.61 -6.67 -24.29 -6.67 -28.8V-51.84H-19.16V-26.36C-19.16 -17.31 -13.69 -11.34 -5.28 -11.34Z";
+/** The Capicúa logo, once per <svg> (in `TileDefs`), for the backs of the tiles. */
+const BACK_LOGO = logoInlineMarkup("tile-back-logo-");
+/** the logo's width in its own units (`LOGO_BOX`), to scale it to a tile */
+const BACK_LOGO_WIDTH = LOGO_BOX.w;
 
 /**
- * The Capicúa mark on the back of a tile: the "u" with its accent, a little red domino.
- * Drawn along the long axis, facing the player who holds the tile.
+ * The turn that keeps the logo readable on a tile at `angle`: none, or half a turn when the
+ * tile would show it upside down (it then reads left to right, or top to bottom).
  */
-function BackLogo({ unit }: { unit: number }) {
-  // the mark spans about 38 × 68 logo units (the accent included), centred on (0, -45)
-  const k = (unit * 1.15) / 68;
-  return (
-    <g transform={`rotate(90) scale(${k}) translate(0 45)`} pointerEvents="none">
-      <path d={LOGO_U} fill="#e9dcb8" fillOpacity={0.9} />
-      <g transform="translate(6 -69.3) rotate(28)">
-        <rect
-          x={-5.5}
-          y={-10}
-          width={11}
-          height={20}
-          rx={3}
-          fill="#d23a3a"
-          stroke="#0e141b"
-          strokeWidth={2}
-        />
-        <line
-          x1={-2.5}
-          y1={0}
-          x2={2.5}
-          y2={0}
-          stroke="#fff8ec"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-        />
-      </g>
-    </g>
-  );
+export function readable(angle: number): number {
+  const a = ((angle % 360) + 360) % 360;
+  return a > 90 && a <= 270 ? 180 : 0;
 }
 
 export interface TileBackProps {
@@ -340,7 +318,12 @@ export const TileBack = memo(function TileBack({ unit, cx = 0, cy = 0, angle = 0
         stroke="#0e141b"
         strokeWidth={unit * 0.035}
       />
-      <BackLogo unit={unit} />
+      {/* the whole logo along the tile, centred, never upside down on the screen */}
+      <use
+        href="#tile-back-logo"
+        transform={`rotate(${readable(angle)}) scale(${(w * 0.9) / BACK_LOGO_WIDTH})`}
+        pointerEvents="none"
+      />
     </g>
   );
 });

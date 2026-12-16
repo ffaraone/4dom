@@ -613,6 +613,9 @@
       "invalid_video": "A video in the game file is damaged ({{file}}).",
       "too_large": "{{file}} in the game file is larger than {{max_mb}} MB.",
       "not_enabled": "Import and export are not enabled for your account. Ask an administrator to turn them on."
+    },
+    "picks": {
+      "not_public": "Only published games and videos can be a {{brand}} Pick."
     }
   },
   "share": {
@@ -781,6 +784,24 @@
     "unread_one": "{{count}} unread notification",
     "unread_other": "{{count}} unread notifications",
     "video_accepted": "“{{title}}” is now published.",
-    "video_rejected": "“{{title}}” was not published: {{reason}}"
+    "video_rejected": "“{{title}}” was not published: {{reason}}",
+    "game_picked": "“{{title}}” is now a {{brand}} Pick!",
+    "video_picked": "Your video “{{title}}” is now a {{brand}} Pick!"
+  },
+  "picks": {
+    "label": "{{brand}} Pick",
+    "title": "{{brand}} Picks",
+    "subtitle": {
+      "games": "Games our team chose, best rated first.",
+      "videos": "Videos our team chose, best rated first."
+    },
+    "seeAll": "See all picks",
+    "only": "Picks only",
+    "add": "Add to picks",
+    "remove": "Remove from picks",
+    "empty": {
+      "games": "No games have been picked yet.",
+      "videos": "No videos have been picked yet."
+    }
   }
 }

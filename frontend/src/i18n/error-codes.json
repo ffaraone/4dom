@@ -40,6 +40,7 @@
     "games.owner_only",
     "games.read_only",
     "games.stale",
+    "picks.not_public",
     "ratings.not_public",
     "ratings.own_content",
     "reviews.not_pending",

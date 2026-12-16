@@ -225,6 +225,9 @@ export const api = {
       }>,
     ) => request<Game>(`/games/${id}`, { method: "PATCH", body: json(data) }),
     remove: (id: string) => request<void>(`/games/${id}`, { method: "DELETE" }),
+    /** Make a public game a Capicúa Pick (admins), or take the pick back. */
+    pick: (id: string, on: boolean) =>
+      request<Game>(`/games/${id}/pick`, { method: on ? "PUT" : "DELETE" }),
     /** A private copy of a published game, or of one you may edit (F8.17). */
     copy: (id: string) => request<Game>(`/games/${id}/copy`, { method: "POST" }),
     /** The game as a ZIP file (manifest, game data, videos), to download; the owner only. */
@@ -289,13 +292,28 @@ export const api = {
   /** Published games and videos, newest first (F8.9); `owner` narrows to one user's. */
   explore: {
     /** `owner` also finds the games they co-author */
-    games: (q = "", owner?: string, limit = 24, offset = 0, sort: ExploreSort = "newest") =>
+    /** `picked`: Capicúa Picks only */
+    games: (
+      q = "",
+      owner?: string,
+      limit = 24,
+      offset = 0,
+      sort: ExploreSort = "newest",
+      picked = false,
+    ) =>
       request<GameSummary[]>(
-        `/explore/games?${query({ q: q || undefined, owner, sort, limit, offset })}`,
+        `/explore/games?${query({ q: q || undefined, owner, sort, limit, offset, picked: picked || undefined })}`,
       ),
-    videos: (q = "", owner?: string, limit = 24, offset = 0, sort: ExploreSort = "newest") =>
+    videos: (
+      q = "",
+      owner?: string,
+      limit = 24,
+      offset = 0,
+      sort: ExploreSort = "newest",
+      picked = false,
+    ) =>
       request<Video[]>(
-        `/explore/videos?${query({ q: q || undefined, owner, sort, limit, offset })}`,
+        `/explore/videos?${query({ q: q || undefined, owner, sort, limit, offset, picked: picked || undefined })}`,
       ),
   },
   users: {
@@ -337,6 +355,9 @@ export const api = {
       stars === null
         ? request<Video>(`/videos/${id}/rating`, { method: "DELETE" })
         : request<Video>(`/videos/${id}/rating`, { method: "PUT", body: json({ stars }) }),
+    /** Make a public video a Capicúa Pick (admins), or take the pick back. */
+    pick: (id: string, on: boolean) =>
+      request<Video>(`/videos/${id}/pick`, { method: on ? "PUT" : "DELETE" }),
     /** a still of the video for cards (JPEG) */
     uploadPoster: (id: string, poster: Blob) =>
       request<Video>(`/videos/${id}/poster`, {

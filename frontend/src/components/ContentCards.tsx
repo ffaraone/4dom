@@ -4,9 +4,11 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/base/badges/badges";
+import { cx } from "@/utils/cx";
 import type { GameSummary, Video } from "../api/types";
 import { resultText } from "../domino/describe";
 import { useFormat } from "../i18n/format";
+import { PickSeal } from "./PickSeal";
 import { RatingLine } from "./StarRating";
 import { UserAvatar } from "./UserAvatar";
 import { formatLength } from "./VideoExportDialog";
@@ -57,9 +59,15 @@ export function GameCard({ game }: { game: GameSummary }) {
   return (
     <Link
       to={`/games/${game.id}`}
-      className="card flex h-full flex-col gap-2 p-4 outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2"
+      className="card relative flex h-full flex-col gap-2 p-4 outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2"
     >
-      <span className="truncate text-md font-semibold text-primary">{game.title}</span>
+      {/* the rosette's centre (45% down the picture: the ribbons hang below) on the corner */}
+      {game.pick && (
+        <PickSeal className="pointer-events-none absolute top-0 right-0 z-10 translate-x-1/2 -translate-y-[45%]" />
+      )}
+      <span className={cx("truncate text-md font-semibold text-primary", game.pick && "pr-3")}>
+        {game.title}
+      </span>
       <span className="truncate text-sm text-secondary">{game.players.join(" · ")}</span>
       <span className="line-clamp-2 text-sm text-tertiary">{state}</span>
       {game.excerpt && <span className="line-clamp-3 text-sm text-secondary">{game.excerpt}</span>}
@@ -85,6 +93,7 @@ export function VideoCard({ video }: { video: Video }) {
         ) : (
           <KindIcon className="size-8 text-brand-secondary" aria-hidden />
         )}
+        {video.pick && <PickSeal className="absolute top-2 left-2" />}
         <span className="absolute right-2 bottom-2 rounded bg-overlay/80 px-1.5 py-0.5 text-xs font-medium text-white">
           {formatLength(video.duration)}
         </span>
@@ -106,6 +115,6 @@ export function VideoCard({ video }: { video: Video }) {
 }
 
 /** A responsive grid of cards. */
-export function CardGrid({ children }: { children: ReactNode }) {
-  return <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>;
+export function CardGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return <ul className={cx("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", className)}>{children}</ul>;
 }

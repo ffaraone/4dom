@@ -43,11 +43,14 @@ async def _listed(
     q: str,
     owner: uuid.UUID | None,
     sort: Sort,
+    picked: bool,
 ) -> Select:
     for word in fold(q).split():
         query = query.where(model.title_search.contains(word, autoescape=True))
     if owner is not None:
         query = query.where(authored_by(owner) if model is Game else videos_authored_by(owner))
+    if picked:
+        query = query.where(model.picked_at.is_not(None))
     order = []
     if sort == "rating":
         (agg, on), order = await best_rated(db, model)
@@ -62,11 +65,13 @@ async def explore_games(
     q: Q = "",
     owner: uuid.UUID | None = None,
     sort: Sort = "newest",
+    picked: bool = False,
     limit: Limit = 24,
     offset: Offset = 0,
 ) -> list[GameSummary]:
-    """``owner``: the games they own or edit (their authors); ``sort=rating``: best rated first."""
-    query = await _listed(db, public_games(), Game, q, owner, sort)
+    """``owner``: the games they own or edit (their authors); ``sort=rating``: best rated
+    first; ``picked``: Capicúa Picks only (Explore shows the best rated ones on top)."""
+    query = await _listed(db, public_games(), Game, q, owner, sort, picked)
     query = query.limit(limit).offset(offset)
     rows = []
     for game in (await db.execute(query)).scalars():
@@ -81,10 +86,11 @@ async def explore_videos(
     q: Q = "",
     owner: uuid.UUID | None = None,
     sort: Sort = "newest",
+    picked: bool = False,
     limit: Limit = 24,
     offset: Offset = 0,
 ) -> list[VideoOut]:
-    query = await _listed(db, public_videos(), Video, q, owner, sort)
+    query = await _listed(db, public_videos(), Video, q, owner, sort, picked)
     query = query.limit(limit).offset(offset)
     out = []
     for video in (await db.execute(query)).scalars():

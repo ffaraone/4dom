@@ -154,6 +154,12 @@ class GameSummary(BaseModel):
     shared_count: int = 0
     audience: Audience = Audience.private
     published_at: datetime | None = None
+    # a Capicúa Pick (specs/access-policy.md): ``pick`` shows the seal (public items only);
+    # admins pick public content they do not author, and take picks back
+    pick: bool = False
+    picked_at: datetime | None = None
+    can_pick: bool = False
+    can_unpick: bool = False
     # how the hand stands (engine status and result); only on Explore and profiles
     status: Literal["setup", "playing", "finished"] | None = None
     result: dict[str, Any] | None = None
@@ -194,6 +200,12 @@ class GameOut(BaseModel):
     shared_count: int = 0
     audience: Audience = Audience.private
     published_at: datetime | None = None
+    # a Capicúa Pick (specs/access-policy.md): ``pick`` shows the seal (public items only);
+    # admins pick public content they do not author, and take picks back
+    pick: bool = False
+    picked_at: datetime | None = None
+    can_pick: bool = False
+    can_unpick: bool = False
     # the game this one was copied from (F8.17), when the caller may still open it
     copied_from: GameRef | None = None
     state: dict[str, Any] | None = None

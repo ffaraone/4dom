@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
+  Award,
   Check,
   Eye,
   FileArchive,
@@ -43,6 +44,7 @@ import { ReplayPanel } from "../components/ReplayPanel";
 import { ResultSummary } from "../components/ResultSummary";
 import { ShareDialog } from "../components/ShareDialog";
 import { PublicBadge } from "../components/ContentCards";
+import { PickBadge } from "../components/PickSeal";
 import { PublishDialog } from "../components/PublishDialog";
 import { GameAbout } from "../components/GameAbout";
 import { PngExportDialog } from "../components/PngExportDialog";
@@ -526,6 +528,17 @@ export function GamePage() {
                 {t("moderation.unpublish")}
               </Button>
             )}
+            {/* admins pick public games they do not author, and take picks back */}
+            {(game.can_pick || game.can_unpick) && (
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={Award}
+                onPress={() => void run(() => api.games.pick(game.id, !game.can_unpick))}
+              >
+                {game.can_unpick ? t("picks.remove") : t("picks.add")}
+              </Button>
+            )}
             {/* the owner (once an admin allowed it) or an admin: the file holds the game and
                 every video of it */}
             {mayImportExport(user) && (isOwner || user?.role === "admin") && (
@@ -601,6 +614,7 @@ export function GamePage() {
               )
             ))}
           {game.audience === "public" && <PublicBadge size="sm" />}
+          {game.pick && <PickBadge />}
           {game.copied_from && (
             <Button color="link-gray" size="sm" href={`/games/${game.copied_from.id}`}>
               {t("game.copiedFrom", { title: game.copied_from.title })}

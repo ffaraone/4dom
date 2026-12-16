@@ -31,6 +31,7 @@ from app.core.access import (
     get_video,
     is_admin,
     may_moderate,
+    pick_fields,
     too_little,
     video_access,
 )
@@ -104,6 +105,8 @@ async def video_out(
     # ratings (F8.27): of a private video, only its authors (the game's owner and editors)
     # and admins see them (F8.30); authors never rate it
     author = access >= Access.edit
+    for key, value in pick_fields(user, video).items():
+        setattr(out, key, value)
     tally = (await tallies(db, Video, [video.id])).get(video.id, Tally())
     summary = tally.summary() if public or author or is_admin(user) else RatingSummary()
     out.rating = ItemRating(

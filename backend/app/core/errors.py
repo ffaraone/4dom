@@ -39,6 +39,7 @@ API_ERROR_CODES = frozenset(
         "archives.not_archive",
         "archives.too_large",
         "archives.unsupported_version",
+        "picks.not_public",
         "ratings.not_public",
         "reviews.not_pending",
         "reviews.reason_required",

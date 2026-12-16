@@ -58,6 +58,7 @@ Every user holds at most one role on a game:
 | **Delete** the game                                                 |  ✓    |   ✗    |   ✗    |   ✓     |
 | Leave the game (remove their own share, F8.5)                       |  —    |   ✓    |   ✓ ²  |   —     |
 | Rate the game or one of its videos (only when public)               |  ✗    |   ✗    |   ✓    |   ✓     |
+| Make the game or one of its videos a **Capicúa Pick** (when public) |  ✗    |   ✗    |   ✗    |   ✓     |
 
 ¹ A viewer may change display settings locally to look at the game, but nothing is saved
 (F8.2). ² Only a viewer with a share; a public game cannot be left. ³ An admin acting on a
@@ -175,6 +176,28 @@ The owner learns the outcome of a review (accepted, or rejected with its reason)
 **in-app notification**; the reason also stays visible on the video until the next
 request. Admins find pending requests in their review list. E-mail notifications will come
 later: keep the notification an event that other channels can be added to, not UI-only state.
+
+## Capicúa Picks
+
+A *Capicúa Pick* is a game or a video an admin chose as worth seeing. It carries the
+platform's seal (`frontend/src/brand/capicua-pick.svg`) wherever it is shown: its cards, its
+page, and Explore.
+
+- **Any admin picks** a **public** game or video (409 `picks.not_public` otherwise),
+  **their own included** (unlike ratings). Users who are not admins: 403 `auth.admin_only`.
+- **Any admin takes a pick back**, whoever picked it and whatever the item's audience.
+- **The seal shows only while the item is public.** Unpublishing (or a video going back to
+  review) keeps the pick but hides it; publishing again shows it again. Admins still see the
+  pick of an item that is not public, to take it back.
+- **The game's owner is told** with an in-app notification when their game, or a video of
+  it, becomes a pick (not when the pick is taken back, nor when they picked it themselves).
+- **Explore** shows, above the list and when no search is typed, the **best rated picks**
+  (the *Best rated* order) of the current tab: the top 4. *See all picks* (or the *Picks
+  only* button) lists every pick, best rated first. Every list marks picks with the seal.
+- A pick belongs to the item: a copy (F8.17) or an imported game is never a pick, and an
+  export does not carry it.
+- The name is the brand's and is not translated: *Capicúa Pick*, *Capicúa Picks* in every
+  language.
 
 ## Blocked users
 
@@ -312,3 +335,13 @@ Done (export and import; no migration):
 - *Export* on the game page and in a game's row menu (*My games*, and *All games* for
   admins); *Import* on the games page; the *Import/export* column on the admin page. All are
   hidden from users without import and export.
+
+Done (Capicúa Picks; migration `0018_picks`):
+
+- `picked_at` and `picked_by` on `Game` and `Video`; `PUT`/`DELETE /games/{id}/pick` and
+  `/videos/{id}/pick` in `api/picks.py`, checked by `core.access.check_may_pick` /
+  `check_may_unpick`. Outputs carry `pick` (the seal), `picked_at`, `can_pick` and
+  `can_unpick` (`core.access.pick_fields`). Notifications `game_picked` and `video_picked`.
+- `GET /explore/games` and `/explore/videos` take `picked=true`; Explore's shelf asks for the
+  top 4 with `sort=rating` (`TOP_PICKS` in `ExplorePage.tsx`).
+- The seal is `brand/capicua-pick.svg` (`PICK_SEAL_URL`), shown by `components/PickSeal.tsx`.
