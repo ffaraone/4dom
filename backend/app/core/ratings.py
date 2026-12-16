@@ -2,7 +2,8 @@
 order of Explore.
 
 Everything is computed with SQL aggregates when it is read; nothing is stored but the
-ratings themselves. A rating counts only while its game or video is public.
+ratings themselves. A rating counts only while its game or video is public and available
+(its game's owner is not blocked).
 """
 
 import uuid
@@ -12,10 +13,11 @@ from dataclasses import dataclass
 from sqlalchemy import ColumnElement, Float, and_, case, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.access import available_games, available_videos
 from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import GameRating, VideoRating
-from app.models.share import GameShare
+from app.models.share import GameShare, SharePermission
 from app.models.video import Video
 from app.schemas.rating import RatingSummary
 
@@ -67,21 +69,38 @@ async def mine(
 
 def _received():  # noqa: ANN202 - a subquery
     """(author, stars) for every rating of public content, once per author (F8.28): a game's
-    owner and each co-author get every rating of the game in full; a video's saver gets its."""
-    public_game = and_(Game.id == GameRating.game_id, Game.audience == Audience.public)
-    by_owner = select(Game.owner_id.label("user_id"), GameRating.stars).join(Game, public_game)
-    by_co_author = (
-        select(GameShare.user_id.label("user_id"), GameRating.stars)
+    owner and each of its editors get every rating of the game, and of its videos, in full."""
+    editor = GameShare.permission == SharePermission.edit
+    public_game = and_(
+        Game.id == GameRating.game_id, Game.audience == Audience.public, available_games()
+    )
+    game_by_owner = (
+        select(Game.owner_id.label("user_id"), GameRating.stars)
+        .select_from(GameRating)
         .join(Game, public_game)
-        .join(
-            GameShare,
-            and_(GameShare.game_id == GameRating.game_id, GameShare.co_author.is_(True)),
-        )
     )
-    by_saver = select(Video.owner_id.label("user_id"), VideoRating.stars).join(
-        Video, and_(Video.id == VideoRating.video_id, Video.audience == Audience.public)
+    game_by_editor = (
+        select(GameShare.user_id.label("user_id"), GameRating.stars)
+        .select_from(GameRating)
+        .join(Game, public_game)
+        .join(GameShare, and_(GameShare.game_id == GameRating.game_id, editor))
     )
-    return union_all(by_owner, by_co_author, by_saver).subquery()
+    public_video = and_(
+        Video.id == VideoRating.video_id, Video.audience == Audience.public, available_videos()
+    )
+    video_by_owner = (
+        select(Game.owner_id.label("user_id"), VideoRating.stars)
+        .select_from(VideoRating)
+        .join(Video, public_video)
+        .join(Game, Game.id == Video.game_id)
+    )
+    video_by_editor = (
+        select(GameShare.user_id.label("user_id"), VideoRating.stars)
+        .select_from(VideoRating)
+        .join(Video, public_video)
+        .join(GameShare, and_(GameShare.game_id == Video.game_id, editor))
+    )
+    return union_all(game_by_owner, game_by_editor, video_by_owner, video_by_editor).subquery()
 
 
 async def user_ratings(
@@ -109,8 +128,12 @@ async def best_rated(
     rating, key = _KINDS[model]
     mean_query = (
         select(func.avg(rating.stars))
+        .select_from(rating)
         .join(model, model.id == key)
-        .where(model.audience == Audience.public)
+        .where(
+            model.audience == Audience.public,
+            available_games() if model is Game else available_videos(),
+        )
     )
     mean = float(await db.scalar(mean_query) or 0)
     agg = (

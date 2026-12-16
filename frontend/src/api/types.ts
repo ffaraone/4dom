@@ -36,6 +36,16 @@ export interface User {
   country: string | null;
 }
 
+/** An account as admins see it (`/admin/users`): with the last login, which nobody else sees. */
+export interface AdminUser extends User {
+  last_login_at: string | null;
+  last_login_ip: string | null;
+  /** from a local GeoIP database (DB-IP Lite): ISO 3166-1 alpha-2, region and city */
+  last_login_country: string | null;
+  last_login_region: string | null;
+  last_login_city: string | null;
+}
+
 /** The longest bio, in characters (`BIO_MAX` in backend/app/schemas/user.py). */
 export const BIO_MAX = 500;
 /** The longest city name (`CITY_MAX` in backend/app/schemas/user.py). */
@@ -95,6 +105,26 @@ export type VideoKind = "export" | "commentary";
 export type VideoCoverKind = "none" | "generated" | "upload";
 
 /** A video saved to a game (F4.13). Mirrors `VideoOut` in backend/app/schemas/video.py. */
+/** Where a request to publish a video stands; `null`: no request (or accepted). */
+export type VideoReview = "pending" | "rejected";
+
+export type NotificationKind = "video_accepted" | "video_rejected";
+
+/** An in-app notification; `data` holds the params of its sentence. */
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  video_id: string | null;
+  data: { title?: string; reason?: string | null };
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationList {
+  items: AppNotification[];
+  unread: number;
+}
+
 export interface Video {
   id: string;
   game_id: string;
@@ -116,16 +146,32 @@ export interface Video {
   /** the background photo of a generated cover (a file in assets/covers) */
   cover_background: string | null;
   created_at: string;
-  /** what the caller may do: `owner` renames and deletes, `view` watches and downloads */
-  access: "owner" | "view";
-  /** the caller saved it (or is an admin): they may publish it (F8.8) */
+  /**
+   * the caller's level on its game: `edit` (and `owner`) rename it and change its cover,
+   * `view` watches and downloads (specs/access-policy.md)
+   */
+  access: GameAccess;
+  /** the game's owner may ask the admins to publish it */
   can_publish: boolean;
+  /** public, and the caller is the game's owner or an admin */
+  can_unpublish: boolean;
+  /** the game's owner or an admin */
+  can_delete: boolean;
+  /** its publication request: shown to the game's authors and admins only */
+  review: VideoReview | null;
+  /** why an admin rejected it */
+  review_reason: string | null;
+  review_requested_at: string | null;
+  /** the game's owner withdraws a pending request */
+  can_withdraw: boolean;
+  /** an admin accepts or rejects a pending request */
+  can_review: boolean;
   audience: Audience;
   published_at: string | null;
   has_poster: boolean;
   /** a still for cards (F8.11) */
   poster_url: string | null;
-  /** who saved it */
+  /** who saved it (its file counts in their quota); its authors are its game's */
   owner: UserCard | null;
   /** its game, when the caller may open it */
   game: GameRef | null;
@@ -264,9 +310,8 @@ export type SharePermission = "view" | "edit";
 
 export interface Share {
   user: UserCard;
+  /** `edit` makes them a co-author of the game and its videos */
   permission: SharePermission;
-  /** credited as an author of the game (F8.25); only with `edit` */
-  co_author: boolean;
   created_at: string;
 }
 
@@ -308,8 +353,12 @@ export interface Game {
   created_at: string;
   updated_at: string;
   access: GameAccess;
+  /** the owner, or an admin moderating */
+  can_delete: boolean;
+  /** public, and the caller is the owner or an admin */
+  can_unpublish: boolean;
   owner: UserCard | null;
-  /** the owner, then the co-authors (F8.25) */
+  /** the owner, then the editors (co-authors) */
   authors: UserCard[];
   rating: ItemRating;
   audience: Audience;
@@ -335,8 +384,12 @@ export interface GameSummary {
   created_at: string;
   updated_at: string;
   access: GameAccess;
+  /** the owner, or an admin moderating */
+  can_delete: boolean;
+  /** public, and the caller is the owner or an admin */
+  can_unpublish: boolean;
   owner: UserCard | null;
-  /** the owner, then the co-authors (F8.25) */
+  /** the owner, then the editors (co-authors) */
   authors: UserCard[];
   rating: ItemRating;
   /** the number of users it is shared with; only for its owner */

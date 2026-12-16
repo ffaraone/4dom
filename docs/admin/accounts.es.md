@@ -9,8 +9,8 @@ cuentas.
 
 | Rol                                 | Puede                                                                                         |
 | ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| **usuario**                         | crear, modificar y eliminar **sus propias** partidas                                          |
-| **administrador**                   | todo lo que puede un usuario, y además ver y modificar **todas** las partidas y ayudar con las cuentas |
+| **usuario**                         | crear partidas, compartirlas y publicarlas (consulta [Compartir una partida](../sharing/share.md)) |
+| **administrador**                   | todo lo que puede un usuario, y además ver **todas** las partidas y vídeos (en solo lectura), [moderar](#moderacion) y ayudar con las cuentas |
 | **propietario** (administrador inicial) | todo lo que puede un administrador, y además **crear**, **eliminar** y **cambiar el rol** de las cuentas |
 
 El **propietario** es el administrador creado al instalar 4dom. Lleva la marca *Propietario*, y
@@ -42,9 +42,19 @@ guarda en su cuenta.
 En la lista:
 
 - **Rol**: elige *Usuario* o *Administrador* (solo el propietario).
-- **Activa**: apaga el interruptor para **desactivar** una cuenta. La persona ya no puede
-  iniciar sesión, pero sus partidas se conservan. Vuelve a encenderlo para reactivar la cuenta.
+- **Activa**: apaga el interruptor para **bloquear** una cuenta. La persona ya no puede iniciar
+  sesión, y las partidas que posee, con sus vídeos, quedan ocultas para todos salvo los
+  administradores. Las personas con quienes las compartía también pierden el acceso, y las
+  valoraciones de esas partidas y vídeos dejan de contar, también para sus editores. No se borra
+  nada: vuelve a encenderlo y todo vuelve a estar como antes. Las
+  partidas que solo edita siguen donde están, y las valoraciones que dio siguen contando. Los
+  administradores no se pueden bloquear: primero cambia su rol a *Usuario* (solo el
+  propietario).
 - **Contraseña**: indica si la cuenta tiene contraseña (*Definida*) o no (*Sin contraseña*).
+- **Último acceso**: cuándo inició sesión la persona por última vez, desde qué dirección IP y,
+  aproximadamente, desde dónde (ciudad, región y país), o *Nunca*. Solo lo ven los
+  administradores; la persona no, y nunca aparece en los perfiles. Solo se guarda el último
+  acceso.
 - **Nombre**: solo lectura. Se puede cambiar con la API (`PATCH /api/admin/users/{id}`), pero
   todavía no desde la página.
 
@@ -56,10 +66,34 @@ ventana pequeña:
 - **Definir contraseña** / **Restablecer contraseña**: escribe la nueva contraseña (al menos 8
   caracteres) y haz clic en **Guardar**. Comunica a la persona su nueva contraseña.
 
-No puedes desactivarte ni quitarte el rol de administrador a ti mismo.
+No puedes bloquearte ni quitarte el rol de administrador a ti mismo.
+
+## Moderación {#moderacion}
+
+Los administradores ven todas las partidas y vídeos, en solo lectura, sin que nadie los añada:
+**Todas las partidas**, en la página **Partidas**, las muestra todas. **Nunca cambian** una
+partida: ni su preparación, ni las jugadas, el título, la descripción, la presentación, con
+quién se comparte o sus vídeos. Moderan:
+
+- **Despublicar una partida**: ábrela y haz clic en **Despublicar**. La partida pasa a ser
+  privada; su propietario puede volver a publicarla.
+- **Eliminar una partida**: en su menú :material-dots-vertical: de la página **Partidas**.
+- **Despublicar o eliminar un vídeo**: en el menú del vídeo.
+- **Revisar vídeos**: **Vídeos por revisar**, encima de las cuentas, muestra las peticiones de
+  publicación de vídeos, las más antiguas primero. Mira cada una y haz clic en **Publicar**, o
+  en **Rechazar** y escribe el motivo. En los dos casos se avisa al propietario de la partida.
+  Consulta [Publicar un vídeo](../sharing/publish.md#publicar-un-video).
+- **Bloquear a un usuario**: apaga **Activa** (ver arriba).
+
+## De dónde salen los lugares {#de-donde-salen-los-lugares}
+
+El lugar de un inicio de sesión sale de una base de datos de direcciones IP guardada en el
+servidor ([DB-IP](https://db-ip.com) Lite, citada bajo la lista). La dirección nunca se envía a
+otro servicio. Es aproximado, a menudo la ciudad del proveedor de internet, y queda vacío para
+redes locales o cuando el servidor no tiene esa base de datos.
 
 ## Eliminar una cuenta (propietario)
 
 En el menú :material-dots-vertical:, elige **Eliminar** y confirma con **Eliminar**.
 **También se eliminan todas las partidas de esa cuenta.** Para conservar las partidas,
-desactiva la cuenta en su lugar.
+bloquea la cuenta en su lugar.

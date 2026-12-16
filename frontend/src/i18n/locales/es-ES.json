@@ -434,7 +434,8 @@
       "role": "Rol",
       "active": "Activa",
       "password": "Contraseña",
-      "user": "Usuario"
+      "user": "Usuario",
+      "lastLogin": "Último acceso"
     },
     "owner": "Propietario",
     "ownerHint": "administrador inicial",
@@ -463,7 +464,21 @@
     "passwordTitle": "Nueva contraseña",
     "deleteTitle": "Eliminar cuenta",
     "passwordSet": "Definida",
-    "passwordNone": "Sin contraseña"
+    "passwordNone": "Sin contraseña",
+    "reviews": {
+      "title": "Vídeos por revisar",
+      "subtitle": "Peticiones de publicación de vídeos, las más antiguas primero. Míralo y publícalo, o explica por qué no.",
+      "empty": "No hay nada que revisar.",
+      "meta": "Guardado por {{name}} · pedido el {{date}} · {{length}}",
+      "accept": "Publicar",
+      "reject": "Rechazar",
+      "rejectTitle": "Rechazar «{{title}}»",
+      "rejectDescription": "Explica el motivo al propietario: lo leerá y podrá cambiar el vídeo y pedirlo de nuevo.",
+      "reasonLabel": "Motivo"
+    },
+    "blockedHint": "Desactivar «Activa» bloquea a la persona: no puede iniciar sesión, y las partidas que posee y sus vídeos quedan ocultos para todos salvo los administradores hasta que la vuelvas a activar. Los administradores no se pueden bloquear.",
+    "neverLoggedIn": "Nunca",
+    "geoipCredit": "Geolocalización IP de <a>DB-IP</a>"
   },
   "fields": {
     "email": "correo electrónico",
@@ -513,6 +528,7 @@
       "stale": "Otra persona ha cambiado esta partida. Se ha vuelto a cargar: revisa la posición e inténtalo de nuevo."
     },
     "users": {
+      "cannot_block_admin": "No se puede bloquear a un administrador. Cámbialo antes a usuario.",
       "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
       "cannot_demote_self": "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.",
       "email_taken": "Ya existe una cuenta con este correo electrónico.",
@@ -543,16 +559,15 @@
       "not_mp4": "Este archivo no es un vídeo MP4.",
       "quota_exceeded": "No queda espacio suficiente: se usan {{used_mb}} MB de {{quota_mb}} MB. Elimina un vídeo para hacer sitio.",
       "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
-      "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto.",
-      "not_yours": "Solo quien guardó este vídeo puede hacer esto.",
       "poster_invalid": "No se pudo leer la imagen del vídeo.",
       "no_cover": "Este vídeo se guardó sin portada, así que ahora no se le puede poner una.",
-      "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos."
+      "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos.",
+      "already_public": "Este vídeo ya está publicado.",
+      "review_required": "Un vídeo se publica cuando un administrador lo ha revisado: pídelo desde el menú del vídeo."
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
-      "not_found": "Esta partida no está compartida con esa persona.",
-      "co_author_needs_edit": "Solo quien puede editar la partida puede ser coautor."
+      "not_found": "Esta partida no está compartida con esa persona."
     },
     "avatar": {
       "invalid_image": "No es una imagen JPEG, PNG o WebP, o es demasiado grande (como máximo 4096 píxeles de lado).",
@@ -562,6 +577,10 @@
     "ratings": {
       "not_public": "Solo se pueden valorar partidas y vídeos publicados.",
       "own_content": "No puedes valorar tus propias partidas y vídeos."
+    },
+    "reviews": {
+      "not_pending": "Este vídeo ya no espera revisión.",
+      "reason_required": "Escribe el motivo: el propietario lo leerá."
     }
   },
   "share": {
@@ -583,8 +602,7 @@
     "nobody": "Todavía no está compartida con nadie.",
     "remove": "Dejar de compartir con {{name}}",
     "username": "@{{username}}",
-    "coAuthor": "Coautor",
-    "coAuthorHint": "Aparece contigo como autor y comparte la valoración de la partida. Un coautor no puede valorarla."
+    "editorsAreAuthors": "Quien puede editar es coautor: aparece contigo como autor de la partida y de sus vídeos, comparte sus valoraciones y no puede valorarlos."
   },
   "people": {
     "title": "Personas",
@@ -637,17 +655,22 @@
   "publish": {
     "button": "Publicar",
     "title": "Publicar",
-    "description": "Elige quién puede ver esta partida y los vídeos que guardaste de ella.",
+    "description": "Elige quién puede ver esta partida y sus vídeos.",
     "gameLabel": "Quién puede ver esta partida",
     "private": "Privada",
     "privateHint": "Solo tú, las personas con quienes la compartiste y los administradores.",
     "public": "Pública",
     "publicHint": "Todos los usuarios pueden encontrarla en Explorar y verla. Nadie más puede cambiarla.",
     "unfinished": "Esta mano aún no ha terminado: todos verán las jugadas hechas y cada nueva cuando la añadas.",
-    "videos": "Tus vídeos de esta partida",
-    "videosHelp": "Publicar la partida no publica sus vídeos: marca los que todos pueden ver.",
+    "videos": "Vídeos de esta partida",
+    "videosHelp": "Publicar la partida no publica sus vídeos. Marca los que todos pueden ver: un administrador revisa cada uno antes de publicarlo.",
     "publish": "Publicar",
     "unpublish": "Hacer privado"
+  },
+  "moderation": {
+    "unpublish": "Despublicar",
+    "unpublishGameTitle": "¿Despublicar esta partida?",
+    "unpublishGame": "«{{title}}» dejará de ser pública. Su propietario puede volver a publicarla."
   },
   "videoPage": {
     "open": "Abrir la página del vídeo",
@@ -710,5 +733,22 @@
     "rateThis": "Valórala",
     "yours": "Tu valoración",
     "remove": "Quitar mi valoración"
+  },
+  "review": {
+    "pending": "Pendiente de revisión",
+    "rejected": "No aceptado",
+    "rejectedReason": "No aceptado: {{reason}}",
+    "request": "Pedir publicación",
+    "withdraw": "Retirar la petición",
+    "pendingNotice": "Un administrador revisará este vídeo antes de publicarlo.",
+    "rejectedNotice": "Un administrador no ha publicado este vídeo: {{reason}}"
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "empty": "Aún no hay notificaciones.",
+    "unread_one": "{{count}} notificación sin leer",
+    "unread_other": "{{count}} notificaciones sin leer",
+    "video_accepted": "«{{title}}» ya está publicado.",
+    "video_rejected": "«{{title}}» no se ha publicado: {{reason}}"
   }
 }

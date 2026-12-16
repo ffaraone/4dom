@@ -1,4 +1,4 @@
-.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed sample screenshots docs-serve docs-build
+.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed sample screenshots geoip docs-serve docs-build
 
 # --- host side: everything runs in the dev image ---------------------------------------
 up:            ## start db + api + frontend (http://localhost:5173)
@@ -41,6 +41,9 @@ sample:        ## sample users, games, videos and ratings (stack must be up); ar
 
 screenshots:   ## regenerate docs/screenshots (English and Spanish) on a throw-away stack
 	./scripts/screenshots.sh
+
+geoip:         ## download the DB-IP Lite city database into geoip/ (login places; monthly)
+	docker compose run --rm -w /app/backend bash uv run python scripts/download_geoip.py
 
 docs-serve:    ## user guide with live reload on http://localhost:8001
 	docker compose run --rm --service-ports docs

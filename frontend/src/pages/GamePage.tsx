@@ -13,6 +13,7 @@ import {
   Share2,
   Copy,
   Globe,
+  GlobeLock,
   Undo2,
 } from "lucide-react";
 import { Tabs } from "@/components/application/tabs/tabs";
@@ -142,6 +143,8 @@ export function GamePage() {
   const [sharing, setSharing] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copying, setCopying] = useState(false);
+  /** an admin unpublishing someone else's game (moderation) */
+  const [moderating, setModerating] = useState(false);
   /** the commentary recording view (F4.7) is open in place of the table */
   const [studio, setStudio] = useState(false);
   /** recording, or holding a recording not saved yet */
@@ -422,7 +425,7 @@ export function GamePage() {
           href="/"
           aria-label={t("game.back")}
         />
-        {isOwner ? (
+        {canEdit ? (
           <input
             className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
             aria-label={t("game.titleLabel")}
@@ -455,7 +458,7 @@ export function GamePage() {
         {game.owner && game.owner.id !== user?.id && (
           <Badge type="pill-color" size="md" color="gray">
             {t(
-              `game.ownedBy.${game.access === "view" && game.audience === "public" ? "public" : game.access}`,
+              `game.ownedBy.${game.access === "view" && (game.audience === "public" || user?.role === "admin") ? "public" : game.access}`,
               { name: game.owner.name },
             )}
           </Badge>
@@ -487,6 +490,16 @@ export function GamePage() {
               onPress={() => setPublishing(true)}
             >
               {t("publish.button")}
+            </Button>
+          )}
+          {!isOwner && game.can_unpublish && (
+            <Button
+              color="secondary"
+              size="sm"
+              iconLeading={GlobeLock}
+              onPress={() => setModerating(true)}
+            >
+              {t("moderation.unpublish")}
             </Button>
           )}
           {isOwner && (
@@ -1040,6 +1053,20 @@ export function GamePage() {
         }
         onClose={() => setConfirmReset(false)}
         onConfirm={() => run(() => api.games.reset(game.id, moveNo))}
+      />
+      <ConfirmDialog
+        question={
+          moderating
+            ? {
+                title: t("moderation.unpublishGameTitle"),
+                message: t("moderation.unpublishGame", { title: game.title }),
+                confirm: t("moderation.unpublish"),
+                icon: GlobeLock,
+              }
+            : null
+        }
+        onClose={() => setModerating(false)}
+        onConfirm={() => run(() => api.games.update(game.id, { audience: "private" }))}
       />
       {isOwner && <ShareDialog game={game} isOpen={sharing} onClose={() => setSharing(false)} />}
       {isOwner && (

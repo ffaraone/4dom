@@ -10,16 +10,16 @@ import uuid
 from fastapi import APIRouter, status
 from sqlalchemy import delete, or_, select
 
-from app.api.auth import user_out
 from app.api.deps import DB, CurrentAdmin, CurrentOwner
 from app.api.media import delete_files, take_user_videos
 from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.models.game import Game
+from app.models.notification import Notification
 from app.models.rating import GameRating, VideoRating
 from app.models.share import GameShare
 from app.models.user import User, UserRole
-from app.schemas.user import UserCreate, UserOut, UserUpdate
+from app.schemas.user import AdminUserOut, UserCreate, UserUpdate
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -43,14 +43,20 @@ async def _check_unique(db: DB, *, email: str | None, username: str | None) -> N
             )
 
 
-@router.get("/users", response_model=list[UserOut])
-async def list_users(db: DB, _: CurrentAdmin) -> list[UserOut]:
+def admin_user_out(user: User) -> AdminUserOut:
+    out = AdminUserOut.model_validate(user)
+    out.has_password = bool(user.password_hash)
+    return out
+
+
+@router.get("/users", response_model=list[AdminUserOut])
+async def list_users(db: DB, _: CurrentAdmin) -> list[AdminUserOut]:
     users = (await db.execute(select(User).order_by(User.created_at))).scalars().all()
-    return [user_out(u) for u in users]
+    return [admin_user_out(u) for u in users]
 
 
-@router.post("/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def create_user(payload: UserCreate, db: DB, _: CurrentOwner) -> UserOut:
+@router.post("/users", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED)
+async def create_user(payload: UserCreate, db: DB, _: CurrentOwner) -> AdminUserOut:
     email = payload.email.lower()
     await _check_unique(db, email=email, username=payload.username)
     user = User(
@@ -64,13 +70,13 @@ async def create_user(payload: UserCreate, db: DB, _: CurrentOwner) -> UserOut:
     db.add(user)
     await db.commit()
     await db.refresh(user)
-    return user_out(user)
+    return admin_user_out(user)
 
 
-@router.patch("/users/{user_id}", response_model=UserOut)
+@router.patch("/users/{user_id}", response_model=AdminUserOut)
 async def update_user(
     user_id: uuid.UUID, payload: UserUpdate, db: DB, admin: CurrentAdmin
-) -> UserOut:
+) -> AdminUserOut:
     user = await db.get(User, user_id)
     if user is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "users.not_found", "user not found")
@@ -93,6 +99,12 @@ async def update_user(
             "users.owner_changes_roles_only",
             "only the initial admin can change roles",
         )
+    # an admin never blocks another admin (specs/access-policy.md): demote them first
+    blocks = payload.is_active is False and user.is_active and not is_self
+    if blocks and (payload.role or user.role) == UserRole.admin:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "users.cannot_block_admin", "an admin cannot be blocked"
+        )
     if payload.username is not None and payload.username != user.username:
         await _check_unique(db, email=None, username=payload.username)
         user.username = payload.username
@@ -108,7 +120,7 @@ async def update_user(
         user.language = payload.language
     await db.commit()
     await db.refresh(user)
-    return user_out(user)
+    return admin_user_out(user)
 
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -136,6 +148,7 @@ async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
         )
     )
     await db.execute(delete(VideoRating).where(VideoRating.user_id == user.id))
+    await db.execute(delete(Notification).where(Notification.user_id == user.id))
     await db.delete(user)
     await db.commit()
     delete_files(keys)

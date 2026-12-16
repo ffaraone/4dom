@@ -18,9 +18,11 @@ it as SVG/PNG.
 - Accounts are **created by admins only**. There is no self sign-up. Login is by social auth
   (**Google** is the primary target; GitHub is also implemented) or password. A social login
   succeeds only for an existing, active account with the same e-mail.
-- Roles: `user` (own games only), `admin` (all games, account help), plus the **owner** flag
-  (the bootstrap admin from `.env`; the only one who can create/delete accounts and change
-  roles).
+- Account roles: `user`, `admin` (moderator: sees everything, deletes and unpublishes games
+  and videos, reviews video publication requests, blocks users but not admins; never edits a game), plus the **owner**
+  flag (the bootstrap admin from `.env`; the only one who can create/delete accounts and
+  change roles). Not to be confused with a game's **owner** (its creator), see
+  [`specs/access-policy.md`](specs/access-policy.md).
 
 ## Repository map
 
@@ -28,9 +30,9 @@ it as SVG/PNG.
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
 | `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
-| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare` (with `co_author`), `Video`, `GameRating`, `VideoRating`; `Audience` (`private`/`public`, `audience.py`) |
+| `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare` (an edit share makes a co-author), `Video`, `GameRating`, `VideoRating`; `Audience` (`private`/`public`, `audience.py`) |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header) |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header), `geoip.py` (last login: client IP and its place from a local DB-IP Lite file, `make geoip`) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
@@ -45,7 +47,7 @@ it as SVG/PNG.
 | `frontend/src/i18n/`          | i18next setup, `locales/en.json` + `es-ES.json`, `errors.ts` (code → text), generated `error-codes.json` and `countries.json`, `countries.ts` (names from `Intl`) |
 | `frontend/src/api/`           | typed fetch client and API types: keep in sync with backend schemas     |
 | `docs/`                       | MkDocs Material user guide + `docs/screenshots/`                         |
-| `specs/`                      | product specs: `feature-requirements.md` (planned features F1–F7, IDs used in issues), `design/` (one design doc per feature, e.g. `F1-i18n.md`) |
+| `specs/`                      | product specs: `feature-requirements.md` (planned features F1–F8, IDs used in issues), `access-policy.md` (**who may do what** with games and videos; wins over older specs), `design/` (one design doc per feature, e.g. `F1-i18n.md`) |
 
 ## Core domain invariants (do not break)
 
@@ -67,11 +69,43 @@ it as SVG/PNG.
   (`THINKING_LEVELS`) and `schemas/game.py` (`Thinking`) and mirrored in `frontend/src/api/types.ts`.
   Change all three together. The letters are **never translated**; only their legend is.
 - Mutating a JSON column in place needs `flag_modified(game, "<col>")`, or assign a new list.
+- **Roles and permissions** are defined in [`specs/access-policy.md`](specs/access-policy.md);
+  read it before touching anything access-related, and keep code, UI and that file in step.
+  In short:
+  - The **owner** is the user who created the game. Only the owner shares it, publishes it
+    and requests the publication of its videos; the owner (or an admin) unpublishes it,
+    deletes it and deletes its videos.
+  - An **editor** (edit share) changes everything else: setup, moves, title, description,
+    display, recording and changing videos. **Every editor is a co-author**: there is no
+    separate co-author flag; a game's authors are its owner plus its editors.
+  - A **viewer** (view share, anyone when the game is public, any admin always) only
+    watches: replay controls (play/pause, step, start/end) and downloads. Nothing they do is
+    saved.
+  - Publishing a game makes every user a viewer, never an editor.
+  - A game has many videos, each with its own audience. A private video is visible only to
+    the game's owner, editors and viewers **with a share**, and to admins (a public game does
+    not open it); a public video is visible to everyone, even if its game is private.
+  - A video's authors are its game's authors (owner and editors).
+  - Publishing a game is always immediate: games are **never** reviewed.
+    Publishing a **video** is a request by the game's owner (who may withdraw it) that an
+    **admin** accepts (public) or rejects with a reason; the owner gets an in-app
+    notification (e-mail later). Changing a public or
+    pending video sends it back to review. Unpublishing never needs review.
+  - Only public games and videos can be rated, and never by their authors.
+  - **Admins see everything and moderate, they never edit**: they delete and unpublish
+    games, unpublish and delete videos, review video publication requests and block users (not
+    other admins). They never change a game's setup, moves, title, description, display,
+    shares or videos.
+  - A **blocked** user's games and their videos are hidden from everyone but admins.
+  - Every login stores `last_login_at`, the client IP and an approximate location from a
+    **local** GeoIP database (DB-IP Lite; never an online lookup). Only the last login is
+    kept, and only admins see it (never the user themselves, profiles or public endpoints).
+  - Points still open are listed in the spec; do not decide them silently.
 - Authorization of games and videos goes through `core/access.py` only (`get_game`,
   `get_video` with the level needed: `view`, `edit` or `owner`). A user sees their own games,
   games shared with them (`game_shares`), public games and videos (`audience`, view only) and,
-  as admin, everything. Who may rate (public items, never their authors: owner, co-authors,
-  the video's saver) is decided there too. No access answers **404**
+  as admin, everything read-only; routers pass `moderation=True` where an admin may act
+  anyway (deleting, unpublishing). Who may rate (public items, never their authors) is decided there too. No access answers **404**
   (not 403); too little access answers 403 (`games.read_only`, `games.owner_only`). Do not
   check `owner_id` in routers. Account actions reserved to the bootstrap admin use the
   `CurrentOwner` dependency.

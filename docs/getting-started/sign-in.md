@@ -26,7 +26,7 @@ then click **Sign in**.
 | Message                                                   | What it means                                                                 |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | *No account exists for this e-mail…*                      | Nobody created an account for that Google e-mail. Ask an administrator.       |
-| *This account is disabled.*                               | An administrator deactivated your account.                                    |
+| *This account is disabled.*                               | An administrator blocked your account.                                        |
 | *Wrong e-mail, username or password.*                     | Wrong e-mail/username or password, or the account has no password: use Google. |
 
 ## Choosing the language

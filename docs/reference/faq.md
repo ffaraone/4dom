@@ -40,8 +40,25 @@
     to follow your device. See [Light and dark mode](../getting-started/sign-in.md#light-and-dark-mode).
 
 ??? question "Can other users see my games?"
-    Other regular users cannot. Administrators can see and edit every game.
+    Only if you [share a game](../sharing/share.md) with them or
+    [publish it](../sharing/publish.md). Administrators can see every game, but they never
+    change one.
+
+??? question "Can someone I share a game with change it?"
+    Only if you gave them **Can edit**: they become co-authors and change everything but who
+    the game is shared with, whether it is published, and deleting it. With **Can view** they
+    only watch the replay. See [Who can do what](../sharing/share.md#who-can-do-what).
+
+??? question "Why is my video not public yet?"
+    An administrator reviews every video before it is published. You get a notification when
+    they publish it, or when they don't, with the reason. See
+    [Publish a video](../sharing/publish.md#publish-a-video).
+
+??? question "Why can't I rate my own game?"
+    Authors (the game's owner and its editors) never rate their own games or videos, and only
+    public ones can be rated. See [Ratings](../sharing/publish.md#ratings).
 
 ??? question "What happens to my games if my account is removed?"
-    If your account is **deactivated**, the games are kept. If it is **deleted**, its games are
+    If your account is **blocked**, the games are kept but hidden from everyone but
+    administrators until it is unblocked. If it is **deleted**, its games and their videos are
     deleted too.

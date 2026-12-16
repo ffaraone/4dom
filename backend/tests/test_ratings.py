@@ -1,8 +1,8 @@
-"""Co-authors (F8.25) and star ratings (F8.26–F8.30)."""
+"""Co-authors (every editor, specs/access-policy.md) and star ratings (F8.26–F8.30)."""
 
 import pytest
 
-from tests.helpers import PASSWORD, deal, login
+from tests.helpers import PASSWORD, deal, login, publish_video
 from tests.test_videos import upload
 
 
@@ -38,38 +38,26 @@ async def rate(client, gid: str, stars: int, kind: str = "games"):
     return await client.put(f"/api/{kind}/{gid}/rating", json={"stars": stars})
 
 
-async def test_co_authors(admin_client, people):
+async def test_editors_are_co_authors(admin_client, people):
     gid, share = people["game"], f"/api/games/{people['game']}/shares"
-    r = await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": True}
-    )
-    assert r.status_code == 200 and r.json()["co_author"] is True
-    r = await admin_client.put(
-        f"{share}/{people['viewer']}", json={"permission": "view", "co_author": True}
-    )
-    assert r.status_code == 422 and r.json()["detail"]["code"] == "shares.co_author_needs_edit"
-
     game = (await admin_client.get(f"/api/games/{gid}")).json()
     assert [a["name"] for a in game["authors"]] == ["Olga Owner", "Edu Editor"]
     [summary] = (await admin_client.get("/api/games")).json()
     assert [a["name"] for a in summary["authors"]] == ["Olga Owner", "Edu Editor"]
-    # changing the permission alone keeps it; a view share drops it
-    r = await admin_client.put(f"{share}/{people['editor']}", json={"permission": "edit"})
-    assert r.json()["co_author"] is True
+    # there is no separate flag to set
+    r = await admin_client.put(
+        f"{share}/{people['viewer']}", json={"permission": "edit", "co_author": False}
+    )
+    assert r.status_code == 422
+    # a view share is not an author
     r = await admin_client.put(f"{share}/{people['editor']}", json={"permission": "view"})
-    assert r.json()["co_author"] is False
+    assert r.status_code == 200 and "co_author" not in r.json()
     game = (await admin_client.get(f"/api/games/{gid}")).json()
     assert [a["name"] for a in game["authors"]] == ["Olga Owner"]
 
-    # only the owner credits; a co-author who leaves is no longer one
-    await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": True}
-    )
+    # an editor who leaves is no longer one
+    await admin_client.put(f"{share}/{people['editor']}", json={"permission": "edit"})
     await login(admin_client, "editor")
-    r = await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": False}
-    )
-    assert r.status_code == 403
     assert (await admin_client.delete(f"{share}/{people['editor']}")).status_code == 204
     await login(admin_client, "owner")
     game = (await admin_client.get(f"/api/games/{gid}")).json()
@@ -77,10 +65,7 @@ async def test_co_authors(admin_client, people):
 
 
 async def test_who_may_rate_a_game(admin_client, people):
-    gid, share = people["game"], f"/api/games/{people['game']}/shares"
-    await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": True}
-    )
+    gid = people["game"]
     game = (await admin_client.get(f"/api/games/{gid}")).json()
     assert game["rating"] == {"average": None, "count": 0, "mine": None, "can_rate": False}
 
@@ -120,22 +105,25 @@ async def test_who_may_rate_a_game(admin_client, people):
     assert (await admin_client.delete(f"/api/games/{gid}/rating")).status_code == 200
 
 
-async def test_crediting_a_co_author_removes_their_rating(admin_client, people):
+@pytest.mark.usefixtures("media")
+async def test_becoming_an_editor_removes_their_ratings(admin_client, people):
     gid, share = people["game"], f"/api/games/{people['game']}/shares"
+    video = (await upload(admin_client, gid)).json()["id"]
+    await publish_video(admin_client, video)
     await admin_client.patch(f"/api/games/{gid}", json={"audience": "public"})
+    await admin_client.put(f"{share}/{people['editor']}", json={"permission": "view"})
     await login(admin_client, "editor")
     assert (await rate(admin_client, gid, 5)).status_code == 200
+    assert (await rate(admin_client, video, 4, "videos")).status_code == 200
     await login(admin_client, "owner")
-    await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": True}
-    )
+    await admin_client.put(f"{share}/{people['editor']}", json={"permission": "edit"})
     assert (await admin_client.get(f"/api/games/{gid}")).json()["rating"]["count"] == 0
-    # no longer a co-author: they may rate again
-    await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": False}
-    )
+    assert (await admin_client.get(f"/api/videos/{video}")).json()["rating"]["count"] == 0
+    # no longer an editor: they may rate again
+    await admin_client.put(f"{share}/{people['editor']}", json={"permission": "view"})
     await login(admin_client, "editor")
     assert (await rate(admin_client, gid, 4)).status_code == 200
+    assert (await rate(admin_client, video, 4, "videos")).status_code == 200
 
 
 async def test_unpublishing_hides_ratings(admin_client, people):
@@ -162,51 +150,44 @@ async def test_unpublishing_hides_ratings(admin_client, people):
 
 @pytest.mark.usefixtures("media")
 async def test_user_rating_pools_games_and_videos(admin_client, people):
-    gid, share = people["game"], f"/api/games/{people['game']}/shares"
-    await admin_client.put(
-        f"{share}/{people['editor']}", json={"permission": "edit", "co_author": True}
-    )
+    gid = people["game"]
     await admin_client.patch(f"/api/games/{gid}", json={"audience": "public"})
     private = await new_game(admin_client, "Not published", public=False)
     await login(admin_client, "editor")
     video = (await upload(admin_client, gid)).json()["id"]
-    await admin_client.patch(f"/api/videos/{video}", json={"audience": "public"})
-    # the saver cannot rate their video; its game's owner can (they are not its author)
-    r = await rate(admin_client, video, 5, "videos")
-    assert r.status_code == 403 and r.json()["detail"]["code"] == "ratings.own_content"
+    await login(admin_client, "owner")
+    await publish_video(admin_client, video)
+    # the video's authors are its game's: the owner and the editor, whoever saved it
+    for who in ("owner", "editor"):
+        await login(admin_client, who)
+        r = await rate(admin_client, video, 5, "videos")
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "ratings.own_content"
 
-    for who, game_stars, video_stars in (("viewer", 4, 2), ("stranger", 5, None)):
+    for who, game_stars, video_stars in (("viewer", 4, 2), ("stranger", 5, 3)):
         await login(admin_client, who)
         assert (await rate(admin_client, gid, game_stars)).status_code == 200
-        if video_stars:
-            r = await rate(admin_client, video, video_stars, "videos")
-            assert r.json()["rating"] == {
-                "average": 2.0,
-                "count": 1,
-                "mine": 2,
-                "can_rate": True,
-            }
-    await login(admin_client, "owner")
-    assert (await rate(admin_client, video, 3, "videos")).status_code == 200
+        r = await rate(admin_client, video, video_stars, "videos")
+        assert r.json()["rating"]["mine"] == video_stars and r.json()["rating"]["can_rate"]
 
-    # owner: the game's ratings (4, 5); co-author editor: the same, in full, plus the video's
-    # ratings (2, 3); the private game counts for nobody
+    # both authors get the game's ratings (4, 5) and the video's (2, 3), in full; the private
+    # game counts for nobody
     users = {u["name"]: u["rating"] for u in (await admin_client.get("/api/users")).json()}
-    assert users["Olga Owner"] == {"average": 4.5, "count": 2}
+    assert users["Olga Owner"] == {"average": 3.5, "count": 4}
     assert users["Edu Editor"] == {"average": 3.5, "count": 4}
     assert users["José Viewer"] == {"average": None, "count": 0}
     profile = (await admin_client.get(f"/api/users/{people['editor']}")).json()
     assert profile["rating"] == {"average": 3.5, "count": 4}
-    # co-authored games are on the co-author's profile
+    # co-authored games and their videos are on the editor's profile
     assert profile["published_games"] == 1 and profile["published_videos"] == 1
     r = await admin_client.get("/api/explore/games", params={"owner": people["editor"]})
     assert [g["id"] for g in r.json()] == [gid]
     assert private not in [g["id"] for g in (await admin_client.get("/api/explore/games")).json()]
 
-    # unpublishing the game takes its ratings out of both authors' ratings
+    # unpublishing the game takes its ratings out of both authors' ratings; the video stays
+    await login(admin_client, "owner")
     await admin_client.patch(f"/api/games/{gid}", json={"audience": "private"})
     users = {u["name"]: u["rating"] for u in (await admin_client.get("/api/users")).json()}
-    assert users["Olga Owner"]["count"] == 0
+    assert users["Olga Owner"] == {"average": 2.5, "count": 2}
     assert users["Edu Editor"] == {"average": 2.5, "count": 2}
 
 

@@ -7,8 +7,8 @@
 
 It creates twelve users (``@sample.example``, password ``sample-pass``) with profiles,
 pictures, cities and countries; about 25 games dealt at random and played by a simple robot,
-with Markdown descriptions, shares and co-authors; published games and videos (a short clip
-from ``scripts/sample/clip.mp4``); and star ratings from the other users.
+with Markdown descriptions, shares (editors are co-authors); published games and videos (a
+short clip from ``scripts/sample/clip.mp4``); and star ratings from the other users.
 
 Everything goes through the API, so every move is checked by the engine. Logs in with the
 bootstrap admin (``FOURDOM_ADMIN_EMAIL`` / ``FOURDOM_ADMIN_PASSWORD``). Runs only against a
@@ -471,11 +471,8 @@ def share_games(people: list[Person], games: list[dict], rng: random.Random) -> 
         owner = game["_owner"]
         others = [p for p in people if p is not owner]
         for person in rng.sample(others, rng.choice([0, 0, 1, 1, 2, 3])):
-            edit = rng.random() < 0.5
-            body = {
-                "permission": "edit" if edit else "view",
-                "co_author": edit and rng.random() < 0.6,
-            }
+            # an editor is a co-author of the game and of its videos
+            body = {"permission": "edit" if rng.random() < 0.5 else "view"}
             check(owner.client.put(f"/games/{game['id']}/shares/{person.id}", json=body))
 
 
@@ -490,8 +487,11 @@ def publish(games: list[dict], rng: random.Random) -> list[dict]:
     return public
 
 
-def save_videos(games: list[dict], lang: str, rng: random.Random) -> list[tuple[dict, Person]]:
-    """A video on most finished games, most of them published."""
+def save_videos(
+    games: list[dict], admin: httpx.Client, lang: str, rng: random.Random
+) -> list[tuple[dict, Person]]:
+    """A video on most finished games, most of them published: the game's owner asks, an
+    admin accepts (one request is left waiting, to have something to review)."""
     clip = CLIP.read_bytes()
     text = TEXT[lang]
     videos = []
@@ -526,8 +526,12 @@ def save_videos(games: list[dict], lang: str, rng: random.Random) -> list[tuple[
             )
         )
         if rng.random() < 0.85:
-            check(owner.client.patch(f"/videos/{video['id']}", json={"audience": "public"}))
+            check(owner.client.post(f"/videos/{video['id']}/publication"))
+            if videos:  # the first one waits for a review
+                decision = {"accept": True}
+                check(admin.post(f"/admin/reviews/{video['id']}", json=decision))
             videos.append((video, owner))
+    videos = videos[1:]
     return videos
 
 
@@ -581,15 +585,18 @@ def main() -> None:
     share_games(people, games, rng)
     public = publish(games, rng)
     print(f"{len(public)} games published")
-    videos = save_videos(public, args.lang, rng)
+    videos = save_videos(public, admin, args.lang, rng)
     print(f"{len(videos)} videos published")
 
-    # read the authors back: co-authors were chosen when sharing
+    # read the authors back (the owner and the editors chosen when sharing); a video's
+    # authors are its game's
     items = []
+    authors: dict[str, set[str]] = {}
     for game in public:
         out = check(game["_owner"].client.get(f"/games/{game['id']}"))
-        items.append(("games", game["id"], {a["id"] for a in out["authors"]}))
-    items += [("videos", v["id"], {owner.id}) for v, owner in videos]
+        authors[game["id"]] = {a["id"] for a in out["authors"]}
+        items.append(("games", game["id"], authors[game["id"]]))
+    items += [("videos", v["id"], authors[v["game_id"]]) for v, _ in videos]
     print(f"{rate(people, items, rng)} ratings")
 
 

@@ -156,7 +156,7 @@ export function GamesPage() {
                     <span className="flex items-center gap-2">
                       <span className="font-medium text-primary">{g.title}</span>
                       {g.audience === "public" && <PublicBadge />}
-                      {g.access !== "owner" && (
+                      {g.access !== "owner" && scope === "shared" && (
                         <Badge
                           type="pill-color"
                           color={g.access === "edit" ? "brand" : "gray"}
@@ -213,9 +213,11 @@ export function GamesPage() {
                           }
                         >
                           <Dropdown.Item id="open" icon={FolderOpen} label={t("common.open")} />
-                          {g.access === "owner" ? (
+                          {/* the owner deletes; an admin too, as a moderator (All games) */}
+                          {g.can_delete && (
                             <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
-                          ) : (
+                          )}
+                          {g.access !== "owner" && scope === "shared" && (
                             <Dropdown.Item id="leave" icon={LogOut} label={t("games.leave")} />
                           )}
                         </Dropdown.Menu>

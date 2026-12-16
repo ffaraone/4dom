@@ -17,6 +17,7 @@ from app.core.access import (
     public_games,
     public_videos,
     video_access,
+    videos_authored_by,
 )
 from app.core.ratings import best_rated
 from app.core.search import fold
@@ -46,7 +47,7 @@ async def _listed(
     for word in fold(q).split():
         query = query.where(model.title_search.contains(word, autoescape=True))
     if owner is not None:
-        query = query.where(authored_by(owner) if model is Game else Video.owner_id == owner)
+        query = query.where(authored_by(owner) if model is Game else videos_authored_by(owner))
     order = []
     if sort == "rating":
         (agg, on), order = await best_rated(db, model)
@@ -64,7 +65,7 @@ async def explore_games(
     limit: Limit = 24,
     offset: Offset = 0,
 ) -> list[GameSummary]:
-    """``owner`` also finds the games they co-author; ``sort=rating``: best rated first."""
+    """``owner``: the games they own or edit (their authors); ``sort=rating``: best rated first."""
     query = await _listed(db, public_games(), Game, q, owner, sort)
     query = query.limit(limit).offset(offset)
     rows = []

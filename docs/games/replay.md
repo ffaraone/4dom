@@ -83,5 +83,6 @@ When the replay is paused, the address in the browser includes the position, for
 can see the game) lands on the Replay tab at that move.
 
 !!! note
-    Regular users only see their own games, so a link to your game works for you and for the
-    administrators. See [Managing games](manage.md).
+    The link works only for people who can see the game: its owner, the people it is shared
+    with and administrators, or everyone once it is published. See
+    [Sharing a game](../sharing/share.md).

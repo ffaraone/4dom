@@ -44,9 +44,26 @@
     [Modo claro y oscuro](../getting-started/sign-in.md#modo-claro-y-oscuro).
 
 ??? question "¿Otros usuarios pueden ver mis partidas?"
-    Los demás usuarios normales no. Los administradores pueden ver y modificar todas las
-    partidas.
+    Solo si [compartes una partida](../sharing/share.md) con ellos o
+    [la publicas](../sharing/publish.md). Los administradores pueden ver todas las partidas,
+    pero nunca cambian ninguna.
+
+??? question "¿Puede cambiar la partida alguien con quien la comparto?"
+    Solo si le diste **Puede editar**: pasa a ser coautor y cambia todo salvo con quién se
+    comparte la partida, si está publicada y eliminarla. Con **Puede ver** solo ve la
+    repetición. Consulta [Quién puede hacer qué](../sharing/share.md#quien-puede-hacer-que).
+
+??? question "¿Por qué mi vídeo aún no es público?"
+    Un administrador revisa cada vídeo antes de publicarlo. Recibes una notificación cuando lo
+    publica, o cuando no, con el motivo. Consulta
+    [Publicar un vídeo](../sharing/publish.md#publicar-un-video).
+
+??? question "¿Por qué no puedo valorar mi propia partida?"
+    Los autores (el propietario de la partida y sus editores) nunca valoran sus propias
+    partidas ni sus vídeos, y solo se puede valorar lo público. Consulta
+    [Valoraciones](../sharing/publish.md#valoraciones).
 
 ??? question "¿Qué pasa con mis partidas si se elimina mi cuenta?"
-    Si tu cuenta se **desactiva**, las partidas se conservan. Si se **elimina**, sus partidas
+    Si tu cuenta se **bloquea**, las partidas se conservan pero quedan ocultas para todos salvo
+    los administradores hasta que se desbloquee. Si se **elimina**, sus partidas y sus vídeos
     también se eliminan.

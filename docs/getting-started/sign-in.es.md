@@ -27,7 +27,7 @@ usuario** y la contraseña, y haz clic en **Iniciar sesión**.
 | Mensaje                                                     | Qué significa                                                                                   |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | *No hay ninguna cuenta con este correo electrónico…*        | Nadie ha creado una cuenta para ese correo de Google. Pide a un administrador que la cree.       |
-| *Esta cuenta está desactivada.*                             | Un administrador ha desactivado tu cuenta.                                                      |
+| *Esta cuenta está desactivada.*                             | Un administrador ha bloqueado tu cuenta.                                                        |
 | *Correo electrónico, nombre de usuario o contraseña incorrectos.* | Los datos no son correctos, o la cuenta no tiene contraseña: usa Google.                  |
 
 ## Elegir el idioma {#elegir-el-idioma}

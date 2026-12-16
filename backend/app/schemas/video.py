@@ -2,11 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.i18n import Language
 from app.models.audience import Audience
-from app.models.video import VideoCover, VideoKind
+from app.models.video import VideoCover, VideoKind, VideoReview
 from app.schemas.game import GameRef
 from app.schemas.rating import ItemRating
 from app.schemas.user import UserCard
@@ -56,7 +56,8 @@ class CoverChange(BaseModel):
 
 
 class VideoUpdate(BaseModel):
-    """Rename, publish or unpublish (F8.8)."""
+    """Rename or unpublish. Publishing is a request an admin reviews
+    (``POST /videos/{id}/publication``): ``audience: public`` here is refused."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -84,14 +85,25 @@ class VideoOut(BaseModel):
     cover: VideoCover = VideoCover.none
     cover_background: str | None = None
     created_at: datetime
-    # what the caller may do: "owner" renames and deletes, "view" watches and downloads
-    access: Literal["owner", "view"] = "owner"
-    # the caller may publish it: they saved it (or are an admin)
+    # the caller's level on its game: "edit" (and "owner") rename it and change its cover,
+    # "view" watches and downloads
+    access: Literal["owner", "edit", "view"] = "owner"
+    # publish: the game's owner; unpublish and delete: the game's owner or an admin
     can_publish: bool = False
+    can_unpublish: bool = False
+    can_delete: bool = False
+    # the publication request (specs/access-policy.md): shown to the game's authors and admins
+    review: VideoReview | None = None
+    review_reason: str | None = None
+    review_requested_at: datetime | None = None
+    # the game's owner withdraws a pending request; an admin accepts or rejects it
+    can_withdraw: bool = False
+    can_review: bool = False
     audience: Audience = Audience.private
     published_at: datetime | None = None
     has_poster: bool = False
     poster_url: str | None = None
+    # who saved it (its file counts in their quota); its authors are its game's
     owner: UserCard | None = None
     # its game, when the caller may open it (a public video of a private game: None)
     game: GameRef | None = None
@@ -104,3 +116,19 @@ class VideoList(BaseModel):
     usage: int
     quota: int
     max_size: int
+
+
+class ReviewDecision(BaseModel):
+    """An admin's answer to a publication request. A rejection needs a reason: the owner
+    reads it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accept: bool
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None

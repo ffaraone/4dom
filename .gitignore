@@ -20,6 +20,8 @@ site/
 pg_data/
 # saved videos (FOURDOM_MEDIA_DIR)
 /media/
+# GeoIP database for login places (make geoip; DB-IP Lite, CC BY 4.0)
+/geoip/
 # Claude Code local state and session transcripts
 .claude/
 *.jsonl

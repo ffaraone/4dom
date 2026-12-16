@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, false, func
+from sqlalchemy import DateTime, Enum, ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -14,7 +14,8 @@ class SharePermission(enum.StrEnum):
 
 
 class GameShare(Base):
-    """A game shared by its owner with another user (F8.1). One row per game and user."""
+    """A game shared by its owner with another user (F8.1). One row per game and user. An
+    edit share makes the user a co-author of the game (``specs/access-policy.md``)."""
 
     __tablename__ = "game_shares"
 
@@ -27,8 +28,6 @@ class GameShare(Base):
     permission: Mapped[SharePermission] = mapped_column(
         Enum(SharePermission, name="share_permission")
     )
-    # credited as an author of the game (F8.25): only with an edit share
-    co_author: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # who shared it: the owner, or an admin helping them
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

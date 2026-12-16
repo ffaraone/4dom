@@ -160,6 +160,17 @@ class UserOut(BaseModel):
     video: VideoSettings | None = None
 
 
+class AdminUserOut(UserOut):
+    """A user as admins see them: with the last login (specs/access-policy.md), which is never
+    shown to the user themselves, on profiles or on public endpoints."""
+
+    last_login_at: datetime | None = None
+    last_login_ip: str | None = None
+    last_login_country: str | None = None
+    last_login_region: str | None = None
+    last_login_city: str | None = None
+
+
 class UserCreate(BaseModel):
     email: EmailStr
     username: str | None = username_field()

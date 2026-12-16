@@ -55,6 +55,13 @@ class User(Base):
     # video export choices (schemas.user.VideoSettings); None = the defaults
     video: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # the last successful login (specs/access-policy.md), for admins only: when, from which
+    # address, and where that address is according to the local GeoIP database
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_login_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
+    last_login_country: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    last_login_region: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_login_city: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     oauth_accounts: Mapped[list["OAuthAccount"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

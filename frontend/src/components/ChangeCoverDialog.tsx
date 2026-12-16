@@ -45,7 +45,7 @@ async function fetchVideo(
 }
 
 /** Whether `video` can get a new cover here: it has one, and the caller is one of its owners. */
-export const canChangeCover = (video: Video) => video.access === "owner" && video.cover !== "none";
+export const canChangeCover = (video: Video) => video.access !== "view" && video.cover !== "none";
 
 export function ChangeCoverDialog({
   video,

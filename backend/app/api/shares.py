@@ -8,9 +8,10 @@ from sqlalchemy import delete, select
 from app.api.deps import DB, CurrentUser
 from app.core.access import Access, get_game
 from app.core.errors import ApiError
-from app.models.rating import GameRating
+from app.models.rating import GameRating, VideoRating
 from app.models.share import GameShare, SharePermission
 from app.models.user import User
+from app.models.video import Video
 from app.schemas.share import ShareIn, ShareOut
 from app.schemas.user import UserCard
 
@@ -21,7 +22,6 @@ def _out(share: GameShare, user: User) -> ShareOut:
     return ShareOut(
         user=UserCard.model_validate(user),
         permission=share.permission,
-        co_author=share.co_author,
         created_at=share.created_at,
     )
 
@@ -42,15 +42,9 @@ async def list_shares(game_id: uuid.UUID, db: DB, user: CurrentUser) -> list[Sha
 async def put_share(
     game_id: uuid.UUID, user_id: uuid.UUID, payload: ShareIn, db: DB, user: CurrentUser
 ) -> ShareOut:
-    """Share the game with a user, or change the permission of an existing share. A co-author
-    needs an edit share; a view share is never a co-author's. Crediting a co-author removes a
-    rating they gave the game, since authors do not rate their own content."""
-    if payload.co_author and payload.permission != SharePermission.edit:
-        raise ApiError(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "shares.co_author_needs_edit",
-            "only an editor can be a co-author",
-        )
+    """Share the game with a user, or change the permission of an existing share. Editors
+    are the game's co-authors, and authors do not rate their own content: an edit share
+    removes the ratings the user gave the game and its videos."""
     game, _ = await get_game(db, user, game_id, Access.owner)
     target = await db.get(User, user_id)
     if target is None:
@@ -63,16 +57,18 @@ async def put_share(
         )
     share = await db.get(GameShare, (game.id, target.id))
     if share is None:
-        share = GameShare(game_id=game.id, user_id=target.id, created_by=user.id, co_author=False)
+        share = GameShare(game_id=game.id, user_id=target.id, created_by=user.id)
         db.add(share)
     share.permission = payload.permission
-    if payload.co_author is not None:
-        share.co_author = payload.co_author
-    if share.permission != SharePermission.edit:
-        share.co_author = False
-    if share.co_author:
+    if share.permission == SharePermission.edit:
         await db.execute(
             delete(GameRating).where(GameRating.game_id == game.id, GameRating.user_id == target.id)
+        )
+        videos = select(Video.id).where(Video.game_id == game.id)
+        await db.execute(
+            delete(VideoRating).where(
+                VideoRating.video_id.in_(videos), VideoRating.user_id == target.id
+            )
         )
     await db.commit()
     await db.refresh(share)

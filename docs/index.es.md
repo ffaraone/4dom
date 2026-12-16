@@ -30,10 +30,16 @@ libro.
     Vuelve a ver la mano al ritmo en que se jugó, recórrela jugada a jugada y comparte un enlace
     a cualquier jugada. Consulta [Repetir una mano](games/replay.md).
 
+- :material-share-variant-outline: **Compartir y publicar**
+
+    Comparte una partida con personas que pueden verla o editarla contigo, publícala para todos
+    en Explorar y valora lo que otros han publicado. Consulta
+    [Compartir una partida](sharing/share.md) y [Publicar y valorar](sharing/publish.md).
+
 - :material-account-cog-outline: **Gestionar cuentas**
 
-    Los administradores crean, modifican y eliminan las cuentas de quienes usan 4dom.
-    Consulta [Gestionar cuentas](admin/accounts.md).
+    Los administradores crean y bloquean cuentas, revisan los vídeos antes de publicarlos y
+    moderan lo que es público. Consulta [Gestionar cuentas](admin/accounts.md).
 
 </div>
 

@@ -4,6 +4,7 @@ import type {
   Game,
   GameScope,
   GameSummary,
+  NotificationList,
   Share,
   SharePermission,
   UserProfile,
@@ -15,6 +16,7 @@ import type {
   Rules,
   Thinking,
   Tile,
+  AdminUser,
   User,
   Video,
   VideoList,
@@ -176,21 +178,29 @@ export const api = {
     logout: () => request<void>("/auth/logout", { method: "POST" }),
   },
   admin: {
-    users: () => request<User[]>("/admin/users"),
+    users: () => request<AdminUser[]>("/admin/users"),
     createUser: (data: {
       email: string;
       username?: string;
       name: string;
       role: string;
       password?: string;
-    }) => request<User>("/admin/users", { method: "POST", body: json(data) }),
+    }) => request<AdminUser>("/admin/users", { method: "POST", body: json(data) }),
     updateUser: (
       id: string,
       data: Partial<Pick<User, "name" | "role" | "is_active" | "username">> & {
         password?: string;
       },
-    ) => request<User>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
+    ) => request<AdminUser>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
     deleteUser: (id: string) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
+    /** videos waiting for a review, oldest request first */
+    reviews: () => request<Video[]>("/admin/reviews"),
+    /** accept, or reject with a reason the owner reads */
+    review: (id: string, accept: boolean, reason?: string) =>
+      request<Video>(`/admin/reviews/${id}`, {
+        method: "POST",
+        body: json({ accept, reason: reason ?? null }),
+      }),
   },
   games: {
     list: (scope: GameScope = "mine") => request<GameSummary[]>(`/games?scope=${scope}`),
@@ -248,14 +258,11 @@ export const api = {
   },
   shares: {
     list: (gameId: string) => request<Share[]>(`/games/${gameId}/shares`),
-    /**
-     * Share with a user, or change the permission of an existing share. `coAuthor` credits
-     * an editor as an author (F8.25); left out, it is kept (a view share drops it).
-     */
-    put: (gameId: string, userId: string, permission: SharePermission, coAuthor?: boolean) =>
+    /** Share with a user, or change the permission of an existing share (editors are co-authors). */
+    put: (gameId: string, userId: string, permission: SharePermission) =>
       request<Share>(`/games/${gameId}/shares/${userId}`, {
         method: "PUT",
-        body: json({ permission, co_author: coAuthor }),
+        body: json({ permission }),
       }),
     /** The owner removes a share; with the caller's own id, they leave the game. */
     remove: (gameId: string, userId: string) =>
@@ -282,6 +289,15 @@ export const api = {
       request<UserSummary[]>(`/users?${query({ q: q || undefined, country, limit, offset })}`),
     get: (id: string) => request<UserProfile>(`/users/${id}`),
   },
+  notifications: {
+    list: () => request<NotificationList>("/notifications"),
+    /** mark these (or, with none given, all) as read */
+    markRead: (ids?: string[]) =>
+      request<NotificationList>("/notifications/read", {
+        method: "POST",
+        body: json({ ids: ids ?? null }),
+      }),
+  },
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),
     upload: uploadVideo,
@@ -289,9 +305,15 @@ export const api = {
     get: (id: string) => request<Video>(`/videos/${id}`),
     rename: (id: string, title: string) =>
       request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ title }) }),
-    /** publish or unpublish: for whoever saved it, and admins */
-    setAudience: (id: string, audience: Audience) =>
-      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience }) }),
+    /** unpublish at once: the game's owner, or an admin */
+    unpublish: (id: string) =>
+      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience: "private" }) }),
+    /** the game's owner asks the admins to publish it */
+    requestPublication: (id: string) =>
+      request<Video>(`/videos/${id}/publication`, { method: "POST" }),
+    /** the game's owner withdraws a pending request */
+    withdrawPublication: (id: string) =>
+      request<Video>(`/videos/${id}/publication`, { method: "DELETE" }),
     /** Rate a public video 1–5 stars; `null` removes your rating. */
     rate: (id: string, stars: number | null) =>
       stars === null

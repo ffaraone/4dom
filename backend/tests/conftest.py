@@ -8,6 +8,7 @@ os.environ["FOURDOM_DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["FOURDOM_ADMIN_EMAIL"] = "admin@example.com"
 os.environ["FOURDOM_ADMIN_PASSWORD"] = "admin1234"
 os.environ["FOURDOM_COOKIE_SECURE"] = "false"  # the test client talks plain http
+os.environ["FOURDOM_GEOIP_DB"] = ""  # no places, even with `make geoip` done; see test_logins
 os.environ["FOURDOM_SECRET_KEY"] = "test-secret-key-that-is-long-enough-for-hs256"
 
 import pytest  # noqa: E402

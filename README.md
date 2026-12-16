@@ -39,7 +39,11 @@ You can then use it in a lesson, a book or a discussion.
   The choice is saved with the account; error messages are translated too.
 - **Accounts and backoffice**: there is no public sign-up. Administrators create accounts. People sign in with
   **Google** (social login), or with GitHub or a password. Administrators manage accounts in the
-  backoffice.
+  backoffice, see each account's last login, block users and review video publication requests.
+- **Sharing and publishing**: the owner of a game shares it read-only or for edit (editors are
+  co-authors) and publishes it for everyone. Published games and videos can be rated. Admins
+  see everything and moderate, but never edit (see
+  [`specs/access-policy.md`](specs/access-policy.md)).
 
 ## Screenshots
 
@@ -98,11 +102,19 @@ Every setting is an environment variable prefixed with `FOURDOM_`, read from `.e
 | `FOURDOM_COOKIE_SECURE`                          | Set to `true` behind HTTPS                                       |
 | `FOURDOM_MEDIA_DIR`                              | Where saved videos are stored (default: `media/` in the checkout) |
 | `FOURDOM_VIDEO_MAX_MB` / `_QUOTA_MB`             | Largest video accepted, and the space per user (300 / 2048 MB)   |
+| `FOURDOM_GEOIP_DB`                               | GeoIP database for the place of each login (default: `geoip/dbip-city-lite.mmdb`, from `make geoip`; empty: none) |
+| `FOURDOM_TRUSTED_PROXIES`                        | Proxies whose `X-Forwarded-For` is believed (CIDRs; default: loopback and private networks) |
 
 Saved videos are files in `FOURDOM_MEDIA_DIR`, not rows in Postgres: a backup needs **both** the
 database and that directory. A reverse proxy in front of the app needs a request body limit of
 at least `FOURDOM_VIDEO_MAX_MB`. `uv run python -m app.cli prune-media` deletes files that no
 saved video points to (left over after a crash); it is safe to run at any time.
+
+Every login records its time, the client's IP address and an approximate place, shown to admins
+only. The place comes from a local DB-IP Lite database (`make geoip`, CC BY 4.0; refresh it
+monthly): addresses are never sent to an online service. Behind a reverse proxy, set
+`FOURDOM_TRUSTED_PROXIES` to the proxy's address, so the client's `X-Forwarded-For` is believed
+from it and from nobody else.
 
 ### Social login (Google)
 
@@ -131,6 +143,7 @@ account. GitHub works the same way, with the callback `/api/auth/github/callback
 | `make seed`    | demo accounts (`maria`, `jose`) and three example games                    |
 | `make sample`  | richer sample data: 12 users, ~25 games, shares, published games and videos, ratings (`args="--reset --lang es-ES"`) |
 | `make bash`    | a shell in the dev image                                                   |
+| `make geoip`   | download the DB-IP Lite city database into `geoip/` (login places; refresh monthly) |
 | `make screenshots` | regenerate the user-guide screenshots (English and Spanish)            |
 | `make docs-serve` | user guide with live reload on <http://localhost:8001>                  |
 | `make docs-build` | build the static user guide into `site/` (strict mode)                  |
@@ -208,25 +221,30 @@ dev.Dockerfile      the dev image · docker-compose.yaml the services · .devcon
 | GET              | /api/auth/me                 | current user                                    |
 | PATCH            | /api/auth/me                 | change your own settings and profile: `{language, replay, video, name, bio, city, country}` (`country`: ISO 3166-1 alpha-2) |
 | PUT/DELETE       | /api/auth/me/avatar          | a new profile photo (multipart `file`: JPEG, PNG or WebP; stored as a 512 px WebP) / remove it |
-| GET/POST         | /api/admin/users             | list (admin) / create (owner) accounts          |
-| PATCH/DELETE     | /api/admin/users/{id}        | update (admin) / delete (owner) an account      |
+| GET/POST         | /api/admin/users             | list (admin, with each account's last login: time, IP, approximate place) / create (owner) accounts |
+| PATCH/DELETE     | /api/admin/users/{id}        | update (admin; `is_active: false` blocks a user, never an admin) / delete (owner) an account |
+| GET              | /api/admin/reviews           | videos waiting for review, oldest request first (admin) |
+| POST             | /api/admin/reviews/{id}      | accept `{accept: true}` or reject `{accept: false, reason}` a publication request (admin); the game's owner is notified |
+| GET              | /api/notifications           | your in-app notifications and the unread count  |
+| POST             | /api/notifications/read      | mark notifications read: `{ids}`, or all without it |
 | GET/POST         | /api/games                   | list (`?scope=mine\|shared\|all`, `all` for admins) / create games |
-| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update (owner for `title` and `audience: private\|public`; owner and editors for `description`, Markdown) / delete |
-| POST             | /api/games/{id}/copy         | a private copy of a public game, or of one you may edit |
-| PUT/DELETE       | /api/games/{id}/rating       | rate a public game `{stars: 1..5}` / remove your rating (not its authors) |
+| GET/PATCH/DELETE | /api/games/{id}              | read (with derived state) / update (owner and editors: everything but `audience`; owner: `audience: private\|public`, published at once; an admin may only unpublish) / delete (owner or admin) |
+| POST             | /api/games/{id}/copy         | a private copy of a game you may edit           |
+| PUT/DELETE       | /api/games/{id}/rating       | rate a public game `{stars: 1..5}` / remove your rating (not its authors: owner and editors) |
 | POST             | /api/games/{id}/moves        | play `{tile, end, thinking}` or pass `{thinking}` |
 | PATCH            | /api/games/{id}/moves/{n}    | change the thinking time of move *n* (1-based)  |
 | DELETE           | /api/games/{id}/moves/last   | undo the last move (see `auto_pass` below)      |
 | POST             | /api/games/{id}/moves/reset  | remove all moves                                |
 | GET/POST         | /api/games/{id}/videos       | the game's saved videos and your space / save an MP4 (body: the file, metadata in the query) |
-| GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it or publish it (`{title, audience}`; publishing: whoever saved it) / delete it and its files |
+| GET/PATCH/DELETE | /api/videos/{id}             | one video / rename it (owner and editors) or unpublish it (`audience: private`: the game's owner or an admin) / delete it and its files (the game's owner or an admin) |
+| POST/DELETE      | /api/videos/{id}/publication | ask an admin to publish the video / withdraw the request (the game's owner) |
 | GET              | /api/videos/{id}/file        | the MP4, with `Range` support; `?download=1` to save it |
-| PUT/DELETE       | /api/videos/{id}/rating      | the same for a public video (not the person who saved it) |
+| PUT/DELETE       | /api/videos/{id}/rating      | the same for a public video (not its game's authors) |
 | GET/PUT          | /api/videos/{id}/poster      | the video's picture / set it (raw JPEG, PNG or WebP body; stored as a JPEG, 960 px wide at most) |
 | GET              | /api/explore/games           | published games: `?q=` (title), `owner` (also co-authored), `sort=newest\|rating` (weighted), `limit`, `offset` |
 | GET              | /api/explore/videos          | published videos, the same                      |
 | GET              | /api/games/{id}/shares       | who the game is shared with (owner)             |
-| PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit, co_author}` or unshare (owner); a user removes their own share to leave |
+| PUT/DELETE       | /api/games/{id}/shares/{user_id} | share `{permission: view\|edit}` or unshare (owner; an editor is a co-author); a user removes their own share to leave |
 | GET              | /api/users                   | the user directory: `?q=` (name or username, no accents needed), `country`, `limit`, `offset` |
 | GET              | /api/users/{id}              | a profile: name, username, bio, city, country, photo URL, member since, published games and videos |
 | GET              | /api/users/{id}/avatar       | the profile photo (WebP; its URL changes with every new photo) |
@@ -236,8 +254,9 @@ fits; `DELETE …/moves/last?auto_pass=true` then takes those passes back with t
 them. A hand ends as soon as nobody can play (no round of passes needed).
 
 Games can be shared with other users, read-only or for edit (F8). Every game carries `access`
-(`owner`, `edit` or `view`: what *you* may do) and `owner`. Who sees what is decided in one
-place, `backend/app/core/access.py`. Moves, undo and reset take an optional `expected_moves`
+(`owner`, `edit` or `view`: what *you* may do) and `owner`. Who sees and does what is written in
+[`specs/access-policy.md`](specs/access-policy.md) and decided in one place,
+`backend/app/core/access.py`. Moves, undo and reset take an optional `expected_moves`
 (the number of moves you saw): when someone else changed the game meanwhile, the server
 answers 409 `games.stale` instead of applying the change to a position you never saw.
 

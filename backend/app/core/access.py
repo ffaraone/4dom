@@ -1,20 +1,27 @@
-"""Who may see or change a game or a video (F8.20).
+"""Who may see or change a game or a video: the rules of ``specs/access-policy.md``.
 
 Every router asks here, for single items and for lists, so a new way to reach content (a
 published game, later a paid channel) changes this module and nothing else.
 
 Levels are ordered: ``owner`` includes ``edit``, which includes ``view``.
 
-- Admins are ``owner`` of everything (F8.19).
-- A game's owner is ``owner``; a share gives ``view`` or ``edit`` (F8.1). Those are *grants*.
-- A public game is ``view`` for everyone else (F8.7): publishing never grants ``edit``.
-- A video is ``owner`` for the user who saved it and for its game's owner; anyone with a
-  grant on the game can watch it (``view``). A public game does not open its private videos:
-  a video is seen without a grant only when it is public itself (F8.8).
-- Publishing a video is for the user who saved it (their face and voice) and admins.
-- Ratings (F8.26): only public items are rated, never by their authors (a game's owner and
-  co-authors, a video's saver). The ratings of a private item are seen only by its authors
-  and admins (F8.30).
+- A game's owner (its creator) is ``owner``; a share gives ``view`` or ``edit``. Those are
+  *grants*. Editors are the game's co-authors: its authors are its owner and its editors.
+- A public game is ``view`` for everyone else: publishing never grants ``edit``.
+- Admins are ``view`` on every game and video they hold no grant on. They never change a game;
+  they *moderate*: delete and unpublish games, unpublish and delete videos. Routers ask for
+  that with ``moderation=True``.
+- A video follows its game: a grant on the game is the same level on its videos. A public game
+  does not open its private videos: without a grant, a video is seen only when it is public
+  itself (or by an admin).
+- Only the game's owner publishes its videos; editors record and change them; the owner (or
+  an admin) unpublishes and deletes them.
+- Ratings: only public items are rated, never by their authors (the game's owner and
+  editors, for the game and for its videos). The ratings of a private item are seen only by
+  its authors and admins.
+- A blocked user's content is not available: the games they own, and those games' videos,
+  are hidden from everyone but admins, whatever their audience or shares. Games they only
+  edit stay where they are. Unblocking brings everything back.
 
 No access at all answers 404, as if the item did not exist; too little access answers 403.
 """
@@ -36,8 +43,8 @@ from app.models.video import Video
 
 class Access(enum.IntEnum):
     view = 1
-    edit = 2
-    owner = 3  # delete, rename, share, publish
+    edit = 2  # setup, moves, title, description, display, videos
+    owner = 3  # share, publish, delete
 
 
 _SHARE_ACCESS = {SharePermission.view: Access.view, SharePermission.edit: Access.edit}
@@ -47,9 +54,28 @@ def is_admin(user: User) -> bool:
     return user.role == UserRole.admin
 
 
+def available_games() -> ColumnElement[bool]:
+    """A condition on games: their owner is not blocked (for every list but admins')."""
+    # never correlated: the outer query often selects from users or games too
+    return Game.owner_id.in_(select(User.id).where(User.is_active.is_(True)).correlate(None))
+
+
+def available_videos() -> ColumnElement[bool]:
+    """A condition on videos: their game's owner is not blocked."""
+    return Video.game_id.in_(select(Game.id).where(available_games()).correlate(None))
+
+
+async def _hidden(db: AsyncSession, user: User, game: Game) -> bool:
+    """The game's owner is blocked, and the user is not an admin."""
+    if is_admin(user):
+        return False
+    owner = await db.get(User, game.owner_id)
+    return owner is None or not owner.is_active
+
+
 async def _game_grant(db: AsyncSession, user: User, game: Game) -> Access | None:
-    """What the user holds on the game in their own right: ownership, admin or a share."""
-    if is_admin(user) or game.owner_id == user.id:
+    """What the user holds on the game in their own right: ownership or a share."""
+    if game.owner_id == user.id:
         return Access.owner
     share = await db.get(GameShare, (game.id, user.id))
     if share is not None:
@@ -58,10 +84,12 @@ async def _game_grant(db: AsyncSession, user: User, game: Game) -> Access | None
 
 
 async def game_access(db: AsyncSession, user: User, game: Game) -> Access | None:
+    if await _hidden(db, user, game):
+        return None
     grant = await _game_grant(db, user, game)
     if grant is not None:
         return grant
-    if game.audience == Audience.public:
+    if game.audience == Audience.public or is_admin(user):
         return Access.view
     return None
 
@@ -69,27 +97,25 @@ async def game_access(db: AsyncSession, user: User, game: Game) -> Access | None
 async def video_access(
     db: AsyncSession, user: User, video: Video, game: Game | None = None
 ) -> Access | None:
-    if is_admin(user) or video.owner_id == user.id:
-        return Access.owner
     game = game or await db.get(Game, video.game_id)
-    grant = None if game is None else await _game_grant(db, user, game)
+    if game is None or await _hidden(db, user, game):
+        return None
+    grant = await _game_grant(db, user, game)
     if grant is not None:
-        return Access.owner if grant == Access.owner else Access.view
-    if video.audience == Audience.public:
+        return grant
+    if video.audience == Audience.public or is_admin(user):
         return Access.view
     return None
 
 
-def may_publish_video(user: User, video: Video) -> bool:
-    return is_admin(user) or video.owner_id == user.id
+def may_moderate(user: User, access: Access | None = None) -> bool:
+    """Delete or unpublish: the game's owner, or an admin."""
+    return access == Access.owner or is_admin(user)
 
 
 async def is_game_author(db: AsyncSession, user: User, game: Game) -> bool:
-    """The owner, or a co-author (an editor the owner credits, F8.25)."""
-    if game.owner_id == user.id:
-        return True
-    share = await db.get(GameShare, (game.id, user.id))
-    return share is not None and share.co_author
+    """The owner or an editor: the authors of the game and of its videos."""
+    return await _game_grant(db, user, game) in (Access.owner, Access.edit)
 
 
 def _not_public() -> ApiError:
@@ -111,26 +137,28 @@ async def check_may_rate_game(db: AsyncSession, user: User, game: Game) -> None:
         raise _own_content()
 
 
-def check_may_rate_video(user: User, video: Video) -> None:
+async def check_may_rate_video(db: AsyncSession, user: User, video: Video) -> None:
     if video.audience != Audience.public:
         raise _not_public()
-    if video.owner_id == user.id:
+    game = await db.get(Game, video.game_id)
+    if game is not None and await is_game_author(db, user, game):
         raise _own_content()
 
 
 def public_games() -> Select:
-    return select(Game).where(Game.audience == Audience.public)
+    return select(Game).where(Game.audience == Audience.public, available_games())
 
 
 def public_videos() -> Select:
-    return select(Video).where(Video.audience == Audience.public)
+    return select(Video).where(Video.audience == Audience.public, available_videos())
 
 
 def _not_found() -> ApiError:
     return ApiError(status.HTTP_404_NOT_FOUND, "games.not_found", "game not found")
 
 
-def _too_little(have: Access, need: Access) -> ApiError:
+def too_little(have: Access) -> ApiError:
+    """The 403 for an action above the caller's level."""
     if have == Access.view:
         return ApiError(status.HTTP_403_FORBIDDEN, "games.read_only", "you can only view this game")
     return ApiError(
@@ -139,31 +167,38 @@ def _too_little(have: Access, need: Access) -> ApiError:
 
 
 async def get_game(
-    db: AsyncSession, user: User, game_id: uuid.UUID, need: Access, *, lock: bool = False
+    db: AsyncSession,
+    user: User,
+    game_id: uuid.UUID,
+    need: Access,
+    *,
+    lock: bool = False,
+    moderation: bool = False,
 ) -> tuple[Game, Access]:
-    """The game and the user's level on it, or the error to answer. ``lock`` holds the row
-    until the commit (Postgres; SQLite ignores it), so two moves cannot be appended at once."""
+    """The game and the user's level on it, or the error to answer. ``moderation`` lets an
+    admin through whatever ``need`` is (deleting, unpublishing). ``lock`` holds the row until
+    the commit (Postgres; SQLite ignores it), so two moves cannot be appended at once."""
     game = await db.get(Game, game_id, with_for_update=lock)
     access = None if game is None else await game_access(db, user, game)
     if game is None or access is None:
         raise _not_found()
-    if access < need:
-        raise _too_little(access, need)
+    if access < need and not (moderation and is_admin(user)):
+        raise too_little(access)
     return game, access
 
 
 async def get_video(
-    db: AsyncSession, user: User, video_id: uuid.UUID, need: Access
-) -> tuple[Video, Access]:
+    db: AsyncSession, user: User, video_id: uuid.UUID, need: Access, *, moderation: bool = False
+) -> tuple[Video, Game, Access]:
+    """The video, its game and the user's level on it (see ``get_game``)."""
     video = await db.get(Video, video_id)
-    access = None if video is None else await video_access(db, user, video)
-    if video is None or access is None:
+    game = None if video is None else await db.get(Game, video.game_id)
+    access = None if video is None or game is None else await video_access(db, user, video, game)
+    if video is None or game is None or access is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "video not found")
-    if access < need:
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN, "videos.owner_only", "only the video's owner can do this"
-        )
-    return video, access
+    if access < need and not (moderation and is_admin(user)):
+        raise too_little(access)
+    return video, game, access
 
 
 def games_shared_with(user: User) -> Select:
@@ -171,16 +206,41 @@ def games_shared_with(user: User) -> Select:
     return (
         select(Game, GameShare.permission)
         .join(GameShare, GameShare.game_id == Game.id)
-        .where(GameShare.user_id == user.id)
+        .where(GameShare.user_id == user.id, available_games())
+    )
+
+
+async def grants(db: AsyncSession, user: User, games: list[Game]) -> dict[uuid.UUID, Access]:
+    """``game_access`` for many games in one query: their owner, a share, or else ``view``
+    (public games, or any game for an admin)."""
+    shares = {}
+    ids = [g.id for g in games if g.owner_id != user.id]
+    if ids:
+        query = select(GameShare.game_id, GameShare.permission).where(
+            GameShare.user_id == user.id, GameShare.game_id.in_(ids)
+        )
+        shares = {gid: _SHARE_ACCESS[p] for gid, p in (await db.execute(query)).all()}
+    return {
+        g.id: Access.owner if g.owner_id == user.id else shares.get(g.id, Access.view)
+        for g in games
+    }
+
+
+def edited_by(user_id: uuid.UUID) -> Select:
+    """Ids of the games ``user_id`` holds an edit share on."""
+    return select(GameShare.game_id).where(
+        GameShare.user_id == user_id, GameShare.permission == SharePermission.edit
     )
 
 
 def authored_by(user_id: uuid.UUID) -> ColumnElement[bool]:
-    """A condition on games: the user owns or co-authors it (F8.25)."""
-    co_authored = select(GameShare.game_id).where(
-        GameShare.user_id == user_id, GameShare.co_author.is_(True)
-    )
-    return or_(Game.owner_id == user_id, Game.id.in_(co_authored))
+    """A condition on games: the user owns or edits it (its authors)."""
+    return or_(Game.owner_id == user_id, Game.id.in_(edited_by(user_id)))
+
+
+def videos_authored_by(user_id: uuid.UUID) -> ColumnElement[bool]:
+    """A condition on videos: their game is owned or edited by the user."""
+    return Video.game_id.in_(select(Game.id).where(authored_by(user_id)))
 
 
 def share_access(permission: SharePermission) -> Access:

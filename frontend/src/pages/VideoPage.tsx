@@ -15,6 +15,7 @@ import { RatingPanel } from "../components/StarRating";
 import { downloadUrl } from "../components/SavedVideos";
 import { UserAvatar } from "../components/UserAvatar";
 import { formatLength } from "../components/VideoExportDialog";
+import { ReviewBadge, setPublication, wantsPublic } from "../components/VideoReview";
 import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 
@@ -33,13 +34,12 @@ export function VideoPage() {
     api.videos.get(id).then(setVideo).catch(setError);
   }, [id]);
 
+  /** ask for publication, withdraw the request, or unpublish */
   const togglePublic = async () => {
     if (!video) return;
     setBusy(true);
     try {
-      setVideo(
-        await api.videos.setAudience(video.id, video.audience === "public" ? "private" : "public"),
-      );
+      setVideo(await setPublication(video, !wantsPublic(video)));
     } catch (e) {
       setError(e);
     } finally {
@@ -98,6 +98,7 @@ export function VideoPage() {
                   {t(`game.video.list.kind.${video.kind}`)}
                 </Badge>
                 {video.audience === "public" && <PublicBadge />}
+                <ReviewBadge video={video} />
               </div>
               {video.game && (
                 <Link
@@ -110,15 +111,19 @@ export function VideoPage() {
               )}
             </div>
             <div className="flex gap-2">
-              {video.can_publish && (
+              {(video.can_publish || video.can_unpublish || video.can_withdraw) && (
                 <Button
                   color="secondary"
                   size="sm"
-                  iconLeading={video.audience === "public" ? GlobeLock : Globe}
+                  iconLeading={wantsPublic(video) ? GlobeLock : Globe}
                   isLoading={busy}
                   onPress={() => void togglePublic()}
                 >
-                  {video.audience === "public" ? t("publish.unpublish") : t("publish.publish")}
+                  {video.audience === "public"
+                    ? t("publish.unpublish")
+                    : video.review === "pending"
+                      ? t("review.withdraw")
+                      : t("review.request")}
                 </Button>
               )}
               {canChangeCover(video) && video.game && (
@@ -141,6 +146,12 @@ export function VideoPage() {
               </Button>
             </div>
           </div>
+          {video.review === "pending" && <Notice>{t("review.pendingNotice")}</Notice>}
+          {video.review === "rejected" && (
+            <Notice tone="error">
+              {t("review.rejectedNotice", { reason: video.review_reason ?? "" })}
+            </Notice>
+          )}
           {(video.audience === "public" || video.rating.count > 0) && (
             <div className="card p-4">
               <RatingPanel

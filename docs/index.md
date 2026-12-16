@@ -29,10 +29,16 @@ Use it to teach the game, study a hand, or prepare figures for a lesson or a boo
     Watch the hand again at the pace it was played, step through it, and share a link to any
     move. See [Replaying a hand](games/replay.md).
 
+- :material-share-variant-outline: **Share and publish**
+
+    Share a game with people who can watch it or edit it with you, publish it for everyone
+    in Explore, and rate what others published. See [Sharing a game](sharing/share.md) and
+    [Publishing and rating](sharing/publish.md).
+
 - :material-account-cog-outline: **Manage accounts**
 
-    Administrators create, edit and remove the accounts of the people who use 4dom.
-    See [Managing accounts](admin/accounts.md).
+    Administrators create and block accounts, review videos before they are published and
+    moderate what is public. See [Managing accounts](admin/accounts.md).
 
 </div>
 

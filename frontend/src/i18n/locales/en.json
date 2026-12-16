@@ -434,7 +434,8 @@
       "role": "Role",
       "active": "Active",
       "password": "Password",
-      "user": "User"
+      "user": "User",
+      "lastLogin": "Last login"
     },
     "owner": "Owner",
     "ownerHint": "initial administrator",
@@ -463,7 +464,21 @@
     "passwordTitle": "New password",
     "deleteTitle": "Delete account",
     "passwordSet": "Set",
-    "passwordNone": "Not set"
+    "passwordNone": "Not set",
+    "reviews": {
+      "title": "Videos to review",
+      "subtitle": "Requests to publish a video, oldest first. Watch it, then publish it or say why not.",
+      "empty": "Nothing to review.",
+      "meta": "Saved by {{name}} · asked {{date}} · {{length}}",
+      "accept": "Publish",
+      "reject": "Reject",
+      "rejectTitle": "Reject “{{title}}”",
+      "rejectDescription": "Tell the owner why: they will read it, and may change the video and ask again.",
+      "reasonLabel": "Reason"
+    },
+    "blockedHint": "Turning Active off blocks someone: they cannot sign in, and the games they own and those games' videos are hidden from everyone but admins until you turn it back on. Administrators cannot be blocked.",
+    "neverLoggedIn": "Never",
+    "geoipCredit": "IP geolocation by <a>DB-IP</a>"
   },
   "fields": {
     "email": "e-mail",
@@ -513,6 +528,7 @@
       "stale": "Someone else changed this game. It has been reloaded: check the position and try again."
     },
     "users": {
+      "cannot_block_admin": "An administrator cannot be blocked. Make them a user first.",
       "cannot_delete_self": "You cannot delete your own account.",
       "cannot_demote_self": "You cannot demote or deactivate your own account.",
       "email_taken": "An account with this e-mail already exists.",
@@ -543,16 +559,15 @@
       "not_mp4": "This file is not an MP4 video.",
       "quota_exceeded": "There is not enough space left: {{used_mb}} MB of {{quota_mb}} MB are used. Delete a video to make room.",
       "too_large": "The video is larger than {{max_mb}} MB.",
-      "owner_only": "Only the person who saved this video, or the game's owner, can do this.",
-      "not_yours": "Only the person who saved this video can do this.",
       "poster_invalid": "The video's picture could not be read.",
       "no_cover": "This video was saved without a cover, so it cannot get one now.",
-      "not_same_video": "The new file is not the same video: its size or its length is different."
+      "not_same_video": "The new file is not the same video: its size or its length is different.",
+      "already_public": "This video is already published.",
+      "review_required": "A video is published once an admin has reviewed it: ask for it from the video’s menu."
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
-      "not_found": "This game is not shared with that person.",
-      "co_author_needs_edit": "Only someone who can edit the game can be a co-author."
+      "not_found": "This game is not shared with that person."
     },
     "avatar": {
       "invalid_image": "This is not a JPEG, PNG or WebP picture, or it is too large (at most 4096 pixels a side).",
@@ -562,6 +577,10 @@
     "ratings": {
       "not_public": "Only published games and videos can be rated.",
       "own_content": "You cannot rate your own games and videos."
+    },
+    "reviews": {
+      "not_pending": "This video is no longer waiting for a review.",
+      "reason_required": "Write why: the owner will read it."
     }
   },
   "share": {
@@ -583,8 +602,7 @@
     "nobody": "Not shared with anyone yet.",
     "remove": "Stop sharing with {{name}}",
     "username": "@{{username}}",
-    "coAuthor": "Co-author",
-    "coAuthorHint": "Shown with you as an author, and shares the game's rating. A co-author cannot rate it."
+    "editorsAreAuthors": "People who can edit are co-authors: they are shown with you as authors of the game and its videos, share their ratings and cannot rate them."
   },
   "people": {
     "title": "People",
@@ -637,17 +655,22 @@
   "publish": {
     "button": "Publish",
     "title": "Publish",
-    "description": "Choose who can see this game and the videos you saved of it.",
+    "description": "Choose who can see this game and its videos.",
     "gameLabel": "Who can see this game",
     "private": "Private",
     "privateHint": "Only you, the people you shared it with and the admins.",
     "public": "Public",
     "publicHint": "Every user can find it in Explore and watch it. Nobody else can change it.",
     "unfinished": "This hand is not finished yet: everyone will see the moves so far, and each new one as you add it.",
-    "videos": "Your videos of this game",
-    "videosHelp": "Publishing the game does not publish its videos: tick the ones everyone may watch.",
+    "videos": "Videos of this game",
+    "videosHelp": "Publishing the game does not publish its videos. Tick the ones everyone may watch: an admin reviews each one before it is published.",
     "publish": "Publish",
     "unpublish": "Make private"
+  },
+  "moderation": {
+    "unpublish": "Unpublish",
+    "unpublishGameTitle": "Unpublish this game?",
+    "unpublishGame": "“{{title}}” will no longer be public. Its owner can publish it again."
   },
   "videoPage": {
     "open": "Open video page",
@@ -710,5 +733,22 @@
     "rateThis": "Rate it",
     "yours": "Your rating",
     "remove": "Remove my rating"
+  },
+  "review": {
+    "pending": "Awaiting review",
+    "rejected": "Not accepted",
+    "rejectedReason": "Not accepted: {{reason}}",
+    "request": "Ask to publish",
+    "withdraw": "Withdraw request",
+    "pendingNotice": "An admin will review this video before it is published.",
+    "rejectedNotice": "An admin did not publish this video: {{reason}}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "unread_one": "{{count}} unread notification",
+    "unread_other": "{{count}} unread notifications",
+    "video_accepted": "“{{title}}” is now published.",
+    "video_rejected": "“{{title}}” was not published: {{reason}}"
   }
 }

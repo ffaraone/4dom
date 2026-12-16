@@ -6,8 +6,10 @@ partidas, empezando por la última modificada.
 ![La lista de partidas](../screenshots/es/02-games-list.png)
 
 !!! info "Quién ve cada partida"
-    Los usuarios normales ven y modifican **solo sus propias** partidas. Los administradores ven
-    y pueden modificar **todas** las partidas.
+    **Mis partidas** muestra las partidas que has creado. **Compartidas conmigo** muestra las
+    partidas que otras personas [han compartido contigo](../sharing/share.md#partidas-compartidas-contigo).
+    Los administradores tienen además **Todas las partidas**, en solo lectura. Las partidas
+    publicadas están en **Explorar**; consulta [Publicar y valorar](../sharing/publish.md).
 
 ## Crear una partida
 
@@ -46,7 +48,13 @@ Puedes cambiar la presentación en cualquier momento. Los nombres de los jugador
 el jugador que sale **se bloquean en cuanto hay jugadas**. Para cambiarlos,
 [borra las jugadas](play.md#deshacer-y-borrar) primero.
 
+Una partida que solo puedes ver (compartida en solo lectura, publicada, o cualquier partida si
+eres administrador) se abre en **Repetición**, la única pestaña que ves. Consulta
+[Compartir una partida](../sharing/share.md#quien-puede-hacer-que).
+
 ## Eliminar una partida
 
 Abre el menú :material-dots-vertical: al final de la fila de la partida, elige **Eliminar** y
-confirma con **Eliminar** en la ventana que se abre. Eliminar una partida no se puede deshacer.
+confirma con **Eliminar** en la ventana que se abre. Eliminar una partida también elimina sus
+vídeos y no se puede deshacer. Solo el propietario de la partida (o un administrador) puede
+eliminarla; los editores no.
