@@ -190,6 +190,8 @@ class GameOut(BaseModel):
     owner: UserCard | None = None
     authors: list[UserCard] = []
     rating: ItemRating = ItemRating()
+    # the number of users it is shared with; only for its owner
+    shared_count: int = 0
     audience: Audience = Audience.private
     published_at: datetime | None = None
     # the game this one was copied from (F8.17), when the caller may still open it

@@ -389,6 +389,16 @@ function attempt(
   return { tiles, arms: finalArms };
 }
 
+/**
+ * A game's layout as the game page draws it: the table always has its default size and the
+ * hands are always drawn, whatever older versions saved.
+ */
+export function displayLayout(layout: LayoutSettings): LayoutSettings {
+  if (layout.table === undefined && layout.show_hands === undefined) return layout;
+  const { table: _table, show_hands: _hands, ...rest } = layout;
+  return rest;
+}
+
 export function layoutLine(placed: PlacedTile[], settings: LayoutSettings = {}): LineLayout {
   const table = settings.table ?? DEFAULT_TABLE;
   if (placed.length === 0) return { tiles: [], ends: [], table, scale: 1 };

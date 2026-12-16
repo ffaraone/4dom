@@ -114,6 +114,9 @@ async def to_out(db: AsyncSession, game: Game, access: Access, user: User) -> Ga
     out.owner = next((a for a in out.authors if a.id == game.owner_id), None)
     out.rating = ratings[game.id]
     out.copied_from = await _copied_from(db, user, game)
+    if access == Access.owner:
+        query = select(func.count()).select_from(GameShare).where(GameShare.game_id == game.id)
+        out.shared_count = (await db.execute(query)).scalar_one()
     rules = _rules(game)
     try:
         out.state = state_to_dict(replay(_hands(game), game.first_seat, _moves(game), rules), rules)
@@ -382,22 +385,29 @@ async def undo_move(
     db: DB,
     user: CurrentUser,
     auto_pass: bool = False,
+    auto_play: bool = False,
     expected_moves: int | None = None,
 ) -> GameOut:
     """Remove the last move. With ``auto_pass``, first remove the trailing passes of players
-    who held no tile that fits (the ones automatic passing adds), then the move before them."""
+    who held no tile that fits (the ones automatic passing adds), then the move before them.
+    ``auto_play`` does the same with the trailing tiles played by players who had a single
+    possible move (the ones the client plays automatically)."""
     game, access = await get_game(db, user, game_id, Access.edit, lock=True)
     _check_expected(game, expected_moves)
     if not game.moves:
         raise ApiError(status.HTTP_409_CONFLICT, "games.no_move_to_undo", "no move to undo")
     keep = len(game.moves)
-    if auto_pass:
+    if auto_pass or auto_play:
         try:
             state = replay(_hands(game), game.first_seat, _moves(game), _rules(game))
             forced = set(state.forced_moves)
         except DominoError:
             forced = set()
-        while keep > 1 and game.moves[keep - 1].get("tile") is None and keep - 1 in forced:
+
+        def automatic(move: dict) -> bool:
+            return auto_pass if move.get("tile") is None else auto_play
+
+        while keep > 1 and keep - 1 in forced and automatic(game.moves[keep - 1]):
             keep -= 1
     game.moves = game.moves[: keep - 1]
     flag_modified(game, "moves")

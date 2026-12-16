@@ -15,13 +15,14 @@ import {
   Globe,
   GlobeLock,
   Undo2,
+  Users,
+  Lock,
 } from "lucide-react";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { NativeSelect } from "@/components/base/select/select-native";
-import { Slider } from "@/components/base/slider/slider";
 import { cx } from "@/utils/cx";
 import { ApiError, api } from "../api/client";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
@@ -36,6 +37,7 @@ import { ShareDialog } from "../components/ShareDialog";
 import { PublicBadge } from "../components/ContentCards";
 import { PublishDialog } from "../components/PublishDialog";
 import { GameAbout } from "../components/GameAbout";
+import { PngExportDialog } from "../components/PngExportDialog";
 import {
   DominoTable,
   PAIR_COLORS,
@@ -45,9 +47,9 @@ import {
   THINKING_COLORS,
   type ThemeName,
 } from "../components/Table";
-import { DEFAULT_TABLE, cachedLayoutLine, layoutLine } from "../domino/layout";
+import { cachedLayoutLine, displayLayout, layoutLine } from "../domino/layout";
 import { distinctMoves, endForTile, nearestEnd } from "../domino/play";
-import { downloadPng, downloadSvg } from "../domino/export";
+import { downloadSvg } from "../domino/export";
 import { buildTimeline, parsePosition, replaySettings } from "../domino/playback";
 import { flightSlot, snapshots } from "../domino/timeline";
 import { useReplayClock } from "../domino/useReplayClock";
@@ -75,6 +77,11 @@ const isStale = (e: unknown) => e instanceof ApiError && e.code === "games.stale
 /** localStorage key of the "pass automatically" choice of the Play tab. */
 const AUTO_PASS_KEY = "4dom.autoPass";
 const readAutoPass = () => globalThis.localStorage?.getItem(AUTO_PASS_KEY) === "1";
+/** localStorage key of the "play single moves automatically" choice (on unless turned off). */
+const AUTO_PLAY_KEY = "4dom.autoPlay";
+const readAutoPlay = () => globalThis.localStorage?.getItem(AUTO_PLAY_KEY) !== "0";
+/** how long a single move waits before it is played by itself, so it can be seen */
+const AUTO_PLAY_DELAY = 450;
 
 /** Why the game has no state yet (incomplete setup), in the current language. */
 function stateErrorText(game: Game): string | null {
@@ -85,7 +92,7 @@ function stateErrorText(game: Game): string | null {
   );
 }
 
-type LayoutFlag = "show_hands" | "show_labels" | "show_numbers" | "auto_turns";
+type LayoutFlag = "show_labels" | "show_numbers" | "show_players" | "auto_turns";
 
 /** A yes/no setting of the Display tab, saved with the game's layout. */
 function LayoutCheckbox({
@@ -131,6 +138,11 @@ export function GamePage() {
   const [thinking, setThinking] = useState<Thinking>("N");
   /** pass for the players who hold no tile that fits, without a click */
   const [autoPass, setAutoPassState] = useState(readAutoPass);
+  /** play the move of a player who has a single possible one, without a click */
+  const [autoPlay, setAutoPlayState] = useState(readAutoPlay);
+  /** a move is on its way to the server: no automatic move meanwhile */
+  const sending = useRef(false);
+  const [exportingPng, setExportingPng] = useState(false);
   const [draft, setDraft] = useState<{
     hands: Tile[][];
     players: string[];
@@ -217,7 +229,7 @@ export function GamePage() {
 
   // while a player thinks, lay out the table after their move, so it is ready when it lands
   const nextPlaced = tab === "replay" ? snaps[position + 1]?.placed : undefined;
-  const gameLayout = game?.layout;
+  const gameLayout = useMemo(() => game && displayLayout(game.layout), [game]);
   useEffect(() => {
     if (!nextPlaced || !gameLayout) return;
     const id = setTimeout(() => cachedLayoutLine(nextPlaced, gameLayout), 0);
@@ -264,6 +276,15 @@ export function GamePage() {
     }
   };
 
+  /** the share dialog changed who has the game: count them again for the header */
+  const closeSharing = () => {
+    setSharing(false);
+    void api.games
+      .get(id)
+      .then((g) => setGame((cur) => cur && { ...cur, shared_count: g.shared_count }))
+      .catch(() => undefined);
+  };
+
   const setAutoPass = (on: boolean) => {
     setAutoPassState(on);
     globalThis.localStorage?.setItem(AUTO_PASS_KEY, on ? "1" : "0");
@@ -280,17 +301,44 @@ export function GamePage() {
   };
 
   const run = async (fn: () => Promise<Game>) => {
+    sending.current = true;
     try {
       apply(await fn());
     } catch (e) {
       // someone else changed the game meanwhile (F8.6): show what it is now
       if (isStale(e)) await load();
       setError(e);
+    } finally {
+      sending.current = false;
     }
   };
 
-  const layout: LayoutSettings = useMemo(() => game?.layout ?? {}, [game]);
+  const setAutoPlay = (on: boolean) => {
+    setAutoPlayState(on);
+    globalThis.localStorage?.setItem(AUTO_PLAY_KEY, on ? "1" : "0");
+  };
+
+  const layout: LayoutSettings = useMemo(() => displayLayout(game?.layout ?? {}), [game]);
   const line = useMemo(() => layoutLine(game?.state?.placed ?? [], layout), [game, layout]);
+
+  // the single possible move of the player to move (one tile, one place), if any
+  const onlyMove = useMemo(() => {
+    const st = game?.state;
+    if (!st || st.status !== "playing" || !st.forced || st.current_seat === null) return null;
+    const moves = distinctMoves(st.legal_moves, st.ends, nearestEnd(line, st.current_seat));
+    return moves.length === 1 ? moves[0] : null;
+  }, [game, line]);
+
+  // ... is played by itself on the Play tab, after a moment
+  const autoMove = autoPlay && canEdit && tab === "play" ? onlyMove : null;
+  useEffect(() => {
+    if (!autoMove) return;
+    const timer = setTimeout(() => {
+      if (!sending.current) void playWith({ tile: autoMove.tile, end: autoMove.end });
+    }, AUTO_PLAY_DELAY);
+    return () => clearTimeout(timer);
+    // playWith reads the current game: a new game is a new effect anyway
+  }, [autoMove]);
   const setLayout = (patch: Partial<LayoutSettings>) => {
     if (!game) return;
     const next = { ...layout, ...patch };
@@ -363,7 +411,6 @@ export function GamePage() {
     if (end === null) setSelected(tile);
     else void playWith({ tile, end });
   };
-  const table = layout.table ?? DEFAULT_TABLE;
   const slug = game.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
   const moveNo = game.moves.length;
   const seatName = (seat: number) => t(`seats.${SEAT_KEYS[seat]}`);
@@ -377,7 +424,6 @@ export function GamePage() {
   const stateError = stateErrorText(game);
   const visible = visibleHands(layout);
   const activePreset = matchPreset(visible);
-  const showHands = layout.show_hands ?? true;
   const setVisible = (v: Visibility) => setLayout({ visible_hands: v });
   const visibility = effectiveVisibility(visible, { tab, reveal });
 
@@ -417,102 +463,126 @@ export function GamePage() {
 
   return (
     <main className="game-page mx-auto w-full max-w-[1600px] px-4 pt-4 pb-8 sm:px-6">
-      <header className="mb-4 flex flex-wrap items-center gap-3">
-        <Button
-          color="tertiary"
-          size="sm"
-          iconLeading={ArrowLeft}
-          href="/"
-          aria-label={t("game.back")}
-        />
-        {canEdit ? (
-          <input
-            className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
-            aria-label={t("game.titleLabel")}
-            value={game.title}
-            onChange={(e) => setGame({ ...game, title: e.target.value })}
-            onBlur={() => run(() => api.games.update(game.id, { title: game.title }))}
+      <header className="mb-4 flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            color="tertiary"
+            size="sm"
+            iconLeading={ArrowLeft}
+            href="/"
+            aria-label={t("game.back")}
           />
-        ) : (
-          <h1 className="title px-2 py-1 text-xl font-semibold text-primary">{game.title}</h1>
-        )}
-        {state ? (
-          <Badge
-            type="pill-color"
-            size="md"
-            color={
-              state.status === "finished"
-                ? "success"
-                : state.status === "playing"
-                  ? "brand"
-                  : "gray"
-            }
-          >
-            {t("game.statusLine", { status: t(`game.status.${state.status}`), move: moveNo })}
-          </Badge>
-        ) : (
-          <Badge type="pill-color" size="md" color="warning">
-            {t("game.setupIncomplete")}
-          </Badge>
-        )}
-        {game.owner && game.owner.id !== user?.id && (
-          <Badge type="pill-color" size="md" color="gray">
-            {t(
-              `game.ownedBy.${game.access === "view" && (game.audience === "public" || user?.role === "admin") ? "public" : game.access}`,
-              { name: game.owner.name },
+          {canEdit ? (
+            <input
+              className="title [field-sizing:content] max-w-full min-w-48 rounded-lg bg-transparent px-2 py-1 text-xl font-semibold text-primary outline-none hover:bg-primary focus:bg-primary focus:ring-2 focus:ring-brand md:max-w-[40rem]"
+              aria-label={t("game.titleLabel")}
+              value={game.title}
+              onChange={(e) => setGame({ ...game, title: e.target.value })}
+              onBlur={() => run(() => api.games.update(game.id, { title: game.title }))}
+            />
+          ) : (
+            <h1 className="title px-2 py-1 text-xl font-semibold text-primary">{game.title}</h1>
+          )}
+          <span className="flex flex-1 justify-end gap-2">
+            {/* a copy is for the game's editors, not for anyone who can see it */}
+            {!isOwner && canEdit && (
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={Copy}
+                isLoading={copying}
+                onPress={() => void copyGame()}
+              >
+                {t("game.copy")}
+              </Button>
             )}
-          </Badge>
-        )}
-        {game.audience === "public" && <PublicBadge size="md" />}
-        {game.copied_from && (
-          <Button color="link-gray" size="sm" href={`/games/${game.copied_from.id}`}>
-            {t("game.copiedFrom", { title: game.copied_from.title })}
-          </Button>
-        )}
-        <span className="flex flex-1 justify-end gap-2">
-          {/* a copy is for the game's editors, not for anyone who can see it */}
-          {!isOwner && canEdit && (
-            <Button
-              color="secondary"
+            {isOwner && (
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={Globe}
+                onPress={() => setPublishing(true)}
+              >
+                {t("publish.button")}
+              </Button>
+            )}
+            {!isOwner && game.can_unpublish && (
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={GlobeLock}
+                onPress={() => setModerating(true)}
+              >
+                {t("moderation.unpublish")}
+              </Button>
+            )}
+            {isOwner && (
+              <Button
+                color="secondary"
+                size="sm"
+                iconLeading={Share2}
+                onPress={() => setSharing(true)}
+              >
+                {t("share.button")}
+              </Button>
+            )}
+          </span>
+        </div>
+        {/* how the game stands, under its title */}
+        <div className="flex flex-wrap items-center gap-2 pl-11">
+          {state ? (
+            <Badge
+              type="pill-color"
               size="sm"
-              iconLeading={Copy}
-              isLoading={copying}
-              onPress={() => void copyGame()}
+              color={
+                state.status === "finished"
+                  ? "success"
+                  : state.status === "playing"
+                    ? "brand"
+                    : "gray"
+              }
             >
-              {t("game.copy")}
+              {t("game.statusLine", { status: t(`game.status.${state.status}`), move: moveNo })}
+            </Badge>
+          ) : (
+            <Badge type="pill-color" size="sm" color="warning">
+              {t("game.setupIncomplete")}
+            </Badge>
+          )}
+          {game.owner && game.owner.id !== user?.id && (
+            <Badge type="pill-color" size="sm" color="gray">
+              {t(
+                `game.ownedBy.${game.access === "view" && (game.audience === "public" || user?.role === "admin") ? "public" : game.access}`,
+                { name: game.owner.name },
+              )}
+            </Badge>
+          )}
+          {/* who else has it: only its owner knows */}
+          {isOwner &&
+            (game.shared_count > 0 ? (
+              <Badge type="pill-color" size="sm" color="indigo">
+                <span className="flex items-center gap-1">
+                  <Users className="size-3" aria-hidden />
+                  {t("game.shared", { count: game.shared_count })}
+                </span>
+              </Badge>
+            ) : (
+              game.audience !== "public" && (
+                <Badge type="pill-color" size="sm" color="gray">
+                  <span className="flex items-center gap-1">
+                    <Lock className="size-3" aria-hidden />
+                    {t("game.notShared")}
+                  </span>
+                </Badge>
+              )
+            ))}
+          {game.audience === "public" && <PublicBadge size="sm" />}
+          {game.copied_from && (
+            <Button color="link-gray" size="sm" href={`/games/${game.copied_from.id}`}>
+              {t("game.copiedFrom", { title: game.copied_from.title })}
             </Button>
           )}
-          {isOwner && (
-            <Button
-              color="secondary"
-              size="sm"
-              iconLeading={Globe}
-              onPress={() => setPublishing(true)}
-            >
-              {t("publish.button")}
-            </Button>
-          )}
-          {!isOwner && game.can_unpublish && (
-            <Button
-              color="secondary"
-              size="sm"
-              iconLeading={GlobeLock}
-              onPress={() => setModerating(true)}
-            >
-              {t("moderation.unpublish")}
-            </Button>
-          )}
-          {isOwner && (
-            <Button
-              color="secondary"
-              size="sm"
-              iconLeading={Share2}
-              onPress={() => setSharing(true)}
-            >
-              {t("share.button")}
-            </Button>
-          )}
-        </span>
+        </div>
       </header>
 
       <div className="game-body">
@@ -527,7 +597,7 @@ export function GamePage() {
                   snaps={snaps}
                   clock={clock}
                   visibility={visible}
-                  reveal={reveal && showHands && !visible.every(Boolean)}
+                  reveal={reveal && !visible.every(Boolean)}
                   onClose={closeStudio}
                   onSaved={savedVideo}
                   onBusy={setStudioBusy}
@@ -741,12 +811,20 @@ export function GamePage() {
                 </>
               )}
               {state && (
-                <Checkbox
-                  label={t("game.play.autoPass")}
-                  hint={t("game.play.autoPassHint")}
-                  isSelected={autoPass}
-                  onChange={setAutoPass}
-                />
+                <>
+                  <Checkbox
+                    label={t("game.play.autoPlay")}
+                    hint={t("game.play.autoPlayHint")}
+                    isSelected={autoPlay}
+                    onChange={setAutoPlay}
+                  />
+                  <Checkbox
+                    label={t("game.play.autoPass")}
+                    hint={t("game.play.autoPassHint")}
+                    isSelected={autoPass}
+                    onChange={setAutoPass}
+                  />
+                </>
               )}
               <div className="flex gap-3">
                 <Button
@@ -754,7 +832,9 @@ export function GamePage() {
                   size="sm"
                   iconLeading={Undo2}
                   isDisabled={moveNo === 0}
-                  onPress={() => run(() => api.games.undo(game.id, autoPass, moveNo))}
+                  onPress={() =>
+                    run(() => api.games.undo(game.id, { pass: autoPass, play: autoPlay }, moveNo))
+                  }
                 >
                   {t("game.play.undo")}
                 </Button>
@@ -822,7 +902,7 @@ export function GamePage() {
                   clock={clock}
                   settings={settings}
                   onSettings={setReplay}
-                  reveal={visible.every(Boolean) || !showHands ? null : reveal}
+                  reveal={visible.every(Boolean) ? null : reveal}
                   onReveal={() => setReveal((r) => !r)}
                   layout={layout}
                   savedVisibility={visible}
@@ -847,43 +927,7 @@ export function GamePage() {
                   label: t(`game.display.themes.${name}`),
                 }))}
               />
-              <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-secondary">
-                  {t("game.display.tableWidth", { value: table.w })}
-                </span>
-                <Slider
-                  aria-label={t("game.display.tableWidth", { value: table.w })}
-                  minValue={12}
-                  maxValue={40}
-                  value={table.w}
-                  formatOptions={{ style: "decimal" }}
-                  onChange={(v) => setLayout({ table: { ...table, w: v as number } })}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="text-sm font-medium text-secondary">
-                  {t("game.display.tableHeight", { value: table.h })}
-                </span>
-                <Slider
-                  aria-label={t("game.display.tableHeight", { value: table.h })}
-                  minValue={8}
-                  maxValue={30}
-                  value={table.h}
-                  formatOptions={{ style: "decimal" }}
-                  onChange={(v) => setLayout({ table: { ...table, h: v as number } })}
-                />
-              </div>
-              <LayoutCheckbox
-                layout={layout}
-                field="show_hands"
-                label={t("game.display.showHands")}
-                fallback={true}
-                onChange={setLayout}
-              />
-              <fieldset
-                className="visibility flex flex-col gap-3 rounded-lg p-3 ring-1 ring-secondary ring-inset disabled:opacity-50"
-                disabled={!showHands}
-              >
+              <fieldset className="visibility flex flex-col gap-3 rounded-lg p-3 ring-1 ring-secondary ring-inset">
                 <legend className="px-1 text-sm font-semibold text-primary">
                   {t("game.display.visibleHands")}
                 </legend>
@@ -891,7 +935,6 @@ export function GamePage() {
                   <Button
                     size="sm"
                     color={activePreset?.kind === "all" ? "primary" : "secondary"}
-                    isDisabled={!showHands}
                     onPress={() => setVisible(preset("all"))}
                   >
                     {t("game.display.presets.all")}
@@ -899,7 +942,6 @@ export function GamePage() {
                   <Button
                     size="sm"
                     color={activePreset?.kind === "none" ? "primary" : "secondary"}
-                    isDisabled={!showHands}
                     onPress={() => setVisible(preset("none"))}
                   >
                     {t("game.display.presets.none")}
@@ -941,7 +983,6 @@ export function GamePage() {
                   {[0, 1, 2, 3].map((seat) => (
                     <Checkbox
                       key={seat}
-                      isDisabled={!showHands}
                       isSelected={visible[seat]}
                       onChange={(on) => {
                         const next: Visibility = [...visible];
@@ -962,7 +1003,7 @@ export function GamePage() {
                   className="self-start"
                   iconLeading={reveal ? EyeOff : Eye}
                   aria-pressed={reveal}
-                  isDisabled={!showHands || visible.every(Boolean)}
+                  isDisabled={visible.every(Boolean)}
                   onPress={() => setReveal((r) => !r)}
                 >
                   {reveal ? t("game.display.hide") : t("game.display.reveal")}
@@ -980,6 +1021,13 @@ export function GamePage() {
                 layout={layout}
                 field="show_numbers"
                 label={t("game.display.showNumbers")}
+                fallback={true}
+                onChange={setLayout}
+              />
+              <LayoutCheckbox
+                layout={layout}
+                field="show_players"
+                label={t("game.display.showPlayers")}
                 fallback={false}
                 onChange={setLayout}
               />
@@ -1013,13 +1061,7 @@ export function GamePage() {
               <div className="flex flex-col gap-2 border-t border-secondary pt-4">
                 <h4 className={sectionTitle}>{t("game.display.export")}</h4>
                 <div className="flex gap-3">
-                  <Button
-                    size="sm"
-                    iconLeading={FileImage}
-                    onPress={() =>
-                      svgRef.current && downloadPng(svgRef.current, `${slug}-move-${moveNo}.png`, 3)
-                    }
-                  >
+                  <Button size="sm" iconLeading={FileImage} onPress={() => setExportingPng(true)}>
                     {t("game.display.png")}
                   </Button>
                   <Button
@@ -1068,7 +1110,13 @@ export function GamePage() {
         onClose={() => setModerating(false)}
         onConfirm={() => run(() => api.games.update(game.id, { audience: "private" }))}
       />
-      {isOwner && <ShareDialog game={game} isOpen={sharing} onClose={() => setSharing(false)} />}
+      <PngExportDialog
+        isOpen={exportingPng}
+        onClose={() => setExportingPng(false)}
+        svg={() => svgRef.current}
+        filename={`${slug}-move-${moveNo}.png`}
+      />
+      {isOwner && <ShareDialog game={game} isOpen={sharing} onClose={closeSharing} />}
       {isOwner && (
         <PublishDialog
           game={game}

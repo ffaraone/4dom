@@ -245,10 +245,17 @@ export const api = {
     ) => request<Game>(`/games/${id}/moves`, { method: "POST", body: json(move) }),
     updateMove: (id: string, index: number, data: { thinking: Thinking }) =>
       request<Game>(`/games/${id}/moves/${index}`, { method: "PATCH", body: json(data) }),
-    /** With `autoPass`, the trailing automatic passes go together with the move before them. */
-    undo: (id: string, autoPass = false, expectedMoves?: number) =>
+    /**
+     * With `auto.pass` (`auto.play`), the trailing automatic passes (plays of a single possible
+     * move) go together with the move before them.
+     */
+    undo: (id: string, auto: { pass?: boolean; play?: boolean } = {}, expectedMoves?: number) =>
       request<Game>(
-        `/games/${id}/moves/last?${query({ auto_pass: autoPass || undefined, expected_moves: expectedMoves })}`,
+        `/games/${id}/moves/last?${query({
+          auto_pass: auto.pass || undefined,
+          auto_play: auto.play || undefined,
+          expected_moves: expectedMoves,
+        })}`,
         { method: "DELETE" },
       ),
     reset: (id: string, expectedMoves?: number) =>

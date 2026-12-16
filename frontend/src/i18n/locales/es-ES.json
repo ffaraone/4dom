@@ -143,7 +143,9 @@
       "moves": "Jugadas",
       "resetTitle": "Reiniciar las jugadas",
       "autoPass": "Pasar automáticamente",
-      "autoPassHint": "Un jugador sin ficha que encaje pasa enseguida. Deshacer quita también estos pases."
+      "autoPassHint": "Un jugador sin ficha que encaje pasa enseguida. Deshacer quita también estos pases.",
+      "autoPlay": "Jugar automáticamente las jugadas únicas",
+      "autoPlayHint": "Cuando un jugador tiene una sola jugada posible (una ficha, un sitio), se juega enseguida. Deshacer también la quita."
     },
     "result": {
       "domino": "¡Dominó!",
@@ -168,9 +170,6 @@
         "wood": "Madera",
         "paper": "Papel"
       },
-      "tableWidth": "Ancho de la mesa (en fichas): {{value}}",
-      "tableHeight": "Alto de la mesa: {{value}}",
-      "showHands": "Mostrar las manos alrededor de la mesa",
       "visibleHands": "Manos visibles",
       "presets": {
         "all": "Todas",
@@ -191,9 +190,16 @@
       "none": "ninguno",
       "clear": "quitar",
       "export": "Exportar",
-      "png": "PNG (3×)",
+      "png": "PNG…",
       "svg": "SVG",
-      "exportHelp": "El SVG es vectorial: ideal para imprimir. El PNG se genera a tres veces el tamaño en pantalla."
+      "exportHelp": "El SVG es vectorial: ideal para imprimir. Para el PNG eliges el tamaño en píxeles.",
+      "showPlayers": "Mostrar quién jugó cada ficha",
+      "pngTitle": "Exportar un PNG",
+      "pngDescription": "La imagen mantiene las proporciones de la mesa: cambia el ancho o el alto y el otro se ajusta.",
+      "pngWidth": "Ancho (px)",
+      "pngHeight": "Alto (px)",
+      "pngDownload": "Descargar",
+      "pngLimits": "Cada lado entre {{min}} y {{max}} píxeles."
     },
     "replay": {
       "controls": "Controles de la repetición",
@@ -400,7 +406,10 @@
       "by_one": "Autor",
       "by_other": "Autores",
       "none": "Sin descripción."
-    }
+    },
+    "shared_one": "Compartida con {{count}} persona",
+    "shared_other": "Compartida con {{count}} personas",
+    "notShared": "Sin compartir"
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
@@ -409,7 +418,9 @@
     "clickToGive": "Haz clic en una ficha para dársela a <b>{{name}}</b>; otro clic se la quita.",
     "deal": "Repartir al azar",
     "clear": "Vaciar las manos",
-    "complete": "Dar las fichas restantes a {{name}}"
+    "complete": "Dar las fichas restantes a {{name}}",
+    "dragHint": "Arrastra a un jugador por el asa hasta otro asiento para intercambiarlos, fichas incluidas.",
+    "dragHandle": "Mover a {{name}} a otro asiento"
   },
   "table": {
     "opens": "sale",

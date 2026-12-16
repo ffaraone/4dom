@@ -46,9 +46,11 @@ export interface TileProps {
   cx?: number;
   cy?: number;
   angle?: number;
-  /** move number badge; kept upright regardless of the tile rotation */
+  /** move number badge, centred on a corner; kept upright regardless of the tile rotation */
   badge?: string;
   badgeColor?: string;
+  /** who played the tile (a short tag), on the opposite corner; kept upright */
+  tag?: string;
   /** visual emphasis for the current selection / last move */
   highlight?: "selected" | "last" | "playable" | "dim";
   onClick?: () => void;
@@ -171,6 +173,7 @@ export const DominoTile = memo(function DominoTile({
   angle = 0,
   badge,
   badgeColor = "#2b4c7e",
+  tag,
   highlight,
   onClick,
   title,
@@ -242,9 +245,7 @@ export const DominoTile = memo(function DominoTile({
       <Pips value={left} cx={-unit / 2} unit={unit} />
       <Pips value={right} cx={unit / 2} unit={unit} />
       {badge && (
-        <g
-          transform={`translate(${-w / 2 + unit * 0.16} ${-h / 2 + unit * 0.16}) rotate(${-angle})`}
-        >
+        <g transform={`translate(${-w / 2} ${-h / 2}) rotate(${-angle})`} pointerEvents="none">
           <circle r={unit * 0.17} fill={badgeColor} stroke="#fff" strokeWidth={unit * 0.025} />
           <text
             textAnchor="middle"
@@ -258,9 +259,76 @@ export const DominoTile = memo(function DominoTile({
           </text>
         </g>
       )}
+      {tag && (
+        <g
+          transform={`translate(${w / 2} ${h / 2}) rotate(${-angle})`}
+          pointerEvents="none"
+          data-tile-tag=""
+        >
+          <rect
+            x={-unit * (0.11 + 0.08 * [...tag].length)}
+            y={-unit * 0.15}
+            width={unit * (0.22 + 0.16 * [...tag].length)}
+            height={unit * 0.3}
+            rx={unit * 0.15}
+            fill="#fdfaf2"
+            stroke={badgeColor}
+            strokeWidth={unit * 0.04}
+          />
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={unit * 0.19}
+            fontFamily="ui-sans-serif, system-ui, Helvetica, Arial"
+            fontWeight={800}
+            fill={badgeColor}
+          >
+            {tag}
+          </text>
+        </g>
+      )}
     </g>
   );
 });
+
+/** The "u" of the Capicúa logo (brand/capicua-icon.svg), centred near (0, -31.5). */
+const LOGO_U =
+  "M-5.28 -11.34C1.16 -11.34 5.1 -14.92 7.25 -20.5L7.42 -11.84H19.16V-51.84H6.67V-29.01C6.67 -24.36 3.92 -21.61 -0.16 -21.61C-4.24 -21.61 -6.67 -24.29 -6.67 -28.8V-51.84H-19.16V-26.36C-19.16 -17.31 -13.69 -11.34 -5.28 -11.34Z";
+
+/**
+ * The Capicúa mark on the back of a tile: the "u" with its accent, a little red domino.
+ * Drawn along the long axis, facing the player who holds the tile.
+ */
+function BackLogo({ unit }: { unit: number }) {
+  // the mark spans about 38 × 68 logo units (the accent included), centred on (0, -45)
+  const k = (unit * 1.15) / 68;
+  return (
+    <g transform={`rotate(90) scale(${k}) translate(0 45)`} pointerEvents="none">
+      <path d={LOGO_U} fill="#e9dcb8" fillOpacity={0.9} />
+      <g transform="translate(6 -69.3) rotate(28)">
+        <rect
+          x={-5.5}
+          y={-10}
+          width={11}
+          height={20}
+          rx={3}
+          fill="#d23a3a"
+          stroke="#0e141b"
+          strokeWidth={2}
+        />
+        <line
+          x1={-2.5}
+          y1={0}
+          x2={2.5}
+          y2={0}
+          stroke="#fff8ec"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+        />
+      </g>
+    </g>
+  );
+}
 
 export interface TileBackProps {
   unit: number;
@@ -303,18 +371,7 @@ export const TileBack = memo(function TileBack({ unit, cx = 0, cy = 0, angle = 0
         stroke="#0e141b"
         strokeWidth={unit * 0.035}
       />
-      {/* centre mark */}
-      <rect
-        x={-unit * 0.3}
-        y={-unit * 0.18}
-        width={unit * 0.6}
-        height={unit * 0.36}
-        rx={unit * 0.06}
-        fill="none"
-        stroke="#c9b27a"
-        strokeOpacity="0.7"
-        strokeWidth={unit * 0.04}
-      />
+      <BackLogo unit={unit} />
     </g>
   );
 });

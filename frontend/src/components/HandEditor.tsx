@@ -1,5 +1,6 @@
-import { Eraser, Shuffle, WandSparkles } from "lucide-react";
-import { useState } from "react";
+import { Eraser, GripVertical, Shuffle, WandSparkles } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { useDrag, useDrop } from "react-aria";
 import { Button } from "@/components/base/buttons/button";
 import { Trans, useTranslation } from "react-i18next";
 import type { Tile } from "../api/types";
@@ -57,6 +58,91 @@ export function completeHand(hands: Tile[][], seat: number): Tile[][] {
   );
 }
 
+/**
+ * The setup with the players of seats `a` and `b` swapped, each with their tiles; the
+ * opener follows the player.
+ */
+export function swapSeats(
+  setup: { hands: Tile[][]; players: string[]; firstSeat: number },
+  a: number,
+  b: number,
+): { hands: Tile[][]; players: string[]; firstSeat: number } {
+  const swap = <T,>(list: T[]) => list.map((x, i) => (i === a ? list[b] : i === b ? list[a] : x));
+  const { firstSeat } = setup;
+  return {
+    hands: swap(setup.hands),
+    players: swap(setup.players),
+    firstSeat: firstSeat === a ? b : firstSeat === b ? a : firstSeat,
+  };
+}
+
+/** drag data of a seat card: its seat number */
+const SEAT_DRAG_TYPE = "application/x-4dom-seat";
+
+/** A seat's card, which can be dragged by its handle onto another seat's card. */
+function SeatCard({
+  seat,
+  name,
+  active,
+  disabled,
+  onActivate,
+  onSwap,
+  children,
+}: {
+  seat: number;
+  name: string;
+  active: boolean;
+  disabled?: boolean;
+  onActivate: () => void;
+  /** a player dragged from seat `from` was dropped here */
+  onSwap: (from: number) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
+  const { dragProps, isDragging } = useDrag({
+    getItems: () => [{ [SEAT_DRAG_TYPE]: String(seat), "text/plain": name }],
+    getAllowedDropOperations: () => ["move"],
+    isDisabled: disabled,
+  });
+  const { dropProps, isDropTarget } = useDrop({
+    ref,
+    isDisabled: disabled,
+    getDropOperation: (types) => (types.has(SEAT_DRAG_TYPE) ? "move" : "cancel"),
+    onDrop: async (e) => {
+      for (const item of e.items) {
+        if (item.kind !== "text" || !item.types.has(SEAT_DRAG_TYPE)) continue;
+        const from = Number(await item.getText(SEAT_DRAG_TYPE));
+        if (from !== seat && from >= 0 && from < 4) onSwap(from);
+      }
+    },
+  });
+  return (
+    <div
+      ref={ref}
+      {...dropProps}
+      className={`seat-card flex gap-1.5 ${active ? "active" : ""} ${
+        isDropTarget ? "drop-target" : ""
+      } ${isDragging ? "dragging" : ""}`}
+      onClick={onActivate}
+    >
+      {!disabled && (
+        <div
+          {...dragProps}
+          role="button"
+          tabIndex={0}
+          className="seat-handle"
+          aria-label={t("hand.dragHandle", { name })}
+          title={t("hand.dragHandle", { name })}
+        >
+          <GripVertical className="size-4" aria-hidden />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
+    </div>
+  );
+}
+
 const SEAT_TINT = ["#2b4c7e", "#9b2e2e", "#3a6fb5", "#c24b4b"];
 
 export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Props) {
@@ -107,10 +193,20 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
     <div className="hand-editor flex flex-col gap-3">
       <div className="seat-grid grid grid-cols-1 gap-2">
         {[0, 1, 2, 3].map((seat) => (
-          <div
+          <SeatCard
             key={seat}
-            className={`seat-card flex flex-col gap-2 ${activeSeat === seat ? "active" : ""}`}
-            onClick={() => setActiveSeat(seat)}
+            seat={seat}
+            name={players[seat] || seatName(seat)}
+            active={activeSeat === seat}
+            disabled={disabled}
+            onActivate={() => setActiveSeat(seat)}
+            onSwap={(from) => {
+              setTexts({});
+              setError(null);
+              if (activeSeat === from) setActiveSeat(seat);
+              else if (activeSeat === seat) setActiveSeat(from);
+              onChange(swapSeats({ hands, players, firstSeat }, from, seat));
+            }}
           >
             <div className="seat-head flex items-center gap-2 text-sm">
               <span className="pair-dot" style={{ background: PAIR_COLORS[pairOf(seat)] }} />
@@ -150,9 +246,10 @@ export function HandEditor({ hands, players, firstSeat, onChange, disabled }: Pr
               onBlur={() => applyText(seat)}
               onKeyDown={(e) => e.key === "Enter" && applyText(seat)}
             />
-          </div>
+          </SeatCard>
         ))}
       </div>
+      {!disabled && <p className="text-xs text-tertiary">{t("hand.dragHint")}</p>}
 
       <p className="text-xs text-tertiary">
         <Trans

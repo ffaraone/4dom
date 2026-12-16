@@ -143,7 +143,9 @@
       "moves": "Moves",
       "resetTitle": "Reset the moves",
       "autoPass": "Pass automatically",
-      "autoPassHint": "A player who holds no tile that fits passes at once. Undo also takes back these passes."
+      "autoPassHint": "A player who holds no tile that fits passes at once. Undo also takes back these passes.",
+      "autoPlay": "Play single moves automatically",
+      "autoPlayHint": "When a player has only one possible move (one tile, one place), it is played at once. Undo also takes it back."
     },
     "result": {
       "domino": "Domino!",
@@ -168,9 +170,6 @@
         "wood": "Wood",
         "paper": "Paper"
       },
-      "tableWidth": "Table width (tile widths): {{value}}",
-      "tableHeight": "Table height: {{value}}",
-      "showHands": "Show hands around the table",
       "visibleHands": "Visible hands",
       "presets": {
         "all": "All",
@@ -191,9 +190,16 @@
       "none": "none",
       "clear": "clear",
       "export": "Export",
-      "png": "PNG (3×)",
+      "png": "PNG…",
       "svg": "SVG",
-      "exportHelp": "The SVG is vector: ideal for print. The PNG is rendered at three times the on-screen size."
+      "exportHelp": "The SVG is vector: ideal for print. For the PNG you choose the size in pixels.",
+      "showPlayers": "Show who played each tile",
+      "pngTitle": "Export a PNG",
+      "pngDescription": "The picture keeps the table's proportions: change the width or the height and the other follows.",
+      "pngWidth": "Width (px)",
+      "pngHeight": "Height (px)",
+      "pngDownload": "Download",
+      "pngLimits": "Each side between {{min}} and {{max}} pixels."
     },
     "replay": {
       "controls": "Replay controls",
@@ -400,7 +406,10 @@
       "by_one": "Author",
       "by_other": "Authors",
       "none": "No description."
-    }
+    },
+    "shared_one": "Shared with {{count}} person",
+    "shared_other": "Shared with {{count}} people",
+    "notShared": "Not shared"
   },
   "hand": {
     "playerName": "{{seat}} player name",
@@ -409,7 +418,9 @@
     "clickToGive": "Click a tile to give it to <b>{{name}}</b>; click again to take it back.",
     "deal": "Deal randomly",
     "clear": "Clear hands",
-    "complete": "Give the remaining tiles to {{name}}"
+    "complete": "Give the remaining tiles to {{name}}",
+    "dragHint": "Drag a player by the handle onto another seat to swap them, tiles included.",
+    "dragHandle": "Move {{name}} to another seat"
   },
   "table": {
     "opens": "opens",
