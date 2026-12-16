@@ -239,10 +239,15 @@ Done (step 2, video review; migration `0015_video_reviews`):
   header shows them. Everything goes through `core.notifications.notify`, where e-mail will
   be added.
 
+Done (step 3, blocked users; no migration):
+
+- `core/access.py` hides a game whose owner is blocked, and its videos, from everyone but
+  admins (404), and `available_games()` / `available_videos()` filter the lists: Explore,
+  *Shared with me*, profile counts, user ratings and the *Best rated* order. Games a blocked
+  user only edits stay.
+
 Still to do:
 
-- **Step 3, blocked users' content:** today it stays published; games owned by a blocked
-  user and their videos must be hidden from everyone but admins, in lists, pages and files.
 - **Step 4, login tracking:** `last_login_at`, `last_login_ip`, `last_login_country`,
   `last_login_region` and `last_login_city` on `User` (migration), set by every login path in
   `auth.py`; a GeoIP reader (e.g. `maxminddb`) behind `core/`; the `FOURDOM_GEOIP_DB` setting

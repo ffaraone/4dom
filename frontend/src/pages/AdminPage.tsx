@@ -83,6 +83,7 @@ export function AdminPage() {
         <TableCard.Header
           title={t("admin.accounts")}
           badge={t("admin.count", { count: users.length })}
+          description={t("admin.blockedHint")}
         />
         <Table aria-label={t("admin.accounts")} className="list">
           <Table.Header>

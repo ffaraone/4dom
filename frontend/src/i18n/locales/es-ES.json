@@ -474,7 +474,8 @@
       "rejectTitle": "Rechazar «{{title}}»",
       "rejectDescription": "Explica el motivo al propietario: lo leerá y podrá cambiar el vídeo y pedirlo de nuevo.",
       "reasonLabel": "Motivo"
-    }
+    },
+    "blockedHint": "Desactivar «Activa» bloquea a la persona: no puede iniciar sesión, y las partidas que posee y sus vídeos quedan ocultos para todos salvo los administradores hasta que la vuelvas a activar. Los administradores no se pueden bloquear."
   },
   "fields": {
     "email": "correo electrónico",

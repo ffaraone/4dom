@@ -19,6 +19,9 @@ Levels are ordered: ``owner`` includes ``edit``, which includes ``view``.
 - Ratings: only public items are rated, never by their authors (the game's owner and
   editors, for the game and for its videos). The ratings of a private item are seen only by
   its authors and admins.
+- A blocked user's content is not available: the games they own, and those games' videos,
+  are hidden from everyone but admins, whatever their audience or shares. Games they only
+  edit stay where they are. Unblocking brings everything back.
 
 No access at all answers 404, as if the item did not exist; too little access answers 403.
 """
@@ -51,6 +54,25 @@ def is_admin(user: User) -> bool:
     return user.role == UserRole.admin
 
 
+def available_games() -> ColumnElement[bool]:
+    """A condition on games: their owner is not blocked (for every list but admins')."""
+    # never correlated: the outer query often selects from users or games too
+    return Game.owner_id.in_(select(User.id).where(User.is_active.is_(True)).correlate(None))
+
+
+def available_videos() -> ColumnElement[bool]:
+    """A condition on videos: their game's owner is not blocked."""
+    return Video.game_id.in_(select(Game.id).where(available_games()).correlate(None))
+
+
+async def _hidden(db: AsyncSession, user: User, game: Game) -> bool:
+    """The game's owner is blocked, and the user is not an admin."""
+    if is_admin(user):
+        return False
+    owner = await db.get(User, game.owner_id)
+    return owner is None or not owner.is_active
+
+
 async def _game_grant(db: AsyncSession, user: User, game: Game) -> Access | None:
     """What the user holds on the game in their own right: ownership or a share."""
     if game.owner_id == user.id:
@@ -62,6 +84,8 @@ async def _game_grant(db: AsyncSession, user: User, game: Game) -> Access | None
 
 
 async def game_access(db: AsyncSession, user: User, game: Game) -> Access | None:
+    if await _hidden(db, user, game):
+        return None
     grant = await _game_grant(db, user, game)
     if grant is not None:
         return grant
@@ -74,7 +98,9 @@ async def video_access(
     db: AsyncSession, user: User, video: Video, game: Game | None = None
 ) -> Access | None:
     game = game or await db.get(Game, video.game_id)
-    grant = None if game is None else await _game_grant(db, user, game)
+    if game is None or await _hidden(db, user, game):
+        return None
+    grant = await _game_grant(db, user, game)
     if grant is not None:
         return grant
     if video.audience == Audience.public or is_admin(user):
@@ -120,11 +146,11 @@ async def check_may_rate_video(db: AsyncSession, user: User, video: Video) -> No
 
 
 def public_games() -> Select:
-    return select(Game).where(Game.audience == Audience.public)
+    return select(Game).where(Game.audience == Audience.public, available_games())
 
 
 def public_videos() -> Select:
-    return select(Video).where(Video.audience == Audience.public)
+    return select(Video).where(Video.audience == Audience.public, available_videos())
 
 
 def _not_found() -> ApiError:
@@ -180,7 +206,7 @@ def games_shared_with(user: User) -> Select:
     return (
         select(Game, GameShare.permission)
         .join(GameShare, GameShare.game_id == Game.id)
-        .where(GameShare.user_id == user.id)
+        .where(GameShare.user_id == user.id, available_games())
     )
 
 

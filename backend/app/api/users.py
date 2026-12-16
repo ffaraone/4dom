@@ -15,7 +15,13 @@ from sqlalchemy import func, select
 from app.api.auth import user_out
 from app.api.deps import DB, CurrentUser
 from app.api.media import delete_files
-from app.core.access import authored_by, is_admin, videos_authored_by
+from app.core.access import (
+    authored_by,
+    available_games,
+    available_videos,
+    is_admin,
+    videos_authored_by,
+)
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.images import NotAnImage, avatar_webp
@@ -79,10 +85,12 @@ async def get_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser) -> UserPr
     user = await _visible_user(db, viewer, user_id)
     out = UserProfile.model_validate(user)
     # the games they own or edit, and those games' videos: they are their authors
-    games = select(func.count()).where(authored_by(user.id), Game.audience == Audience.public)
+    games = select(func.count()).where(
+        authored_by(user.id), Game.audience == Audience.public, available_games()
+    )
     out.published_games = await db.scalar(games) or 0
     videos = select(func.count()).where(
-        videos_authored_by(user.id), Video.audience == Audience.public
+        videos_authored_by(user.id), Video.audience == Audience.public, available_videos()
     )
     out.published_videos = await db.scalar(videos) or 0
     out.rating = (await user_ratings(db, [user.id])).get(user.id, RatingSummary())
