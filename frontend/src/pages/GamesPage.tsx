@@ -1,5 +1,15 @@
-import { FolderOpen, LogOut, Plus, Shuffle, Trash2, SquareDashed, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  FileArchive,
+  FileUp,
+  FolderOpen,
+  LogOut,
+  Plus,
+  Shuffle,
+  Trash2,
+  SquareDashed,
+  Users,
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Table, TableCard } from "@/components/application/table/table";
@@ -12,7 +22,7 @@ import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-b
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { api } from "../api/client";
 import type { GameScope, GameSummary } from "../api/types";
-import { SEAT_KEYS } from "../api/types";
+import { SEAT_KEYS, mayImportExport } from "../api/types";
 import { AppModal, ConfirmDialog } from "../components/AppModal";
 import { shuffleDeal } from "../components/HandEditor";
 import { Page, PageHeader } from "../components/PageHeader";
@@ -21,6 +31,7 @@ import { errorMessage } from "../i18n/errors";
 import { useFormat } from "../i18n/format";
 import { UserAvatar } from "../components/UserAvatar";
 import { PublicBadge } from "../components/ContentCards";
+import { downloadUrl } from "../components/SavedVideos";
 
 export function GamesPage() {
   const { t } = useTranslation();
@@ -28,6 +39,7 @@ export function GamesPage() {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<GameSummary | null>(null);
   const [leaving, setLeaving] = useState<GameSummary | null>(null);
   const navigate = useNavigate();
@@ -74,10 +86,20 @@ export function GamesPage() {
       {t("games.new")}
     </Button>
   );
+  const actions = (
+    <span className="flex gap-2">
+      {mayImportExport(user) && (
+        <Button color="secondary" iconLeading={FileUp} size="md" onPress={() => setImporting(true)}>
+          {t("games.import")}
+        </Button>
+      )}
+      {newButton}
+    </span>
+  );
 
   return (
     <Page>
-      <PageHeader title={t("games.title")} description={t("games.subtitle")} actions={newButton} />
+      <PageHeader title={t("games.title")} description={t("games.subtitle")} actions={actions} />
       <ButtonGroup
         size="sm"
         aria-label={t("games.scopeLabel")}
@@ -207,12 +229,23 @@ export function GamesPage() {
                           onAction={(key) =>
                             key === "open"
                               ? navigate(`/games/${g.id}`)
-                              : key === "leave"
-                                ? setLeaving(g)
-                                : setDeleting(g)
+                              : key === "export"
+                                ? downloadUrl(api.games.exportUrl(g.id))
+                                : key === "leave"
+                                  ? setLeaving(g)
+                                  : setDeleting(g)
                           }
                         >
                           <Dropdown.Item id="open" icon={FolderOpen} label={t("common.open")} />
+                          {/* the owner exports (once an admin allowed it), an admin any game */}
+                          {mayImportExport(user) &&
+                            (g.access === "owner" || user?.role === "admin") && (
+                              <Dropdown.Item
+                                id="export"
+                                icon={FileArchive}
+                                label={t("games.export")}
+                              />
+                            )}
                           {/* the owner deletes; an admin too, as a moderator (All games) */}
                           {g.can_delete && (
                             <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
@@ -232,6 +265,7 @@ export function GamesPage() {
       )}
 
       <NewGameModal isOpen={creating} onClose={() => setCreating(false)} />
+      <ImportGameModal isOpen={importing} onClose={() => setImporting(false)} />
       <ConfirmDialog
         question={
           deleting && {
@@ -332,6 +366,79 @@ function NewGameModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
           hint={t("games.dealRandomHint")}
         />
       </RadioGroup>
+    </AppModal>
+  );
+}
+
+/** Import a game from a file exported from a game's page: a new private game of yours. */
+function ImportGameModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const navigate = useNavigate();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const close = () => {
+    setFile(null);
+    setError(null);
+    onClose();
+  };
+
+  async function upload() {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const game = await api.games.import(file);
+      navigate(`/games/${game.id}`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AppModal
+      isOpen={isOpen}
+      onClose={close}
+      title={t("games.importTitle")}
+      description={t("games.importDescription")}
+      icon={FileUp}
+      submitLabel={t("games.importSubmit")}
+      onSubmit={upload}
+      submitDisabled={!file}
+      busy={busy}
+      error={error}
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          size="sm"
+          color="secondary"
+          iconLeading={FileArchive}
+          onPress={() => fileInput.current?.click()}
+        >
+          {file ? t("games.importChange") : t("games.importChoose")}
+        </Button>
+        <span className="min-w-0 truncate text-sm text-tertiary">
+          {file
+            ? t("games.importFile", { name: file.name, size: fmt.size(file.size) })
+            : t("games.importNone")}
+        </span>
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".zip,application/zip"
+        className="hidden"
+        onChange={(e) => {
+          setFile(e.target.files?.[0] ?? null);
+          setError(null);
+          e.target.value = "";
+        }}
+      />
     </AppModal>
   );
 }

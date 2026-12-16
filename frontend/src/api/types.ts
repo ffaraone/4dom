@@ -20,6 +20,8 @@ export interface User {
   role: Role;
   is_active: boolean;
   is_owner: boolean;
+  /** import and export of games, switched on by an admin (admins always have them) */
+  can_import_export: boolean;
   created_at: string;
   has_password: boolean;
   /** null: not chosen yet, the UI follows the browser */
@@ -35,6 +37,10 @@ export interface User {
   city: string | null;
   country: string | null;
 }
+
+/** Exporting games to files and importing them: switched on by an admin, or an admin. */
+export const mayImportExport = (user: User | null | undefined) =>
+  !!user && (user.role === "admin" || user.can_import_export);
 
 /** An account as admins see it (`/admin/users`): with the last login, which nobody else sees. */
 export interface AdminUser extends User {

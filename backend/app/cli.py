@@ -59,7 +59,8 @@ async def prune_media_files(dry_run: bool = False, min_age: float = 3600) -> lis
     known = {key for video in videos for key in video_keys(video)}
     known |= {key for key in avatars if key}
     removed = []
-    stored = [*storage.keys("videos"), *storage.keys("avatars")]
+    # imports/ and exports/ hold only files in use by a request: what is left is a leftover
+    stored = [k for p in ("videos", "avatars", "imports", "exports") for k in storage.keys(p)]
     for key, mtime in stored:
         if key in known:
             continue

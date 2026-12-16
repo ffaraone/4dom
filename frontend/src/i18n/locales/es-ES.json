@@ -97,7 +97,16 @@
     "sharedWith_other": "Compartida con {{count}} personas",
     "leave": "Salir",
     "leaveTitle": "¿Salir de esta partida?",
-    "confirmLeave": "«{{title}}» dejará de estar compartida contigo. {{name}} puede volver a compartirla."
+    "confirmLeave": "«{{title}}» dejará de estar compartida contigo. {{name}} puede volver a compartirla.",
+    "import": "Importar",
+    "export": "Exportar",
+    "importTitle": "Importar una partida",
+    "importDescription": "Elige un archivo de partida (.zip) exportado desde la página de una partida. La partida y sus vídeos pasan a ser tuyos, y nada de ellos es público.",
+    "importChoose": "Elegir archivo",
+    "importChange": "Elegir otro archivo",
+    "importNone": "Todavía no has elegido ningún archivo.",
+    "importFile": "{{name}} · {{size}}",
+    "importSubmit": "Importar partida"
   },
   "game": {
     "back": "Volver a las partidas",
@@ -408,7 +417,9 @@
     },
     "shared_one": "Compartida con {{count}} persona",
     "shared_other": "Compartida con {{count}} personas",
-    "notShared": "Sin compartir"
+    "notShared": "Sin compartir",
+    "export": "Exportar",
+    "exportHint": "Descarga la partida y sus vídeos en un archivo ZIP, para importarla más tarde o en otro sitio."
   },
   "hand": {
     "playerName": "Nombre del jugador {{seat}}",
@@ -445,7 +456,8 @@
       "active": "Activa",
       "password": "Contraseña",
       "user": "Usuario",
-      "lastLogin": "Último acceso"
+      "lastLogin": "Último acceso",
+      "importExport": "Importar/exportar"
     },
     "owner": "Propietario",
     "ownerHint": "administrador inicial",
@@ -488,7 +500,8 @@
     },
     "blockedHint": "Desactivar «Activa» bloquea a la persona: no puede iniciar sesión, y las partidas que posee y sus vídeos quedan ocultos para todos salvo los administradores hasta que la vuelvas a activar. Los administradores no se pueden bloquear.",
     "neverLoggedIn": "Nunca",
-    "geoipCredit": "Geolocalización IP de <a>DB-IP</a>"
+    "geoipCredit": "Geolocalización IP de <a>DB-IP</a>",
+    "importExportHint": "Activar «Importar/exportar» permite exportar las partidas propias a un archivo e importar archivos de partidas; los administradores siempre pueden."
   },
   "fields": {
     "email": "correo electrónico",
@@ -591,6 +604,15 @@
     "reviews": {
       "not_pending": "Este vídeo ya no espera revisión.",
       "reason_required": "Escribe el motivo: el propietario lo leerá."
+    },
+    "archives": {
+      "not_archive": "Este archivo no es una partida exportada.",
+      "invalid_archive": "El archivo de la partida está dañado o incompleto ({{file}}).",
+      "unsupported_version": "Este archivo de partida se hizo con una versión más reciente de la aplicación (formato {{version}}).",
+      "invalid_game": "La partida del archivo no es válida: {{reason}}",
+      "invalid_video": "Un vídeo del archivo de la partida está dañado ({{file}}).",
+      "too_large": "{{file}}, en el archivo de la partida, ocupa más de {{max_mb}} MB.",
+      "not_enabled": "La importación y la exportación no están activadas para tu cuenta. Pide a un administrador que las active."
     }
   },
   "share": {

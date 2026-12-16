@@ -5,6 +5,8 @@ S3-compatible backend can implement the same methods later.
 """
 
 import os
+import re
+import unicodedata
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -13,6 +15,13 @@ from typing import Protocol
 from app.core.config import get_settings
 
 PART_SUFFIX = ".part"
+
+
+def download_name(title: str, extension: str, fallback: str) -> str:
+    """A safe file name for a download: the title in plain lower-case ASCII, with dashes."""
+    ascii_title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", ascii_title).strip("-").lower()
+    return f"{slug or fallback}.{extension}"
 
 
 class TooLarge(Exception):

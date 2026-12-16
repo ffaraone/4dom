@@ -7,7 +7,7 @@ from pathlib import Path
 from app.core.errors import ERROR_CODES
 
 APP = Path(__file__).resolve().parents[1] / "app"
-AREAS = "auth|avatar|users|games|shares|ratings|reviews|videos|domino"
+AREAS = "auth|avatar|users|archives|games|shares|ratings|reviews|videos|domino"
 CODE = re.compile(rf'"((?:{AREAS})\.[a-z0-9_]+)"')
 
 

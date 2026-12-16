@@ -86,7 +86,7 @@ export function AdminPage() {
         <TableCard.Header
           title={t("admin.accounts")}
           badge={t("admin.count", { count: users.length })}
-          description={t("admin.blockedHint")}
+          description={`${t("admin.blockedHint")} ${t("admin.importExportHint")}`}
         />
         <Table aria-label={t("admin.accounts")} className="list">
           <Table.Header>
@@ -98,6 +98,7 @@ export function AdminPage() {
             />
             <Table.Head id="role" label={t("admin.columns.role")} />
             <Table.Head id="active" label={t("admin.columns.active")} />
+            <Table.Head id="importExport" label={t("admin.columns.importExport")} />
             <Table.Head
               id="password"
               label={t("admin.columns.password")}
@@ -159,6 +160,15 @@ export function AdminPage() {
                       !canEdit(u) || u.id === me?.id || (u.role === "admin" && u.is_active)
                     }
                     onChange={(on) => patch(u, { is_active: on })}
+                  />
+                </Table.Cell>
+                <Table.Cell>
+                  <Toggle
+                    aria-label={t("admin.columns.importExport")}
+                    // admins always import and export
+                    isSelected={u.role === "admin" || u.can_import_export}
+                    isDisabled={!canEdit(u) || u.role === "admin"}
+                    onChange={(on) => patch(u, { can_import_export: on })}
                   />
                 </Table.Cell>
                 <Table.Cell className="max-lg:hidden">

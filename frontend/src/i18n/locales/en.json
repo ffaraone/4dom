@@ -97,7 +97,16 @@
     "sharedWith_other": "Shared with {{count}} people",
     "leave": "Leave",
     "leaveTitle": "Leave this game?",
-    "confirmLeave": "“{{title}}” will no longer be shared with you. {{name}} can share it again."
+    "confirmLeave": "“{{title}}” will no longer be shared with you. {{name}} can share it again.",
+    "import": "Import",
+    "export": "Export",
+    "importTitle": "Import a game",
+    "importDescription": "Choose a game file (.zip) exported from a game's page. The game and its videos become yours, and nothing of it is public.",
+    "importChoose": "Choose file",
+    "importChange": "Choose another file",
+    "importNone": "No file chosen yet.",
+    "importFile": "{{name}} · {{size}}",
+    "importSubmit": "Import game"
   },
   "game": {
     "back": "Back to games",
@@ -408,7 +417,9 @@
     },
     "shared_one": "Shared with {{count}} person",
     "shared_other": "Shared with {{count}} people",
-    "notShared": "Not shared"
+    "notShared": "Not shared",
+    "export": "Export",
+    "exportHint": "Download the game and its videos as a ZIP file, to import it again later or elsewhere."
   },
   "hand": {
     "playerName": "{{seat}} player name",
@@ -445,7 +456,8 @@
       "active": "Active",
       "password": "Password",
       "user": "User",
-      "lastLogin": "Last login"
+      "lastLogin": "Last login",
+      "importExport": "Import/export"
     },
     "owner": "Owner",
     "ownerHint": "initial administrator",
@@ -488,7 +500,8 @@
     },
     "blockedHint": "Turning Active off blocks someone: they cannot sign in, and the games they own and those games' videos are hidden from everyone but admins until you turn it back on. Administrators cannot be blocked.",
     "neverLoggedIn": "Never",
-    "geoipCredit": "IP geolocation by <a>DB-IP</a>"
+    "geoipCredit": "IP geolocation by <a>DB-IP</a>",
+    "importExportHint": "Turning Import/export on lets someone export their games to a file and import game files; administrators always can."
   },
   "fields": {
     "email": "e-mail",
@@ -591,6 +604,15 @@
     "reviews": {
       "not_pending": "This video is no longer waiting for a review.",
       "reason_required": "Write why: the owner will read it."
+    },
+    "archives": {
+      "not_archive": "This file is not an exported game.",
+      "invalid_archive": "The game file is damaged or incomplete ({{file}}).",
+      "unsupported_version": "This game file was made by a newer version of the app (format {{version}}).",
+      "invalid_game": "The game in the file is invalid: {{reason}}",
+      "invalid_video": "A video in the game file is damaged ({{file}}).",
+      "too_large": "{{file}} in the game file is larger than {{max_mb}} MB.",
+      "not_enabled": "Import and export are not enabled for your account. Ask an administrator to turn them on."
     }
   },
   "share": {
