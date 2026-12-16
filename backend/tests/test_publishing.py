@@ -5,7 +5,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from tests.helpers import login
+from tests.helpers import login, publish_video
 from tests.test_videos import files, mp4
 
 META = {"kind": "commentary", "range_from": 0, "range_to": 0, "language": "en"}
@@ -23,6 +23,10 @@ async def save_video(client, gid: str, title: str) -> str:
 
 
 async def publish(client, what: str, item_id: str, public: bool = True):
+    """Publish (a video: the owner asks, an admin accepts, then the owner is back) or
+    unpublish."""
+    if what == "videos" and public:
+        return await publish_video(client, item_id)
     audience = "public" if public else "private"
     return await client.patch(f"/api/{what}/{item_id}", json={"audience": audience})
 
@@ -132,7 +136,7 @@ async def test_only_the_games_owner_publishes_a_video(admin_client, people):
     vid = await save_video(admin_client, gid, "Editor's take")
     r = await admin_client.get(f"/api/videos/{vid}")
     assert r.json()["access"] == "edit" and not r.json()["can_publish"]
-    r = await publish(admin_client, "videos", vid)
+    r = await admin_client.post(f"/api/videos/{vid}/publication")
     assert r.status_code == 403 and r.json()["detail"]["code"] == "games.owner_only"
 
     await login(admin_client, "owner")

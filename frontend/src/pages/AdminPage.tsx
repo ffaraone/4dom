@@ -15,6 +15,7 @@ import { AppModal, ConfirmDialog } from "../components/AppModal";
 import { Page, PageHeader } from "../components/PageHeader";
 import { errorMessage } from "../i18n/errors";
 import { UserAvatar } from "../components/UserAvatar";
+import { ReviewsPanel } from "../components/ReviewsPanel";
 
 const ROLES: Role[] = ["user", "admin"];
 const USERNAME_PATTERN = "[A-Za-z0-9][A-Za-z0-9._\\-]{2,49}";
@@ -75,6 +76,8 @@ export function AdminPage() {
         }
       />
       {error ? <p className="text-sm text-error-primary">{errorMessage(error)}</p> : null}
+
+      <ReviewsPanel />
 
       <TableCard.Root size="sm">
         <TableCard.Header
@@ -142,7 +145,10 @@ export function AdminPage() {
                   <Toggle
                     aria-label={t("admin.columns.active")}
                     isSelected={u.is_active}
-                    isDisabled={!canEdit(u) || u.id === me?.id}
+                    // an admin is never blocked: make them a user first
+                    isDisabled={
+                      !canEdit(u) || u.id === me?.id || (u.role === "admin" && u.is_active)
+                    }
                     onChange={(on) => patch(u, { is_active: on })}
                   />
                 </Table.Cell>

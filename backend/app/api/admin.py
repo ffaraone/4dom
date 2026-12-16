@@ -16,6 +16,7 @@ from app.api.media import delete_files, take_user_videos
 from app.core.errors import ApiError
 from app.core.security import hash_password
 from app.models.game import Game
+from app.models.notification import Notification
 from app.models.rating import GameRating, VideoRating
 from app.models.share import GameShare
 from app.models.user import User, UserRole
@@ -142,6 +143,7 @@ async def delete_user(user_id: uuid.UUID, db: DB, owner: CurrentOwner) -> None:
         )
     )
     await db.execute(delete(VideoRating).where(VideoRating.user_id == user.id))
+    await db.execute(delete(Notification).where(Notification.user_id == user.id))
     await db.delete(user)
     await db.commit()
     delete_files(keys)

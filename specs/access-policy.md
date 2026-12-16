@@ -225,14 +225,22 @@ Done (step 1, roles; migration `0014_editors_are_authors`):
 - **Videos** are deleted by the game's owner or an admin only, and published by the game's
   owner (still immediately: the review comes in step 2).
 
+Done (step 2, video review; migration `0015_video_reviews`):
+
+- **Publishing a video** is a request (`POST /videos/{id}/publication`, withdrawn with
+  `DELETE`) by the game's owner; `PATCH` with `audience: public` answers 409
+  `videos.review_required`. The request is on the video (`review`: `pending` or `rejected`,
+  `review_reason`, `review_requested_at`, `reviewed_at`, `reviewed_by`).
+- **Admins** review on the admin page (`GET /admin/reviews`, `POST /admin/reviews/{id}` with
+  `accept` and, to reject, a `reason`). A new picture, cover or file of a public or pending
+  video sends it back to pending (the title does not).
+- **In-app notifications** (`notifications` table, `GET /notifications`,
+  `POST /notifications/read`): the game's owner gets one per review outcome; the bell in the
+  header shows them. Everything goes through `core.notifications.notify`, where e-mail will
+  be added.
+
 Still to do:
 
-- **Step 2, publishing a video:** a request by the game's owner, which they may withdraw,
-  and a review by an admin with a rejection reason. Needs review states (pending, rejected
-  with reason) and a migration, an admin review list and endpoints, and UI for both sides.
-  Changing the file, poster or cover of a public or pending video sends it back to pending.
-  **In-app notifications** (none exist today): a stored notification per review outcome, an
-  unread indicator and a list in the UI, designed so an e-mail channel can be added later.
 - **Step 3, blocked users' content:** today it stays published; games owned by a blocked
   user and their videos must be hidden from everyone but admins, in lists, pages and files.
 - **Step 4, login tracking:** `last_login_at`, `last_login_ip`, `last_login_country`,

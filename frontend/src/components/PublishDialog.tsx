@@ -1,7 +1,7 @@
 /**
- * Publish or unpublish a game (F8.7), and in the same step its videos, whoever saved them: the
- * game's owner publishes them all (F8.8). Publishing a game does not publish its videos: each
- * one is chosen here.
+ * Publish or unpublish a game (F8.7), and in the same step its videos, whoever saved them.
+ * A game is published at once; a ticked video is a request an admin reviews (it stays private
+ * until accepted). Publishing a game does not publish its videos: each one is chosen here.
  */
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,6 +12,7 @@ import { api } from "../api/client";
 import type { Audience, Game, Video } from "../api/types";
 import { AppModal } from "./AppModal";
 import { Notice } from "./Notice";
+import { setPublication, wantsPublic } from "./VideoReview";
 
 export function PublishDialog({
   game,
@@ -41,9 +42,9 @@ export function PublishDialog({
     api.videos
       .list(game.id)
       .then((list) => {
-        const mine = list.videos.filter((v) => v.can_publish || v.can_unpublish);
+        const mine = list.videos.filter((v) => v.can_publish || v.can_unpublish || v.can_withdraw);
         setVideos(mine);
-        setPublicVideos(new Set(mine.filter((v) => v.audience === "public").map((v) => v.id)));
+        setPublicVideos(new Set(mine.filter(wantsPublic).map((v) => v.id)));
       })
       .catch(setError);
   }, [isOpen, game.id, game.audience]);
@@ -54,11 +55,8 @@ export function PublishDialog({
     try {
       const saved =
         audience !== game.audience ? await api.games.update(game.id, { audience }) : game;
-      const changed = (videos ?? []).filter(
-        (v) => (v.audience === "public") !== publicVideos.has(v.id),
-      );
-      for (const v of changed)
-        await api.videos.setAudience(v.id, publicVideos.has(v.id) ? "public" : "private");
+      const changed = (videos ?? []).filter((v) => wantsPublic(v) !== publicVideos.has(v.id));
+      for (const v of changed) await setPublication(v, publicVideos.has(v.id));
       onDone(saved, changed.length > 0);
       onClose();
     } catch (e) {
@@ -100,7 +98,13 @@ export function PublishDialog({
             <Checkbox
               key={v.id}
               label={v.title}
-              hint={t(`game.video.list.kind.${v.kind}`)}
+              hint={
+                v.review === "pending"
+                  ? t("review.pending")
+                  : v.review === "rejected"
+                    ? t("review.rejectedReason", { reason: v.review_reason ?? "" })
+                    : t(`game.video.list.kind.${v.kind}`)
+              }
               isSelected={publicVideos.has(v.id)}
               onChange={(on) => {
                 const next = new Set(publicVideos);

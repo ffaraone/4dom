@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.helpers import PASSWORD, deal, login
+from tests.helpers import PASSWORD, deal, login, publish_video
 from tests.test_videos import upload
 
 
@@ -109,7 +109,7 @@ async def test_who_may_rate_a_game(admin_client, people):
 async def test_becoming_an_editor_removes_their_ratings(admin_client, people):
     gid, share = people["game"], f"/api/games/{people['game']}/shares"
     video = (await upload(admin_client, gid)).json()["id"]
-    await admin_client.patch(f"/api/videos/{video}", json={"audience": "public"})
+    await publish_video(admin_client, video)
     await admin_client.patch(f"/api/games/{gid}", json={"audience": "public"})
     await admin_client.put(f"{share}/{people['editor']}", json={"permission": "view"})
     await login(admin_client, "editor")
@@ -156,7 +156,7 @@ async def test_user_rating_pools_games_and_videos(admin_client, people):
     await login(admin_client, "editor")
     video = (await upload(admin_client, gid)).json()["id"]
     await login(admin_client, "owner")
-    await admin_client.patch(f"/api/videos/{video}", json={"audience": "public"})
+    await publish_video(admin_client, video)
     # the video's authors are its game's: the owner and the editor, whoever saved it
     for who in ("owner", "editor"):
         await login(admin_client, who)

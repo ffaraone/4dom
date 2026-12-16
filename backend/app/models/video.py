@@ -34,6 +34,14 @@ class VideoCover(enum.StrEnum):
     upload = "upload"  # the author's picture, with the logo
 
 
+class VideoReview(enum.StrEnum):
+    """Where a publication request stands (specs/access-policy.md). ``None`` on the video: no
+    request; an accepted request leaves the video public and the review cleared."""
+
+    pending = "pending"  # waiting for an admin; the video stays private
+    rejected = "rejected"  # an admin said no, with a reason the owner sees
+
+
 class Video(Base):
     """A video of a game, made in the browser (F4). The file is in the media storage at
     ``video_key(video)``; this row is its metadata."""
@@ -75,6 +83,18 @@ class Video(Base):
         AUDIENCE_TYPE, default=Audience.private, server_default="private", index=True
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # publishing goes through an admin's review: the request, and the answer
+    review: Mapped[VideoReview | None] = mapped_column(
+        Enum(VideoReview, name="video_review"), nullable=True, index=True
+    )
+    review_reason: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    review_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

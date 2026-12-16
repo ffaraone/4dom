@@ -95,6 +95,26 @@ export type VideoKind = "export" | "commentary";
 export type VideoCoverKind = "none" | "generated" | "upload";
 
 /** A video saved to a game (F4.13). Mirrors `VideoOut` in backend/app/schemas/video.py. */
+/** Where a request to publish a video stands; `null`: no request (or accepted). */
+export type VideoReview = "pending" | "rejected";
+
+export type NotificationKind = "video_accepted" | "video_rejected";
+
+/** An in-app notification; `data` holds the params of its sentence. */
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  video_id: string | null;
+  data: { title?: string; reason?: string | null };
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationList {
+  items: AppNotification[];
+  unread: number;
+}
+
 export interface Video {
   id: string;
   game_id: string;
@@ -121,12 +141,21 @@ export interface Video {
    * `view` watches and downloads (specs/access-policy.md)
    */
   access: GameAccess;
-  /** the game's owner may publish it */
+  /** the game's owner may ask the admins to publish it */
   can_publish: boolean;
   /** public, and the caller is the game's owner or an admin */
   can_unpublish: boolean;
   /** the game's owner or an admin */
   can_delete: boolean;
+  /** its publication request: shown to the game's authors and admins only */
+  review: VideoReview | null;
+  /** why an admin rejected it */
+  review_reason: string | null;
+  review_requested_at: string | null;
+  /** the game's owner withdraws a pending request */
+  can_withdraw: boolean;
+  /** an admin accepts or rejects a pending request */
+  can_review: boolean;
   audience: Audience;
   published_at: string | null;
   has_poster: boolean;

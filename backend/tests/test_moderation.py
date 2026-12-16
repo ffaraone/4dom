@@ -3,7 +3,7 @@ delete and unpublish games, unpublish and delete videos, block users but not adm
 
 import pytest
 
-from tests.helpers import login
+from tests.helpers import login, publish_video
 from tests.test_videos import mp4
 
 META = {"kind": "export", "title": "Lesson", "range_from": 0, "range_to": 0, "language": "en"}
@@ -99,14 +99,13 @@ async def test_admin_unpublishes_and_deletes_videos(admin_client, people):
     assert (await admin_client.get(f"/api/videos/{vid}/file")).status_code == 200
     for r in [
         await admin_client.patch(f"/api/videos/{vid}", json={"title": "x"}),
-        await admin_client.patch(f"/api/videos/{vid}", json={"audience": "public"}),
+        await admin_client.post(f"/api/videos/{vid}/publication"),
     ]:
         assert r.status_code == 403 and r.json()["detail"]["code"] == "games.read_only"
 
     await login(admin_client, "owner")
-    r = await admin_client.patch(f"/api/videos/{vid}", json={"audience": "public"})
+    r = await publish_video(admin_client, vid, back="admin")
     assert r.status_code == 200 and r.json()["can_unpublish"] is True
-    await login(admin_client, "admin")
     r = await admin_client.patch(f"/api/videos/{vid}", json={"audience": "private"})
     assert r.status_code == 200 and r.json()["audience"] == "private"
     assert (await admin_client.delete(f"/api/videos/{other}")).status_code == 204

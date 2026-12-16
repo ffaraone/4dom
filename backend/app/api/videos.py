@@ -3,8 +3,10 @@
 The browser makes the MP4 (WebCodecs) and uploads it as the raw request body; the server
 checks the container, stores the file and keeps its metadata. A video follows its game
 (``core.access``): the game's owner and editors save and change it, whoever holds the game
-(and admins) sees it, and everyone once it is published (F8.8). Only the game's owner
-publishes it; the owner or an admin unpublishes and deletes it. A video counts in the quota of
+(and admins) sees it, and everyone once it is published (F8.8). Only the game's owner asks
+for it to be published, and an admin accepts or rejects the request (``api/reviews.py``);
+the owner or an admin unpublishes and deletes it. Changing a public or pending video sends it
+back to review. A video counts in the quota of
 the user who saved it. A poster (F8.11) is a still the browser takes from the video after
 saving it.
 """
@@ -44,7 +46,7 @@ from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import VideoRating
 from app.models.user import User
-from app.models.video import Video, VideoCover, poster_key, video_key, video_keys
+from app.models.video import Video, VideoCover, VideoReview, poster_key, video_key, video_keys
 from app.schemas.game import GameRef
 from app.schemas.rating import ItemRating, RatingIn, RatingSummary
 from app.schemas.user import UserCard
@@ -84,9 +86,15 @@ async def video_out(
     out = VideoOut.model_validate(video)
     public = video.audience == Audience.public
     out.access = access.name  # type: ignore[assignment]
-    out.can_publish = access == Access.owner and not public
+    pending = video.review == VideoReview.pending
+    out.can_publish = access == Access.owner and not public and not pending
     out.can_unpublish = public and may_moderate(user, access)
     out.can_delete = may_moderate(user, access)
+    out.can_withdraw = access == Access.owner and pending
+    out.can_review = is_admin(user) and pending
+    if access < Access.edit and not is_admin(user):
+        # the review is the authors' business (and the admins')
+        out.review = out.review_reason = out.review_requested_at = None
     if video.has_poster:
         # a new cover (F4.18) is a new picture at a new URL, so no page shows the old one
         out.poster_url = f"/api/videos/{video.id}/poster?v={video.size}"
@@ -106,6 +114,21 @@ async def video_out(
         can_rate=public and not author,
     )
     return out
+
+
+def request_review(video: Video) -> None:
+    """Ask the admins to publish the video: private until one accepts."""
+    video.audience = Audience.private
+    video.review = VideoReview.pending
+    video.review_reason = None
+    video.review_requested_at = datetime.now(UTC)
+
+
+def _changed(video: Video) -> None:
+    """A public or pending video whose picture or file changed goes back to review: accepted
+    content is never replaced by unreviewed content."""
+    if video.audience == Audience.public or video.review == VideoReview.pending:
+        request_review(video)
 
 
 def _not_mp4(reason: str) -> ApiError:
@@ -286,6 +309,7 @@ async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: Curren
     key = poster_key(video.owner_id, video.id)
     storage.commit(await storage.save(key, _chunks(jpeg), len(jpeg)), key)
     video.has_poster = True
+    _changed(video)
     await db.commit()
     await db.refresh(video)
     return await video_out(db, user, video, access, game)
@@ -360,6 +384,7 @@ async def replace_file(
     video.has_audio = info.has_audio
     video.cover = change.cover
     video.cover_background = change.cover_background
+    _changed(video)
     await db.commit()
     await db.refresh(video)
     return await video_out(db, user, video, access, game)
@@ -380,22 +405,51 @@ async def get_poster(video_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResp
 async def update_video(
     video_id: uuid.UUID, payload: VideoUpdate, db: DB, user: CurrentUser
 ) -> VideoOut:
-    """Rename (the game's owner and editors), publish (the game's owner) or unpublish (the
-    game's owner, or an admin)."""
+    """Rename (the game's owner and editors) or unpublish (the game's owner, or an admin; no
+    review needed). Publishing is a request: ``POST /videos/{id}/publication``."""
     video, game, access = await get_video(db, user, video_id, Access.view)
     if payload.title is not None and payload.title != video.title and access < Access.edit:
         raise too_little(access)
-    if payload.audience is not None and payload.audience != video.audience:
-        unpublishes = payload.audience == Audience.private
-        if access < Access.owner and not (unpublishes and may_moderate(user, access)):
+    if payload.audience == Audience.public and video.audience != Audience.public:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "videos.review_required",
+            "a video is published by asking an admin to review it",
+        )
+    if payload.audience == Audience.private and video.audience == Audience.public:
+        if not may_moderate(user, access):
             raise too_little(access)
-        video.audience = payload.audience
-        if payload.audience == Audience.public and video.published_at is None:
-            video.published_at = datetime.now(UTC)
+        video.audience = Audience.private
     if payload.title is not None:
         video.title = payload.title
     await db.commit()
     await db.refresh(video)
+    return await video_out(db, user, video, access, game)
+
+
+@router.post("/videos/{video_id}/publication", response_model=VideoOut)
+async def request_publication(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
+    """The game's owner asks the admins to publish the video. Asking again while it waits
+    changes nothing; after a rejection it is a new request."""
+    video, game, access = await get_video(db, user, video_id, Access.owner)
+    if video.audience == Audience.public:
+        raise ApiError(status.HTTP_409_CONFLICT, "videos.already_public", "already published")
+    if video.review != VideoReview.pending:
+        request_review(video)
+        await db.commit()
+        await db.refresh(video)
+    return await video_out(db, user, video, access, game)
+
+
+@router.delete("/videos/{video_id}/publication", response_model=VideoOut)
+async def withdraw_publication(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
+    """The game's owner withdraws a pending request; anything else is left as it is."""
+    video, game, access = await get_video(db, user, video_id, Access.owner)
+    if video.review == VideoReview.pending:
+        video.review = None
+        video.review_requested_at = None
+        await db.commit()
+        await db.refresh(video)
     return await video_out(db, user, video, access, game)
 
 

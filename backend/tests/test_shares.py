@@ -200,7 +200,7 @@ async def test_videos_follow_the_game(admin_client, people):
     # but only the game's owner deletes or publishes them, even the editor's own
     for r in [
         await admin_client.delete(f"/api/videos/{by_editor}"),
-        await admin_client.patch(f"/api/videos/{by_editor}", json={"audience": "public"}),
+        await admin_client.post(f"/api/videos/{by_editor}/publication"),
     ]:
         assert r.status_code == 403 and r.json()["detail"]["code"] == "games.owner_only"
 

@@ -19,6 +19,7 @@ import { cx } from "@/utils/cx";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { LanguageSelect, ThemeSelect } from "./components/LanguageSelect";
 import { Logo } from "./components/Logo";
+import { NotificationsMenu } from "./components/NotificationsMenu";
 import { AdminPage } from "./pages/AdminPage";
 import { GamePage } from "./pages/GamePage";
 import { GamesPage } from "./pages/GamesPage";
@@ -116,6 +117,7 @@ function Shell() {
           <span className="flex-1" />
           <LanguageSelect />
           <ThemeSelect />
+          <NotificationsMenu />
           <AccountMenu />
         </nav>
       </header>

@@ -487,8 +487,11 @@ def publish(games: list[dict], rng: random.Random) -> list[dict]:
     return public
 
 
-def save_videos(games: list[dict], lang: str, rng: random.Random) -> list[tuple[dict, Person]]:
-    """A video on most finished games, most of them published."""
+def save_videos(
+    games: list[dict], admin: httpx.Client, lang: str, rng: random.Random
+) -> list[tuple[dict, Person]]:
+    """A video on most finished games, most of them published: the game's owner asks, an
+    admin accepts (one request is left waiting, to have something to review)."""
     clip = CLIP.read_bytes()
     text = TEXT[lang]
     videos = []
@@ -523,8 +526,12 @@ def save_videos(games: list[dict], lang: str, rng: random.Random) -> list[tuple[
             )
         )
         if rng.random() < 0.85:
-            check(owner.client.patch(f"/videos/{video['id']}", json={"audience": "public"}))
+            check(owner.client.post(f"/videos/{video['id']}/publication"))
+            if videos:  # the first one waits for a review
+                decision = {"accept": True}
+                check(admin.post(f"/admin/reviews/{video['id']}", json=decision))
             videos.append((video, owner))
+    videos = videos[1:]
     return videos
 
 
@@ -578,7 +585,7 @@ def main() -> None:
     share_games(people, games, rng)
     public = publish(games, rng)
     print(f"{len(public)} games published")
-    videos = save_videos(public, args.lang, rng)
+    videos = save_videos(public, admin, args.lang, rng)
     print(f"{len(videos)} videos published")
 
     # read the authors back (the owner and the editors chosen when sharing); a video's

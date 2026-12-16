@@ -4,6 +4,7 @@ import type {
   Game,
   GameScope,
   GameSummary,
+  NotificationList,
   Share,
   SharePermission,
   UserProfile,
@@ -191,6 +192,14 @@ export const api = {
       },
     ) => request<User>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
     deleteUser: (id: string) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
+    /** videos waiting for a review, oldest request first */
+    reviews: () => request<Video[]>("/admin/reviews"),
+    /** accept, or reject with a reason the owner reads */
+    review: (id: string, accept: boolean, reason?: string) =>
+      request<Video>(`/admin/reviews/${id}`, {
+        method: "POST",
+        body: json({ accept, reason: reason ?? null }),
+      }),
   },
   games: {
     list: (scope: GameScope = "mine") => request<GameSummary[]>(`/games?scope=${scope}`),
@@ -279,6 +288,15 @@ export const api = {
       request<UserSummary[]>(`/users?${query({ q: q || undefined, country, limit, offset })}`),
     get: (id: string) => request<UserProfile>(`/users/${id}`),
   },
+  notifications: {
+    list: () => request<NotificationList>("/notifications"),
+    /** mark these (or, with none given, all) as read */
+    markRead: (ids?: string[]) =>
+      request<NotificationList>("/notifications/read", {
+        method: "POST",
+        body: json({ ids: ids ?? null }),
+      }),
+  },
   videos: {
     list: (gameId: string) => request<VideoList>(`/games/${gameId}/videos`),
     upload: uploadVideo,
@@ -286,9 +304,15 @@ export const api = {
     get: (id: string) => request<Video>(`/videos/${id}`),
     rename: (id: string, title: string) =>
       request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ title }) }),
-    /** publish or unpublish: for whoever saved it, and admins */
-    setAudience: (id: string, audience: Audience) =>
-      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience }) }),
+    /** unpublish at once: the game's owner, or an admin */
+    unpublish: (id: string) =>
+      request<Video>(`/videos/${id}`, { method: "PATCH", body: json({ audience: "private" }) }),
+    /** the game's owner asks the admins to publish it */
+    requestPublication: (id: string) =>
+      request<Video>(`/videos/${id}/publication`, { method: "POST" }),
+    /** the game's owner withdraws a pending request */
+    withdrawPublication: (id: string) =>
+      request<Video>(`/videos/${id}/publication`, { method: "DELETE" }),
     /** Rate a public video 1–5 stars; `null` removes your rating. */
     rate: (id: string, stars: number | null) =>
       stars === null

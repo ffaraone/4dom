@@ -33,6 +33,8 @@ API_ERROR_CODES = frozenset(
         "games.read_only",
         "games.stale",
         "ratings.not_public",
+        "reviews.not_pending",
+        "reviews.reason_required",
         "ratings.own_content",
         "shares.invalid_user",
         "shares.not_found",
@@ -44,12 +46,14 @@ API_ERROR_CODES = frozenset(
         "users.owner_changes_roles_only",
         "users.owner_edited_by_owner_only",
         "users.username_taken",
+        "videos.already_public",
         "videos.no_cover",
         "videos.not_found",
         "videos.not_mp4",
         "videos.not_same_video",
         "videos.poster_invalid",
         "videos.quota_exceeded",
+        "videos.review_required",
         "videos.too_large",
     }
 )

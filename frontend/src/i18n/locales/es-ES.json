@@ -463,7 +463,18 @@
     "passwordTitle": "Nueva contraseña",
     "deleteTitle": "Eliminar cuenta",
     "passwordSet": "Definida",
-    "passwordNone": "Sin contraseña"
+    "passwordNone": "Sin contraseña",
+    "reviews": {
+      "title": "Vídeos por revisar",
+      "subtitle": "Peticiones de publicación de vídeos, las más antiguas primero. Míralo y publícalo, o explica por qué no.",
+      "empty": "No hay nada que revisar.",
+      "meta": "Guardado por {{name}} · pedido el {{date}} · {{length}}",
+      "accept": "Publicar",
+      "reject": "Rechazar",
+      "rejectTitle": "Rechazar «{{title}}»",
+      "rejectDescription": "Explica el motivo al propietario: lo leerá y podrá cambiar el vídeo y pedirlo de nuevo.",
+      "reasonLabel": "Motivo"
+    }
   },
   "fields": {
     "email": "correo electrónico",
@@ -546,7 +557,9 @@
       "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
       "poster_invalid": "No se pudo leer la imagen del vídeo.",
       "no_cover": "Este vídeo se guardó sin portada, así que ahora no se le puede poner una.",
-      "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos."
+      "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos.",
+      "already_public": "Este vídeo ya está publicado.",
+      "review_required": "Un vídeo se publica cuando un administrador lo ha revisado: pídelo desde el menú del vídeo."
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
@@ -560,6 +573,10 @@
     "ratings": {
       "not_public": "Solo se pueden valorar partidas y vídeos publicados.",
       "own_content": "No puedes valorar tus propias partidas y vídeos."
+    },
+    "reviews": {
+      "not_pending": "Este vídeo ya no espera revisión.",
+      "reason_required": "Escribe el motivo: el propietario lo leerá."
     }
   },
   "share": {
@@ -634,7 +651,7 @@
   "publish": {
     "button": "Publicar",
     "title": "Publicar",
-    "description": "Elige quién puede ver esta partida y los vídeos que guardaste de ella.",
+    "description": "Elige quién puede ver esta partida y sus vídeos.",
     "gameLabel": "Quién puede ver esta partida",
     "private": "Privada",
     "privateHint": "Solo tú, las personas con quienes la compartiste y los administradores.",
@@ -642,7 +659,7 @@
     "publicHint": "Todos los usuarios pueden encontrarla en Explorar y verla. Nadie más puede cambiarla.",
     "unfinished": "Esta mano aún no ha terminado: todos verán las jugadas hechas y cada nueva cuando la añadas.",
     "videos": "Vídeos de esta partida",
-    "videosHelp": "Publicar la partida no publica sus vídeos: marca los que todos pueden ver.",
+    "videosHelp": "Publicar la partida no publica sus vídeos. Marca los que todos pueden ver: un administrador revisa cada uno antes de publicarlo.",
     "publish": "Publicar",
     "unpublish": "Hacer privado"
   },
@@ -712,5 +729,22 @@
     "rateThis": "Valórala",
     "yours": "Tu valoración",
     "remove": "Quitar mi valoración"
+  },
+  "review": {
+    "pending": "Pendiente de revisión",
+    "rejected": "No aceptado",
+    "rejectedReason": "No aceptado: {{reason}}",
+    "request": "Pedir publicación",
+    "withdraw": "Retirar la petición",
+    "pendingNotice": "Un administrador revisará este vídeo antes de publicarlo.",
+    "rejectedNotice": "Un administrador no ha publicado este vídeo: {{reason}}"
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "empty": "Aún no hay notificaciones.",
+    "unread_one": "{{count}} notificación sin leer",
+    "unread_other": "{{count}} notificaciones sin leer",
+    "video_accepted": "«{{title}}» ya está publicado.",
+    "video_rejected": "«{{title}}» no se ha publicado: {{reason}}"
   }
 }

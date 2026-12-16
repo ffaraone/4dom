@@ -13,6 +13,7 @@ import {
   Pencil,
   Play,
   Trash2,
+  Undo2,
   Video as VideoIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,6 +30,7 @@ import { AppModal, ConfirmDialog } from "./AppModal";
 import { ChangeCoverDialog, canChangeCover } from "./ChangeCoverDialog";
 import { PublicBadge } from "./ContentCards";
 import { formatLength } from "./VideoExportDialog";
+import { ReviewBadge, setPublication } from "./VideoReview";
 
 /** Save a file the server sends as an attachment, without leaving the page. */
 export function downloadUrl(url: string) {
@@ -83,9 +85,8 @@ export function SavedVideos({
 
   const onAction = (video: Video, key: string | number) => {
     if (key === "open") navigate(`/videos/${video.id}`);
-    else if (key === "publish" || key === "unpublish")
-      api.videos
-        .setAudience(video.id, key === "publish" ? "public" : "private")
+    else if (key === "publish" || key === "unpublish" || key === "withdraw")
+      setPublication(video, key === "publish")
         .then(() => reload())
         .catch(setActionError);
     else if (key === "play") setPlaying(video);
@@ -129,9 +130,15 @@ export function SavedVideos({
                       size: fmt.size(v.size),
                     })}
                   </span>
+                  {v.review === "rejected" && v.review_reason && (
+                    <span className="text-xs text-error-primary">
+                      {t("review.rejectedReason", { reason: v.review_reason })}
+                    </span>
+                  )}
                 </span>
               </button>
               {v.audience === "public" && <PublicBadge />}
+              <ReviewBadge video={v} />
               <Badge type="pill-color" color={v.kind === "commentary" ? "brand" : "gray"} size="sm">
                 {t(`game.video.list.kind.${v.kind}`)}
               </Badge>
@@ -142,7 +149,10 @@ export function SavedVideos({
                     <Dropdown.Item id="play" icon={Play} label={t("game.video.list.play")} />
                     <Dropdown.Item id="open" icon={ExternalLink} label={t("videoPage.open")} />
                     {v.can_publish && (
-                      <Dropdown.Item id="publish" icon={Globe} label={t("publish.publish")} />
+                      <Dropdown.Item id="publish" icon={Globe} label={t("review.request")} />
+                    )}
+                    {v.can_withdraw && (
+                      <Dropdown.Item id="withdraw" icon={Undo2} label={t("review.withdraw")} />
                     )}
                     {v.can_unpublish && (
                       <Dropdown.Item

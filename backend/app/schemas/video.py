@@ -2,11 +2,11 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.i18n import Language
 from app.models.audience import Audience
-from app.models.video import VideoCover, VideoKind
+from app.models.video import VideoCover, VideoKind, VideoReview
 from app.schemas.game import GameRef
 from app.schemas.rating import ItemRating
 from app.schemas.user import UserCard
@@ -56,7 +56,8 @@ class CoverChange(BaseModel):
 
 
 class VideoUpdate(BaseModel):
-    """Rename, publish or unpublish (F8.8)."""
+    """Rename or unpublish. Publishing is a request an admin reviews
+    (``POST /videos/{id}/publication``): ``audience: public`` here is refused."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -91,6 +92,13 @@ class VideoOut(BaseModel):
     can_publish: bool = False
     can_unpublish: bool = False
     can_delete: bool = False
+    # the publication request (specs/access-policy.md): shown to the game's authors and admins
+    review: VideoReview | None = None
+    review_reason: str | None = None
+    review_requested_at: datetime | None = None
+    # the game's owner withdraws a pending request; an admin accepts or rejects it
+    can_withdraw: bool = False
+    can_review: bool = False
     audience: Audience = Audience.private
     published_at: datetime | None = None
     has_poster: bool = False
@@ -108,3 +116,19 @@ class VideoList(BaseModel):
     usage: int
     quota: int
     max_size: int
+
+
+class ReviewDecision(BaseModel):
+    """An admin's answer to a publication request. A rejection needs a reason: the owner
+    reads it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accept: bool
+    reason: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("reason")
+    @classmethod
+    def _strip(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None

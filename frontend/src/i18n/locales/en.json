@@ -463,7 +463,18 @@
     "passwordTitle": "New password",
     "deleteTitle": "Delete account",
     "passwordSet": "Set",
-    "passwordNone": "Not set"
+    "passwordNone": "Not set",
+    "reviews": {
+      "title": "Videos to review",
+      "subtitle": "Requests to publish a video, oldest first. Watch it, then publish it or say why not.",
+      "empty": "Nothing to review.",
+      "meta": "Saved by {{name}} · asked {{date}} · {{length}}",
+      "accept": "Publish",
+      "reject": "Reject",
+      "rejectTitle": "Reject “{{title}}”",
+      "rejectDescription": "Tell the owner why: they will read it, and may change the video and ask again.",
+      "reasonLabel": "Reason"
+    }
   },
   "fields": {
     "email": "e-mail",
@@ -546,7 +557,9 @@
       "too_large": "The video is larger than {{max_mb}} MB.",
       "poster_invalid": "The video's picture could not be read.",
       "no_cover": "This video was saved without a cover, so it cannot get one now.",
-      "not_same_video": "The new file is not the same video: its size or its length is different."
+      "not_same_video": "The new file is not the same video: its size or its length is different.",
+      "already_public": "This video is already published.",
+      "review_required": "A video is published once an admin has reviewed it: ask for it from the video’s menu."
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
@@ -560,6 +573,10 @@
     "ratings": {
       "not_public": "Only published games and videos can be rated.",
       "own_content": "You cannot rate your own games and videos."
+    },
+    "reviews": {
+      "not_pending": "This video is no longer waiting for a review.",
+      "reason_required": "Write why: the owner will read it."
     }
   },
   "share": {
@@ -634,7 +651,7 @@
   "publish": {
     "button": "Publish",
     "title": "Publish",
-    "description": "Choose who can see this game and the videos you saved of it.",
+    "description": "Choose who can see this game and its videos.",
     "gameLabel": "Who can see this game",
     "private": "Private",
     "privateHint": "Only you, the people you shared it with and the admins.",
@@ -642,7 +659,7 @@
     "publicHint": "Every user can find it in Explore and watch it. Nobody else can change it.",
     "unfinished": "This hand is not finished yet: everyone will see the moves so far, and each new one as you add it.",
     "videos": "Videos of this game",
-    "videosHelp": "Publishing the game does not publish its videos: tick the ones everyone may watch.",
+    "videosHelp": "Publishing the game does not publish its videos. Tick the ones everyone may watch: an admin reviews each one before it is published.",
     "publish": "Publish",
     "unpublish": "Make private"
   },
@@ -712,5 +729,22 @@
     "rateThis": "Rate it",
     "yours": "Your rating",
     "remove": "Remove my rating"
+  },
+  "review": {
+    "pending": "Awaiting review",
+    "rejected": "Not accepted",
+    "rejectedReason": "Not accepted: {{reason}}",
+    "request": "Ask to publish",
+    "withdraw": "Withdraw request",
+    "pendingNotice": "An admin will review this video before it is published.",
+    "rejectedNotice": "An admin did not publish this video: {{reason}}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "No notifications yet.",
+    "unread_one": "{{count}} unread notification",
+    "unread_other": "{{count}} unread notifications",
+    "video_accepted": "“{{title}}” is now published.",
+    "video_rejected": "“{{title}}” was not published: {{reason}}"
   }
 }
