@@ -116,16 +116,23 @@ export interface Video {
   /** the background photo of a generated cover (a file in assets/covers) */
   cover_background: string | null;
   created_at: string;
-  /** what the caller may do: `owner` renames and deletes, `view` watches and downloads */
-  access: "owner" | "view";
-  /** the caller saved it (or is an admin): they may publish it (F8.8) */
+  /**
+   * the caller's level on its game: `edit` (and `owner`) rename it and change its cover,
+   * `view` watches and downloads (specs/access-policy.md)
+   */
+  access: GameAccess;
+  /** the game's owner may publish it */
   can_publish: boolean;
+  /** public, and the caller is the game's owner or an admin */
+  can_unpublish: boolean;
+  /** the game's owner or an admin */
+  can_delete: boolean;
   audience: Audience;
   published_at: string | null;
   has_poster: boolean;
   /** a still for cards (F8.11) */
   poster_url: string | null;
-  /** who saved it */
+  /** who saved it (its file counts in their quota); its authors are its game's */
   owner: UserCard | null;
   /** its game, when the caller may open it */
   game: GameRef | null;
@@ -264,9 +271,8 @@ export type SharePermission = "view" | "edit";
 
 export interface Share {
   user: UserCard;
+  /** `edit` makes them a co-author of the game and its videos */
   permission: SharePermission;
-  /** credited as an author of the game (F8.25); only with `edit` */
-  co_author: boolean;
   created_at: string;
 }
 
@@ -308,8 +314,12 @@ export interface Game {
   created_at: string;
   updated_at: string;
   access: GameAccess;
+  /** the owner, or an admin moderating */
+  can_delete: boolean;
+  /** public, and the caller is the owner or an admin */
+  can_unpublish: boolean;
   owner: UserCard | null;
-  /** the owner, then the co-authors (F8.25) */
+  /** the owner, then the editors (co-authors) */
   authors: UserCard[];
   rating: ItemRating;
   audience: Audience;
@@ -335,8 +345,12 @@ export interface GameSummary {
   created_at: string;
   updated_at: string;
   access: GameAccess;
+  /** the owner, or an admin moderating */
+  can_delete: boolean;
+  /** public, and the caller is the owner or an admin */
+  can_unpublish: boolean;
   owner: UserCard | null;
-  /** the owner, then the co-authors (F8.25) */
+  /** the owner, then the editors (co-authors) */
   authors: UserCard[];
   rating: ItemRating;
   /** the number of users it is shared with; only for its owner */

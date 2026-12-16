@@ -513,6 +513,7 @@
       "stale": "Someone else changed this game. It has been reloaded: check the position and try again."
     },
     "users": {
+      "cannot_block_admin": "An administrator cannot be blocked. Make them a user first.",
       "cannot_delete_self": "You cannot delete your own account.",
       "cannot_demote_self": "You cannot demote or deactivate your own account.",
       "email_taken": "An account with this e-mail already exists.",
@@ -543,16 +544,13 @@
       "not_mp4": "This file is not an MP4 video.",
       "quota_exceeded": "There is not enough space left: {{used_mb}} MB of {{quota_mb}} MB are used. Delete a video to make room.",
       "too_large": "The video is larger than {{max_mb}} MB.",
-      "owner_only": "Only the person who saved this video, or the game's owner, can do this.",
-      "not_yours": "Only the person who saved this video can do this.",
       "poster_invalid": "The video's picture could not be read.",
       "no_cover": "This video was saved without a cover, so it cannot get one now.",
       "not_same_video": "The new file is not the same video: its size or its length is different."
     },
     "shares": {
       "invalid_user": "A game cannot be shared with its owner or with an inactive account.",
-      "not_found": "This game is not shared with that person.",
-      "co_author_needs_edit": "Only someone who can edit the game can be a co-author."
+      "not_found": "This game is not shared with that person."
     },
     "avatar": {
       "invalid_image": "This is not a JPEG, PNG or WebP picture, or it is too large (at most 4096 pixels a side).",
@@ -583,8 +581,7 @@
     "nobody": "Not shared with anyone yet.",
     "remove": "Stop sharing with {{name}}",
     "username": "@{{username}}",
-    "coAuthor": "Co-author",
-    "coAuthorHint": "Shown with you as an author, and shares the game's rating. A co-author cannot rate it."
+    "editorsAreAuthors": "People who can edit are co-authors: they are shown with you as authors of the game and its videos, share their ratings and cannot rate them."
   },
   "people": {
     "title": "People",
@@ -644,10 +641,15 @@
     "public": "Public",
     "publicHint": "Every user can find it in Explore and watch it. Nobody else can change it.",
     "unfinished": "This hand is not finished yet: everyone will see the moves so far, and each new one as you add it.",
-    "videos": "Your videos of this game",
+    "videos": "Videos of this game",
     "videosHelp": "Publishing the game does not publish its videos: tick the ones everyone may watch.",
     "publish": "Publish",
     "unpublish": "Make private"
+  },
+  "moderation": {
+    "unpublish": "Unpublish",
+    "unpublishGameTitle": "Unpublish this game?",
+    "unpublishGame": "“{{title}}” will no longer be public. Its owner can publish it again."
   },
   "videoPage": {
     "open": "Open video page",

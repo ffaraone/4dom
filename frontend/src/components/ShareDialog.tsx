@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
-import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { NativeSelect } from "@/components/base/select/select-native";
 import { api } from "../api/client";
 import type { Game, Share, SharePermission, UserCard } from "../api/types";
@@ -73,10 +72,10 @@ export function ShareDialog({
     onClose();
   };
 
-  const put = async (user: UserCard, p: SharePermission, coAuthor?: boolean) => {
+  const put = async (user: UserCard, p: SharePermission) => {
     setError(null);
     try {
-      const share = await api.shares.put(game.id, user.id, p, coAuthor);
+      const share = await api.shares.put(game.id, user.id, p);
       setShares((list) => {
         const rest = (list ?? []).filter((s) => s.user.id !== user.id);
         return [...rest, share].sort((a, b) => a.user.name.localeCompare(b.user.name));
@@ -169,39 +168,29 @@ export function ShareDialog({
         ) : (
           <ul className="flex flex-col gap-2">
             {shares.map((s) => (
-              <li key={s.user.id} className="flex flex-col gap-1.5">
-                <span className="flex items-center gap-2">
-                  <Person user={s.user} />
-                  <NativeSelect
-                    size="sm"
-                    className="w-auto shrink-0"
-                    selectClassName="pr-9"
-                    aria-label={t("share.permissionFor", { name: s.user.name })}
-                    value={s.permission}
-                    onChange={(e) => void put(s.user, e.target.value as SharePermission)}
-                    options={permissionOptions}
-                  />
-                  <Button
-                    size="sm"
-                    color="tertiary"
-                    iconLeading={X}
-                    aria-label={t("share.remove", { name: s.user.name })}
-                    onPress={() => void remove(s.user)}
-                  />
-                </span>
-                {s.permission === "edit" && (
-                  <Checkbox
-                    className="ml-10"
-                    label={t("share.coAuthor")}
-                    hint={t("share.coAuthorHint")}
-                    isSelected={s.co_author}
-                    onChange={(on) => void put(s.user, "edit", on)}
-                  />
-                )}
+              <li key={s.user.id} className="flex items-center gap-2">
+                <Person user={s.user} />
+                <NativeSelect
+                  size="sm"
+                  className="w-auto shrink-0"
+                  selectClassName="pr-9"
+                  aria-label={t("share.permissionFor", { name: s.user.name })}
+                  value={s.permission}
+                  onChange={(e) => void put(s.user, e.target.value as SharePermission)}
+                  options={permissionOptions}
+                />
+                <Button
+                  size="sm"
+                  color="tertiary"
+                  iconLeading={X}
+                  aria-label={t("share.remove", { name: s.user.name })}
+                  onPress={() => void remove(s.user)}
+                />
               </li>
             ))}
           </ul>
         )}
+        <p className="text-sm text-tertiary">{t("share.editorsAreAuthors")}</p>
       </div>
       {error ? <p className="text-sm text-error-primary">{errorMessage(error)}</p> : null}
     </AppModal>

@@ -513,6 +513,7 @@
       "stale": "Otra persona ha cambiado esta partida. Se ha vuelto a cargar: revisa la posición e inténtalo de nuevo."
     },
     "users": {
+      "cannot_block_admin": "No se puede bloquear a un administrador. Cámbialo antes a usuario.",
       "cannot_delete_self": "No puedes eliminar tu propia cuenta.",
       "cannot_demote_self": "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.",
       "email_taken": "Ya existe una cuenta con este correo electrónico.",
@@ -543,16 +544,13 @@
       "not_mp4": "Este archivo no es un vídeo MP4.",
       "quota_exceeded": "No queda espacio suficiente: se usan {{used_mb}} MB de {{quota_mb}} MB. Elimina un vídeo para hacer sitio.",
       "too_large": "El vídeo ocupa más de {{max_mb}} MB.",
-      "owner_only": "Solo quien guardó este vídeo, o el propietario de la partida, puede hacer esto.",
-      "not_yours": "Solo quien guardó este vídeo puede hacer esto.",
       "poster_invalid": "No se pudo leer la imagen del vídeo.",
       "no_cover": "Este vídeo se guardó sin portada, así que ahora no se le puede poner una.",
       "not_same_video": "El archivo nuevo no es el mismo vídeo: su tamaño o su duración son distintos."
     },
     "shares": {
       "invalid_user": "Una partida no se puede compartir con su propietario ni con una cuenta inactiva.",
-      "not_found": "Esta partida no está compartida con esa persona.",
-      "co_author_needs_edit": "Solo quien puede editar la partida puede ser coautor."
+      "not_found": "Esta partida no está compartida con esa persona."
     },
     "avatar": {
       "invalid_image": "No es una imagen JPEG, PNG o WebP, o es demasiado grande (como máximo 4096 píxeles de lado).",
@@ -583,8 +581,7 @@
     "nobody": "Todavía no está compartida con nadie.",
     "remove": "Dejar de compartir con {{name}}",
     "username": "@{{username}}",
-    "coAuthor": "Coautor",
-    "coAuthorHint": "Aparece contigo como autor y comparte la valoración de la partida. Un coautor no puede valorarla."
+    "editorsAreAuthors": "Quien puede editar es coautor: aparece contigo como autor de la partida y de sus vídeos, comparte sus valoraciones y no puede valorarlos."
   },
   "people": {
     "title": "Personas",
@@ -644,10 +641,15 @@
     "public": "Pública",
     "publicHint": "Todos los usuarios pueden encontrarla en Explorar y verla. Nadie más puede cambiarla.",
     "unfinished": "Esta mano aún no ha terminado: todos verán las jugadas hechas y cada nueva cuando la añadas.",
-    "videos": "Tus vídeos de esta partida",
+    "videos": "Vídeos de esta partida",
     "videosHelp": "Publicar la partida no publica sus vídeos: marca los que todos pueden ver.",
     "publish": "Publicar",
     "unpublish": "Hacer privado"
+  },
+  "moderation": {
+    "unpublish": "Despublicar",
+    "unpublishGameTitle": "¿Despublicar esta partida?",
+    "unpublishGame": "«{{title}}» dejará de ser pública. Su propietario puede volver a publicarla."
   },
   "videoPage": {
     "open": "Abrir la página del vídeo",

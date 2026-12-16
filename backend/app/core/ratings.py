@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import GameRating, VideoRating
-from app.models.share import GameShare
+from app.models.share import GameShare, SharePermission
 from app.models.video import Video
 from app.schemas.rating import RatingSummary
 
@@ -67,21 +67,27 @@ async def mine(
 
 def _received():  # noqa: ANN202 - a subquery
     """(author, stars) for every rating of public content, once per author (F8.28): a game's
-    owner and each co-author get every rating of the game in full; a video's saver gets its."""
+    owner and each of its editors get every rating of the game, and of its videos, in full."""
+    editor = GameShare.permission == SharePermission.edit
     public_game = and_(Game.id == GameRating.game_id, Game.audience == Audience.public)
-    by_owner = select(Game.owner_id.label("user_id"), GameRating.stars).join(Game, public_game)
-    by_co_author = (
+    game_by_owner = select(Game.owner_id.label("user_id"), GameRating.stars).join(Game, public_game)
+    game_by_editor = (
         select(GameShare.user_id.label("user_id"), GameRating.stars)
         .join(Game, public_game)
-        .join(
-            GameShare,
-            and_(GameShare.game_id == GameRating.game_id, GameShare.co_author.is_(True)),
-        )
+        .join(GameShare, and_(GameShare.game_id == GameRating.game_id, editor))
     )
-    by_saver = select(Video.owner_id.label("user_id"), VideoRating.stars).join(
-        Video, and_(Video.id == VideoRating.video_id, Video.audience == Audience.public)
+    public_video = and_(Video.id == VideoRating.video_id, Video.audience == Audience.public)
+    video_by_owner = (
+        select(Game.owner_id.label("user_id"), VideoRating.stars)
+        .join(Video, public_video)
+        .join(Game, Game.id == Video.game_id)
     )
-    return union_all(by_owner, by_co_author, by_saver).subquery()
+    video_by_editor = (
+        select(GameShare.user_id.label("user_id"), VideoRating.stars)
+        .join(Video, public_video)
+        .join(GameShare, and_(GameShare.game_id == Video.game_id, editor))
+    )
+    return union_all(game_by_owner, game_by_editor, video_by_owner, video_by_editor).subquery()
 
 
 async def user_ratings(

@@ -177,6 +177,13 @@ lessons that other users pay to access) is a later phase; F8 must not make it ha
 - As a future creator, I will be able to put my lessons in a paid channel without
   republishing them.
 
+> **Roles and permissions** (owner, editor, viewer, publishing, ratings) are restated in
+> [access-policy.md](access-policy.md) (2026-12-15). Where it differs from F8.3, F8.7, F8.8,
+> F8.18, F8.19, F8.25, F8.26 or F8.28 below, it wins: editors may rename, every editor
+> is a co-author (and an author of the game's videos), only the owner (or an admin) deletes
+> videos, publishing a video needs an admin's approval, admins see everything and moderate
+> but never edit games, and a blocked user's content is hidden.
+
 **Requirements — sharing**
 
 | ID | Priority | Requirement |

@@ -189,16 +189,16 @@ async def test_videos_of_another_users_game(admin_client, media):
         assert r.status_code == 404
         assert r.json()["detail"]["code"] == "videos.not_found"
 
-    # an admin sees the videos of every game, and saves to them in their own quota
+    # an admin sees the videos of every game and deletes them, but does not save any
     own = await new_game(admin_client)
     other_vid = (await upload(admin_client, own)).json()["id"]
     await login(admin_client, "admin@example.com", "admin1234")
     assert (await admin_client.get(f"/api/videos/{other_vid}/file")).status_code == 200
     r = await upload(admin_client, own, title="By the admin")
-    assert r.status_code == 201
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "games.read_only"
     listing = (await admin_client.get(f"/api/games/{own}/videos")).json()
-    assert len(listing["videos"]) == 2
-    assert listing["usage"] == 2 * len(mp4())  # the admin's own two uploads
+    # the usage shown is the admin's own: the video they saved on their own game above
+    assert len(listing["videos"]) == 1 and listing["usage"] == len(mp4())
     assert (await admin_client.delete(f"/api/videos/{other_vid}")).status_code == 204
 
 
@@ -292,12 +292,17 @@ async def test_deleting_a_game_or_a_user_deletes_the_files(admin_client, media):
     assert (await admin_client.delete(f"/api/games/{gid}")).status_code == 204
     assert len(files(media)) == 1
 
+    admin_id = (await admin_client.get("/api/auth/me")).json()["id"]
     await other_user(admin_client)
     await login(admin_client, "other@example.com", "other-pass")
     theirs = await new_game(admin_client)
     await upload(admin_client, theirs)
+    r = await admin_client.put(
+        f"/api/games/{theirs}/shares/{admin_id}", json={"permission": "edit"}
+    )
+    assert r.status_code == 200, r.text
     await login(admin_client, "admin@example.com", "admin1234")
-    await upload(admin_client, theirs)  # the admin's video on their game
+    await upload(admin_client, theirs)  # the admin's video on their game, as its editor
     assert len(files(media)) == 3
     users = (await admin_client.get("/api/admin/users")).json()
     other = next(u for u in users if u["email"] == "other@example.com")
@@ -393,8 +398,8 @@ async def test_change_cover_who_and_quota(admin_client, people, media):
     await login_as(admin_client, "editor")
     theirs = (await upload(admin_client, gid, cover="upload")).json()["id"]
 
-    # an editor may not change the owner's video; a viewer neither; a stranger does not see it
-    assert (await replace(admin_client, mine, mp4())).status_code == 403
+    # an editor changes the owner's video too; a viewer does not; a stranger does not see it
+    assert (await replace(admin_client, mine, mp4())).status_code == 200
     await login_as(admin_client, "viewer")
     assert (await replace(admin_client, theirs, mp4())).status_code == 403
     await login_as(admin_client, "stranger")

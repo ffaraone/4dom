@@ -143,11 +143,14 @@ class GameSummary(BaseModel):
     created_at: datetime
     updated_at: datetime
     access: GameAccess = "owner"
+    # what the caller may do beyond their access: the owner, or an admin moderating
+    can_delete: bool = False
+    can_unpublish: bool = False
     owner: UserCard | None = None
-    # the owner, then the co-authors by name (F8.25)
+    # the owner, then the editors (co-authors) by name
     authors: list[UserCard] = []
     rating: ItemRating = ItemRating()
-    # the number of users it is shared with; only for its owner (and admins)
+    # the number of users it is shared with; only for its owner
     shared_count: int = 0
     audience: Audience = Audience.private
     published_at: datetime | None = None
@@ -181,6 +184,9 @@ class GameOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     access: GameAccess = "owner"
+    # what the caller may do beyond their access: the owner, or an admin moderating
+    can_delete: bool = False
+    can_unpublish: bool = False
     owner: UserCard | None = None
     authors: list[UserCard] = []
     rating: ItemRating = ItemRating()

@@ -84,14 +84,18 @@ class VideoOut(BaseModel):
     cover: VideoCover = VideoCover.none
     cover_background: str | None = None
     created_at: datetime
-    # what the caller may do: "owner" renames and deletes, "view" watches and downloads
-    access: Literal["owner", "view"] = "owner"
-    # the caller may publish it: they saved it (or are an admin)
+    # the caller's level on its game: "edit" (and "owner") rename it and change its cover,
+    # "view" watches and downloads
+    access: Literal["owner", "edit", "view"] = "owner"
+    # publish: the game's owner; unpublish and delete: the game's owner or an admin
     can_publish: bool = False
+    can_unpublish: bool = False
+    can_delete: bool = False
     audience: Audience = Audience.private
     published_at: datetime | None = None
     has_poster: bool = False
     poster_url: str | None = None
+    # who saved it (its file counts in their quota); its authors are its game's
     owner: UserCard | None = None
     # its game, when the caller may open it (a public video of a private game: None)
     game: GameRef | None = None

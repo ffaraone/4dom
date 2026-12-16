@@ -93,6 +93,12 @@ async def update_user(
             "users.owner_changes_roles_only",
             "only the initial admin can change roles",
         )
+    # an admin never blocks another admin (specs/access-policy.md): demote them first
+    blocks = payload.is_active is False and user.is_active and not is_self
+    if blocks and (payload.role or user.role) == UserRole.admin:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN, "users.cannot_block_admin", "an admin cannot be blocked"
+        )
     if payload.username is not None and payload.username != user.username:
         await _check_unique(db, email=None, username=payload.username)
         user.username = payload.username

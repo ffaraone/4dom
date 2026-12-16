@@ -1,11 +1,12 @@
 """Saved videos of a game (F4.13).
 
 The browser makes the MP4 (WebCodecs) and uploads it as the raw request body; the server
-checks the container, stores the file and keeps its metadata. A video is seen by whoever
-holds the game (``core.access``): its owner, the users it is shared with, and admins; and by
-everyone once it is published (F8.8). Editors save videos too; a video counts in the quota of
-the user who saved it, who alone (with admins) may publish it. A poster (F8.11) is a still
-the browser takes from the video after saving it.
+checks the container, stores the file and keeps its metadata. A video follows its game
+(``core.access``): the game's owner and editors save and change it, whoever holds the game
+(and admins) sees it, and everyone once it is published (F8.8). Only the game's owner
+publishes it; the owner or an admin unpublishes and deletes it. A video counts in the quota of
+the user who saved it. A poster (F8.11) is a still the browser takes from the video after
+saving it.
 """
 
 import re
@@ -29,7 +30,8 @@ from app.core.access import (
     get_game,
     get_video,
     is_admin,
-    may_publish_video,
+    may_moderate,
+    too_little,
     video_access,
 )
 from app.core.config import get_settings
@@ -58,14 +60,6 @@ async def _chunks(data: bytes) -> AsyncIterator[bytes]:
     yield data
 
 
-def _not_yours() -> ApiError:
-    return ApiError(
-        status.HTTP_403_FORBIDDEN,
-        "videos.not_yours",
-        "only the person who saved this video can do this",
-    )
-
-
 def _key(video: Video) -> str:
     return video_key(video.owner_id, video.id)
 
@@ -86,10 +80,13 @@ async def video_out(
     db: AsyncSession, user: User, video: Video, access: Access, game: Game | None = None
 ) -> VideoOut:
     """The video as ``user`` sees it: what they may do, who saved it, and its game when they
-    may open it."""
+    may open it. ``access`` is the user's level on it (``video_access``)."""
     out = VideoOut.model_validate(video)
+    public = video.audience == Audience.public
     out.access = access.name  # type: ignore[assignment]
-    out.can_publish = may_publish_video(user, video)
+    out.can_publish = access == Access.owner and not public
+    out.can_unpublish = public and may_moderate(user, access)
+    out.can_delete = may_moderate(user, access)
     if video.has_poster:
         # a new cover (F4.18) is a new picture at a new URL, so no page shows the old one
         out.poster_url = f"/api/videos/{video.id}/poster?v={video.size}"
@@ -98,15 +95,15 @@ async def video_out(
     game = game or await db.get(Game, video.game_id)
     if game is not None and await game_access(db, user, game) is not None:
         out.game = GameRef.model_validate(game)
-    # ratings (F8.27): of a private video, only its saver and admins see them (F8.30)
-    public = video.audience == Audience.public
-    saver = video.owner_id == user.id
+    # ratings (F8.27): of a private video, only its authors (the game's owner and editors)
+    # and admins see them (F8.30); authors never rate it
+    author = access >= Access.edit
     tally = (await tallies(db, Video, [video.id])).get(video.id, Tally())
-    summary = tally.summary() if public or saver or is_admin(user) else RatingSummary()
+    summary = tally.summary() if public or author or is_admin(user) else RatingSummary()
     out.rating = ItemRating(
         **summary.model_dump(),
         mine=(await mine(db, Video, [video.id], user.id)).get(video.id),
-        can_rate=public and not saver,
+        can_rate=public and not author,
     )
     return out
 
@@ -168,7 +165,7 @@ async def upload_video(
 ) -> VideoOut:
     """Save a video to the game. The body is the MP4 itself (``Content-Type: video/mp4``),
     the metadata is in the query string."""
-    game, _ = await get_game(db, user, game_id, Access.edit)
+    game, access = await get_game(db, user, game_id, Access.edit)
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if content_type != "video/mp4":
         raise _not_mp4(f"content type {content_type or 'missing'}")
@@ -227,13 +224,13 @@ async def upload_video(
         storage.delete(key)
         raise
     await db.refresh(video)
-    return await video_out(db, user, video, Access.owner, game)
+    return await video_out(db, user, video, access, game)
 
 
 @router.get("/videos/{video_id}", response_model=VideoOut)
 async def read_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
-    video, access = await get_video(db, user, video_id, Access.view)
-    return await video_out(db, user, video, access)
+    video, game, access = await get_video(db, user, video_id, Access.view)
+    return await video_out(db, user, video, access, game)
 
 
 def _file_name(title: str) -> str:
@@ -248,7 +245,7 @@ async def video_file(
 ) -> FileResponse:
     """The MP4. Answers ``Range`` requests, so a player can seek; ``?download=1`` asks the
     browser to save it."""
-    video, _ = await get_video(db, user, video_id, Access.view)
+    video, _, _ = await get_video(db, user, video_id, Access.view)
     path = get_storage().path(_key(video))
     if not path.is_file():
         raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "video file missing")
@@ -265,9 +262,9 @@ async def video_file(
 @router.put("/videos/{video_id}/poster", response_model=VideoOut)
 async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: CurrentUser) -> VideoOut:
     """The video's poster: the request body is a JPEG, PNG or WebP still (at most 5 MB),
-    stored as a JPEG at most 1280 pixels wide. Its owners set it: whoever saved it, its game's
-    owner and admins (they may also change its cover, F4.18)."""
-    video, access = await get_video(db, user, video_id, Access.owner)
+    stored as a JPEG at most 1280 pixels wide. The game's owner and editors set it (they may
+    also change its cover, F4.18)."""
+    video, game, access = await get_video(db, user, video_id, Access.edit)
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
@@ -291,7 +288,7 @@ async def put_poster(video_id: uuid.UUID, request: Request, db: DB, user: Curren
     video.has_poster = True
     await db.commit()
     await db.refresh(video)
-    return await video_out(db, user, video, access)
+    return await video_out(db, user, video, access, game)
 
 
 # a new cover changes the first 3 s only: the length may move by a frame or so, no more
@@ -310,7 +307,7 @@ async def replace_file(
     browser from the old one (a new first 3 s, the rest copied). It must be the same video:
     same frame size, same length. It replaces the old file in one step; the quota of whoever
     saved it counts the difference. Send the new poster after it."""
-    video, access = await get_video(db, user, video_id, Access.owner)
+    video, game, access = await get_video(db, user, video_id, Access.edit)
     if video.cover == VideoCover.none:
         raise ApiError(
             status.HTTP_409_CONFLICT,
@@ -365,12 +362,12 @@ async def replace_file(
     video.cover_background = change.cover_background
     await db.commit()
     await db.refresh(video)
-    return await video_out(db, user, video, access)
+    return await video_out(db, user, video, access, game)
 
 
 @router.get("/videos/{video_id}/poster")
 async def get_poster(video_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResponse:
-    video, _ = await get_video(db, user, video_id, Access.view)
+    video, _, _ = await get_video(db, user, video_id, Access.view)
     path = get_storage().path(poster_key(video.owner_id, video.id))
     if not video.has_poster or not path.is_file():
         raise ApiError(status.HTTP_404_NOT_FOUND, "videos.not_found", "no poster")
@@ -383,11 +380,15 @@ async def get_poster(video_id: uuid.UUID, db: DB, user: CurrentUser) -> FileResp
 async def update_video(
     video_id: uuid.UUID, payload: VideoUpdate, db: DB, user: CurrentUser
 ) -> VideoOut:
-    """Rename (the video's owners), publish or unpublish (whoever saved it, or an admin)."""
-    video, access = await get_video(db, user, video_id, Access.owner)
+    """Rename (the game's owner and editors), publish (the game's owner) or unpublish (the
+    game's owner, or an admin)."""
+    video, game, access = await get_video(db, user, video_id, Access.view)
+    if payload.title is not None and payload.title != video.title and access < Access.edit:
+        raise too_little(access)
     if payload.audience is not None and payload.audience != video.audience:
-        if not may_publish_video(user, video):
-            raise _not_yours()
+        unpublishes = payload.audience == Audience.private
+        if access < Access.owner and not (unpublishes and may_moderate(user, access)):
+            raise too_little(access)
         video.audience = payload.audience
         if payload.audience == Audience.public and video.published_at is None:
             video.published_at = datetime.now(UTC)
@@ -395,12 +396,13 @@ async def update_video(
         video.title = payload.title
     await db.commit()
     await db.refresh(video)
-    return await video_out(db, user, video, access)
+    return await video_out(db, user, video, access, game)
 
 
 @router.delete("/videos/{video_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
-    video, _ = await get_video(db, user, video_id, Access.owner)
+    """The game's owner deletes a video, or an admin (moderation); not its editors."""
+    video, _, _ = await get_video(db, user, video_id, Access.owner, moderation=True)
     keys = video_keys(video)
     # the database cascades too; this also covers SQLite
     await db.execute(delete(VideoRating).where(VideoRating.video_id == video.id))
@@ -412,8 +414,8 @@ async def delete_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
 @router.put("/videos/{video_id}/rating", response_model=VideoOut)
 async def rate_video(video_id: uuid.UUID, payload: RatingIn, db: DB, user: CurrentUser) -> VideoOut:
     """Rate a public video from 1 to 5 stars, or change your rating (F8.26)."""
-    video, access = await get_video(db, user, video_id, Access.view)
-    check_may_rate_video(user, video)
+    video, game, access = await get_video(db, user, video_id, Access.view)
+    await check_may_rate_video(db, user, video)
     rating = await db.get(VideoRating, (video.id, user.id))
     if rating is None:
         db.add(VideoRating(video_id=video.id, user_id=user.id, stars=payload.stars))
@@ -421,15 +423,15 @@ async def rate_video(video_id: uuid.UUID, payload: RatingIn, db: DB, user: Curre
         rating.stars = payload.stars
     await db.commit()
     await db.refresh(video)
-    return await video_out(db, user, video, access)
+    return await video_out(db, user, video, access, game)
 
 
 @router.delete("/videos/{video_id}/rating", response_model=VideoOut)
 async def unrate_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut:
-    video, access = await get_video(db, user, video_id, Access.view)
+    video, game, access = await get_video(db, user, video_id, Access.view)
     await db.execute(
         delete(VideoRating).where(VideoRating.video_id == video.id, VideoRating.user_id == user.id)
     )
     await db.commit()
     await db.refresh(video)
-    return await video_out(db, user, video, access)
+    return await video_out(db, user, video, access, game)

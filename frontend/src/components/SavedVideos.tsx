@@ -141,18 +141,18 @@ export function SavedVideos({
                   <Dropdown.Menu aria-label={t("common.actions")} onAction={(k) => onAction(v, k)}>
                     <Dropdown.Item id="play" icon={Play} label={t("game.video.list.play")} />
                     <Dropdown.Item id="open" icon={ExternalLink} label={t("videoPage.open")} />
-                    {v.can_publish &&
-                      (v.audience === "public" ? (
-                        <Dropdown.Item
-                          id="unpublish"
-                          icon={GlobeLock}
-                          label={t("publish.unpublish")}
-                        />
-                      ) : (
-                        <Dropdown.Item id="publish" icon={Globe} label={t("publish.publish")} />
-                      ))}
+                    {v.can_publish && (
+                      <Dropdown.Item id="publish" icon={Globe} label={t("publish.publish")} />
+                    )}
+                    {v.can_unpublish && (
+                      <Dropdown.Item
+                        id="unpublish"
+                        icon={GlobeLock}
+                        label={t("publish.unpublish")}
+                      />
+                    )}
                     <Dropdown.Item id="download" icon={Download} label={t("game.video.download")} />
-                    {v.access === "owner" && (
+                    {v.access !== "view" && (
                       <Dropdown.Item
                         id="rename"
                         icon={Pencil}
@@ -166,7 +166,7 @@ export function SavedVideos({
                         label={t("game.video.changeCover.action")}
                       />
                     )}
-                    {v.access === "owner" && (
+                    {v.can_delete && (
                       <Dropdown.Item id="delete" icon={Trash2} label={t("common.delete")} />
                     )}
                   </Dropdown.Menu>

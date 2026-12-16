@@ -126,19 +126,23 @@ async def test_public_game_hides_its_private_videos(admin_client, people):
 
 
 @pytest.mark.usefixtures("media")
-async def test_only_who_saved_a_video_publishes_it(admin_client, people):
+async def test_only_the_games_owner_publishes_a_video(admin_client, people):
     gid = people["game"]
     await login(admin_client, "editor")
     vid = await save_video(admin_client, gid, "Editor's take")
-    # the game's owner may delete it, but not put the editor's face on Explore
+    r = await admin_client.get(f"/api/videos/{vid}")
+    assert r.json()["access"] == "edit" and not r.json()["can_publish"]
+    r = await publish(admin_client, "videos", vid)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "games.owner_only"
+
     await login(admin_client, "owner")
     r = await admin_client.get(f"/api/videos/{vid}")
-    assert r.json()["access"] == "owner" and not r.json()["can_publish"]
-    r = await publish(admin_client, "videos", vid)
-    assert r.status_code == 403 and r.json()["detail"]["code"] == "videos.not_yours"
-
-    await login(admin_client, "editor")
+    assert r.json()["access"] == "owner" and r.json()["can_publish"]
     assert (await publish(admin_client, "videos", vid)).status_code == 200
+    # the editor cannot unpublish it either
+    await login(admin_client, "editor")
+    r = await publish(admin_client, "videos", vid, public=False)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "games.owner_only"
     # admins unpublish anything (F8.18)
     await login(admin_client, "admin")
     r = await publish(admin_client, "videos", vid, public=False)
@@ -166,8 +170,11 @@ async def test_poster(admin_client, people, media):
 
     r = await admin_client.put(f"/api/videos/{vid}/poster", content=b"nope")
     assert r.status_code == 422 and r.json()["detail"]["code"] == "videos.poster_invalid"
-    # only who saved it
+    # the game's editors change it too, its viewers do not
     await login(admin_client, "editor")
+    r = await admin_client.put(f"/api/videos/{vid}/poster", content=jpeg())
+    assert r.status_code == 200, r.text
+    await login(admin_client, "viewer")
     r = await admin_client.put(f"/api/videos/{vid}/poster", content=jpeg())
     assert r.status_code == 403
     await login(admin_client, "stranger")
@@ -238,7 +245,12 @@ async def test_explore_and_profile_counts(admin_client, people):
     assert games[0]["status"] is None  # no hands yet: no state
     r = await admin_client.get("/api/explore/games", params={"q": "RAPIDA"})
     assert [g["id"] for g in r.json()] == [second]
+    # the editor is a co-author of the shared game and its videos, the viewer is not
     r = await admin_client.get("/api/explore/games", params={"owner": people["editor"]})
+    assert [g["id"] for g in r.json()] == [gid]
+    r = await admin_client.get("/api/explore/videos", params={"owner": people["editor"]})
+    assert [v["id"] for v in r.json()] == [vid]
+    r = await admin_client.get("/api/explore/games", params={"owner": people["viewer"]})
     assert r.json() == []
     r = await admin_client.get("/api/explore/games", params={"limit": 1, "offset": 1})
     assert [g["id"] for g in r.json()] == [gid]

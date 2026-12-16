@@ -1,4 +1,4 @@
-"""Sharing a game (F8.1–F8.6) and the access policy behind it (F8.19, F8.20)."""
+"""Sharing a game (F8.1–F8.6) and the access policy behind it (specs/access-policy.md)."""
 
 import pytest
 
@@ -8,7 +8,8 @@ from tests.test_videos import mp4
 
 async def test_access_levels(admin_client, people):
     gid = people["game"]
-    expected = {"owner": "owner", "editor": "edit", "viewer": "view", "admin": "owner"}
+    # admins see every game, read-only
+    expected = {"owner": "owner", "editor": "edit", "viewer": "view", "admin": "view"}
     for who, access in expected.items():
         await login(admin_client, who)
         r = await admin_client.get(f"/api/games/{gid}")
@@ -55,17 +56,20 @@ async def test_viewer_cannot_change_anything(admin_client, people):
     assert (await admin_client.get(f"/api/games/{gid}/videos")).status_code == 200
 
 
-async def test_editor_plays_but_cannot_delete_share_or_rename(admin_client, people):
+async def test_editor_plays_and_renames_but_cannot_delete_share_or_publish(admin_client, people):
     gid = people["game"]
     await login(admin_client, "editor")
     r = await admin_client.post(f"/api/games/{gid}/moves", json={"tile": "3-0"})
     assert r.status_code == 200, r.text
     r = await admin_client.patch(
-        f"/api/games/{gid}", json={"title": "Shared hand", "players": ["A", "B", "C", "D"]}
+        f"/api/games/{gid}", json={"title": "Renamed", "players": ["A", "B", "C", "D"]}
     )
-    assert r.status_code == 200, r.text  # an unchanged title is not a rename
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["title"] == "Renamed" and body["access"] == "edit"
+    assert body["can_delete"] is False and body["can_unpublish"] is False
     for r in [
-        await admin_client.patch(f"/api/games/{gid}", json={"title": "Mine now"}),
+        await admin_client.patch(f"/api/games/{gid}", json={"audience": "public"}),
         await admin_client.delete(f"/api/games/{gid}"),
         await admin_client.get(f"/api/games/{gid}/shares"),
         await admin_client.put(
@@ -94,7 +98,7 @@ async def test_lists_mine_and_shared(admin_client, people):
     await login(admin_client, "admin")
     assert (await admin_client.get("/api/games")).json() == []
     [every] = (await admin_client.get("/api/games", params={"scope": "all"})).json()
-    assert every["id"] == gid and every["access"] == "owner"
+    assert every["id"] == gid and every["access"] == "view" and every["can_delete"] is True
 
 
 async def test_manage_shares(admin_client, people):
@@ -128,6 +132,7 @@ async def test_manage_shares(admin_client, people):
     assert r.status_code == 404 and r.json()["detail"]["code"] == "users.not_found"
     await login(admin_client, "admin")
     await admin_client.patch(f"/api/admin/users/{people['stranger']}", json={"is_active": False})
+    await login(admin_client, "owner")
     r = await admin_client.put(
         f"/api/games/{gid}/shares/{people['stranger']}", json={"permission": "view"}
     )
@@ -186,13 +191,18 @@ async def test_videos_follow_the_game(admin_client, people):
     by_owner = await save()
     await login(admin_client, "editor")
     by_editor = await save()
-    accesses = {
-        v["id"]: v["access"]
-        for v in (await admin_client.get(f"/api/games/{gid}/videos")).json()["videos"]
-    }
-    assert accesses == {by_owner: "view", by_editor: "owner"}
-    r = await admin_client.delete(f"/api/videos/{by_owner}")
-    assert r.status_code == 403 and r.json()["detail"]["code"] == "videos.owner_only"
+    # the editor is a co-author of every video of the game, whoever saved it
+    videos = (await admin_client.get(f"/api/games/{gid}/videos")).json()["videos"]
+    assert {v["id"]: v["access"] for v in videos} == {by_owner: "edit", by_editor: "edit"}
+    assert not any(v["can_delete"] or v["can_publish"] for v in videos)
+    r = await admin_client.patch(f"/api/videos/{by_owner}", json={"title": "Better title"})
+    assert r.status_code == 200 and r.json()["title"] == "Better title"
+    # but only the game's owner deletes or publishes them, even the editor's own
+    for r in [
+        await admin_client.delete(f"/api/videos/{by_editor}"),
+        await admin_client.patch(f"/api/videos/{by_editor}", json={"audience": "public"}),
+    ]:
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "games.owner_only"
 
     await login(admin_client, "viewer")
     assert (await admin_client.get(f"/api/videos/{by_editor}/file")).status_code == 200

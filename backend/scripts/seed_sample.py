@@ -7,8 +7,8 @@
 
 It creates twelve users (``@sample.example``, password ``sample-pass``) with profiles,
 pictures, cities and countries; about 25 games dealt at random and played by a simple robot,
-with Markdown descriptions, shares and co-authors; published games and videos (a short clip
-from ``scripts/sample/clip.mp4``); and star ratings from the other users.
+with Markdown descriptions, shares (editors are co-authors); published games and videos (a
+short clip from ``scripts/sample/clip.mp4``); and star ratings from the other users.
 
 Everything goes through the API, so every move is checked by the engine. Logs in with the
 bootstrap admin (``FOURDOM_ADMIN_EMAIL`` / ``FOURDOM_ADMIN_PASSWORD``). Runs only against a
@@ -471,11 +471,8 @@ def share_games(people: list[Person], games: list[dict], rng: random.Random) -> 
         owner = game["_owner"]
         others = [p for p in people if p is not owner]
         for person in rng.sample(others, rng.choice([0, 0, 1, 1, 2, 3])):
-            edit = rng.random() < 0.5
-            body = {
-                "permission": "edit" if edit else "view",
-                "co_author": edit and rng.random() < 0.6,
-            }
+            # an editor is a co-author of the game and of its videos
+            body = {"permission": "edit" if rng.random() < 0.5 else "view"}
             check(owner.client.put(f"/games/{game['id']}/shares/{person.id}", json=body))
 
 
@@ -584,12 +581,15 @@ def main() -> None:
     videos = save_videos(public, args.lang, rng)
     print(f"{len(videos)} videos published")
 
-    # read the authors back: co-authors were chosen when sharing
+    # read the authors back (the owner and the editors chosen when sharing); a video's
+    # authors are its game's
     items = []
+    authors: dict[str, set[str]] = {}
     for game in public:
         out = check(game["_owner"].client.get(f"/games/{game['id']}"))
-        items.append(("games", game["id"], {a["id"] for a in out["authors"]}))
-    items += [("videos", v["id"], {owner.id}) for v, owner in videos]
+        authors[game["id"]] = {a["id"] for a in out["authors"]}
+        items.append(("games", game["id"], authors[game["id"]]))
+    items += [("videos", v["id"], authors[v["game_id"]]) for v, _ in videos]
     print(f"{rate(people, items, rng)} ratings")
 
 

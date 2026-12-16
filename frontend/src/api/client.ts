@@ -248,14 +248,11 @@ export const api = {
   },
   shares: {
     list: (gameId: string) => request<Share[]>(`/games/${gameId}/shares`),
-    /**
-     * Share with a user, or change the permission of an existing share. `coAuthor` credits
-     * an editor as an author (F8.25); left out, it is kept (a view share drops it).
-     */
-    put: (gameId: string, userId: string, permission: SharePermission, coAuthor?: boolean) =>
+    /** Share with a user, or change the permission of an existing share (editors are co-authors). */
+    put: (gameId: string, userId: string, permission: SharePermission) =>
       request<Share>(`/games/${gameId}/shares/${userId}`, {
         method: "PUT",
-        body: json({ permission, co_author: coAuthor }),
+        body: json({ permission }),
       }),
     /** The owner removes a share; with the caller's own id, they leave the game. */
     remove: (gameId: string, userId: string) =>

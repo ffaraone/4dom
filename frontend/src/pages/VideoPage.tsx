@@ -110,7 +110,7 @@ export function VideoPage() {
               )}
             </div>
             <div className="flex gap-2">
-              {video.can_publish && (
+              {(video.can_publish || video.can_unpublish) && (
                 <Button
                   color="secondary"
                   size="sm"

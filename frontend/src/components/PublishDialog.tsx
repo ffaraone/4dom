@@ -1,6 +1,7 @@
 /**
- * Publish or unpublish a game (F8.7), and in the same step the videos of it that the user
- * saved (F8.8). Publishing a game does not publish its videos: each one is chosen here.
+ * Publish or unpublish a game (F8.7), and in the same step its videos, whoever saved them: the
+ * game's owner publishes them all (F8.8). Publishing a game does not publish its videos: each
+ * one is chosen here.
  */
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,7 +41,7 @@ export function PublishDialog({
     api.videos
       .list(game.id)
       .then((list) => {
-        const mine = list.videos.filter((v) => v.can_publish);
+        const mine = list.videos.filter((v) => v.can_publish || v.can_unpublish);
         setVideos(mine);
         setPublicVideos(new Set(mine.filter((v) => v.audience === "public").map((v) => v.id)));
       })

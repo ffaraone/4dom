@@ -15,8 +15,11 @@ from app.core.access import (
     game_access,
     games_shared_with,
     get_game,
+    grants,
     is_admin,
+    may_moderate,
     share_access,
+    too_little,
 )
 from app.core.errors import ApiError, domino_error
 from app.core.markdown import excerpt
@@ -26,7 +29,7 @@ from app.domino.tiles import Tile
 from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import GameRating
-from app.models.share import GameShare
+from app.models.share import GameShare, SharePermission
 from app.models.user import User
 from app.schemas.game import (
     GameCreate,
@@ -58,8 +61,8 @@ def _rules(game: Game) -> Rules:
 async def credits(
     db: AsyncSession, games: list[Game], user: User
 ) -> tuple[dict[uuid.UUID, list[UserCard]], dict[uuid.UUID, ItemRating]]:
-    """Per game: its authors (the owner, then the co-authors by name, F8.25) and its ratings
-    as the caller may see them (F8.27, F8.30)."""
+    """Per game: its authors (the owner, then the editors by name) and its ratings as the
+    caller may see them (F8.27, F8.30)."""
     ids = [g.id for g in games]
     if not ids:
         return {}, {}
@@ -70,7 +73,7 @@ async def credits(
     query = (
         select(GameShare.game_id, User)
         .join(User, User.id == GameShare.user_id)
-        .where(GameShare.game_id.in_(ids), GameShare.co_author.is_(True))
+        .where(GameShare.game_id.in_(ids), GameShare.permission == SharePermission.edit)
         .order_by(User.name, User.id)
     )
     for game_id, co_author in (await db.execute(query)).all():
@@ -104,6 +107,8 @@ async def _copied_from(db: AsyncSession, user: User, game: Game) -> GameRef | No
 async def to_out(db: AsyncSession, game: Game, access: Access, user: User) -> GameOut:
     out = GameOut.model_validate(game)
     out.access = access.name  # type: ignore[assignment]
+    out.can_delete = may_moderate(user, access)
+    out.can_unpublish = game.audience == Audience.public and may_moderate(user, access)
     authors, ratings = await credits(db, [game], user)
     out.authors = authors[game.id]
     out.owner = next((a for a in out.authors if a.id == game.owner_id), None)
@@ -147,7 +152,7 @@ Scope = Literal["mine", "shared", "all"]
 @router.get("", response_model=list[GameSummary])
 async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[GameSummary]:
     """``mine``: the user's own games; ``shared``: games shared with them; ``all``: every
-    game (admins only)."""
+    game (admins only, who see the games they hold no grant on read-only)."""
     rows: list[tuple[Game, Access]]
     if scope == "shared":
         query = games_shared_with(user).order_by(Game.updated_at.desc())
@@ -158,7 +163,9 @@ async def list_games(db: DB, user: CurrentUser, scope: Scope = "mine") -> list[G
         query = select(Game).order_by(Game.updated_at.desc())
         if scope == "mine":
             query = query.where(Game.owner_id == user.id)
-        rows = [(g, Access.owner) for g in (await db.execute(query)).scalars().all()]
+        games = list((await db.execute(query)).scalars().all())
+        levels = await grants(db, user, games)
+        rows = [(g, levels[g.id]) for g in games]
     return await summaries(db, rows, user)
 
 
@@ -184,6 +191,8 @@ async def summaries(
         summary.move_count = len(g.moves)
         summary.excerpt = excerpt(g.description)
         summary.access = access.name  # type: ignore[assignment]
+        summary.can_delete = may_moderate(user, access)
+        summary.can_unpublish = g.audience == Audience.public and may_moderate(user, access)
         summary.authors = authors[g.id]
         summary.owner = next((a for a in summary.authors if a.id == g.owner_id), None)
         summary.rating = ratings[g.id]
@@ -228,14 +237,16 @@ async def read_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> GameOut:
 async def update_game(
     game_id: uuid.UUID, payload: GameUpdate, db: DB, user: CurrentUser
 ) -> GameOut:
-    game, access = await get_game(db, user, game_id, Access.edit)
-    # renaming and publishing are the owner's; editors change everything else (F8.3)
-    renames = payload.title is not None and payload.title != game.title
-    publishes = payload.audience is not None and payload.audience != game.audience
-    if (renames or publishes) and access < Access.owner:
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN, "games.owner_only", "only the game's owner can do this"
-        )
+    """Editors change everything but the audience. The owner publishes and unpublishes;
+    an admin may only unpublish (moderation): a request that changes nothing else."""
+    game, access = await get_game(db, user, game_id, Access.view)
+    changed = payload.model_dump(exclude_unset=True)
+    if changed.keys() - {"audience"} and access < Access.edit:
+        raise too_little(access)
+    if payload.audience is not None and payload.audience != game.audience:
+        unpublishes = payload.audience == Audience.private
+        if access < Access.owner and not (unpublishes and may_moderate(user, access)):
+            raise too_little(access)
     setup_fields = {"hands", "first_seat", "rules"}
     changed = payload.model_dump(exclude_unset=True)
     if game.moves and setup_fields & changed.keys():
@@ -269,7 +280,8 @@ async def update_game(
 
 @router.delete("/{game_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_game(game_id: uuid.UUID, db: DB, user: CurrentUser) -> None:
-    game, _ = await get_game(db, user, game_id, Access.owner)
+    """The owner deletes the game, or an admin (moderation)."""
+    game, _ = await get_game(db, user, game_id, Access.owner, moderation=True)
     keys = await take_game_videos(db, game.id)
     # the database cascades too; this also covers SQLite, which does not by default
     await db.execute(delete(GameShare).where(GameShare.game_id == game.id))

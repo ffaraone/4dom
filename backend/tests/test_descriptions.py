@@ -45,9 +45,9 @@ async def test_description_by_owner_and_editor(admin_client, people):
     await login(admin_client, "editor")
     r = await admin_client.patch(f"/api/games/{gid}", json={"description": "**Edited**"})
     assert r.status_code == 200 and r.json()["description"] == "**Edited**"
-    # the editor still cannot rename
-    r = await admin_client.patch(f"/api/games/{gid}", json={"title": "Mine now"})
-    assert r.status_code == 403
+    # and renames it too
+    r = await admin_client.patch(f"/api/games/{gid}", json={"title": "Renamed"})
+    assert r.status_code == 200 and r.json()["title"] == "Renamed"
 
     await login(admin_client, "viewer")
     assert (await admin_client.get(f"/api/games/{gid}")).json()["description"] == "**Edited**"
