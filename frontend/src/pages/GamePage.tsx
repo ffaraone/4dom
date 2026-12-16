@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Check,
   Eye,
+  FileArchive,
   EyeOff,
   FileCode,
   FileImage,
@@ -26,7 +27,14 @@ import { NativeSelect } from "@/components/base/select/select-native";
 import { cx } from "@/utils/cx";
 import { ApiError, api } from "../api/client";
 import type { Game, GameState, LayoutSettings, Thinking, Tile } from "../api/types";
-import { SEAT_KEYS, THINKING_LEVELS, pairOf, sameTile, tileKey } from "../api/types";
+import {
+  SEAT_KEYS,
+  THINKING_LEVELS,
+  mayImportExport,
+  pairOf,
+  sameTile,
+  tileKey,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ConfirmDialog } from "../components/AppModal";
 import { HandEditor } from "../components/HandEditor";
@@ -50,6 +58,8 @@ import {
 import { cachedLayoutLine, displayLayout, layoutLine } from "../domino/layout";
 import { distinctMoves, endForTile, nearestEnd } from "../domino/play";
 import { downloadSvg } from "../domino/export";
+import { downloadUrl } from "../components/SavedVideos";
+import { Tooltip } from "@/components/base/tooltip/tooltip";
 import { buildTimeline, parsePosition, replaySettings } from "../domino/playback";
 import { flightSlot, snapshots } from "../domino/timeline";
 import { useReplayClock } from "../domino/useReplayClock";
@@ -515,6 +525,20 @@ export function GamePage() {
               >
                 {t("moderation.unpublish")}
               </Button>
+            )}
+            {/* the owner (once an admin allowed it) or an admin: the file holds the game and
+                every video of it */}
+            {mayImportExport(user) && (isOwner || user?.role === "admin") && (
+              <Tooltip title={t("game.exportHint")} placement="bottom">
+                <Button
+                  color="secondary"
+                  size="sm"
+                  iconLeading={FileArchive}
+                  onPress={() => downloadUrl(api.games.exportUrl(game.id))}
+                >
+                  {t("game.export")}
+                </Button>
+              </Tooltip>
             )}
             {isOwner && (
               <Button

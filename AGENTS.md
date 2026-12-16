@@ -29,10 +29,10 @@ it as SVG/PNG.
 | Path                          | Contents                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------ |
 | `backend/app/domino/`         | **Pure** rules engine (`tiles.py`, `engine.py`). No I/O, no DB           |
-| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
+| `backend/app/api/`            | FastAPI routers: `auth.py`, `admin.py`, `games.py`, `videos.py` (saved videos), `archives.py` (export a game to a ZIP file, import one), `shares.py` (sharing a game), `explore.py` (published games and videos), `users.py` (user directory, profiles, profile photos), `media.py` (file clean-up), `deps.py` (auth deps) |
 | `backend/app/models/`         | SQLAlchemy 2 models: `User`, `OAuthAccount`, `Game`, `GameShare` (an edit share makes a co-author), `Video`, `GameRating`, `VideoRating`; `Audience` (`private`/`public`, `audience.py`) |
 | `backend/app/schemas/`        | Pydantic request/response models                                         |
-| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header), `geoip.py` (last login: client IP and its place from a local DB-IP Lite file, `make geoip`) |
+| `backend/app/core/`           | `config.py` (settings, `FOURDOM_` prefix), `security.py` (bcrypt, JWT), `access.py` (who may see or change a game or video), `search.py` (accent-free search text), `images.py` (profile photos re-encoded with Pillow), `storage.py` (files in `FOURDOM_MEDIA_DIR`), `countries.py` (profile countries), `markdown.py` (description excerpts), `ratings.py` (averages, user ratings, *Best rated* order), `mp4.py` (reads an MP4's header), `archive.py` (the ZIP format of an exported game and its checks), `geoip.py` (last login: client IP and its place from a local DB-IP Lite file, `make geoip`) |
 | `backend/app/bootstrap.py`    | creates the owner admin on first start                                   |
 | `backend/app/cli.py`          | Typer CLI (`create-user`)                                                |
 | `backend/alembic/versions/`   | migrations (`0001_initial`, `0002_username_owner`, …)                    |
@@ -97,6 +97,10 @@ it as SVG/PNG.
     other admins). They never change a game's setup, moves, title, description, display,
     shares or videos.
   - A **blocked** user's games and their videos are hidden from everyone but admins.
+  - **Import and export** of games (a ZIP file with the game and its videos) are switched on
+    per user by an admin (`can_import_export`; admins always have them). The game's owner
+    exports it and any admin exports any game; an import is a new private game of the
+    importer's, with nothing public.
   - Every login stores `last_login_at`, the client IP and an approximate location from a
     **local** GeoIP database (DB-IP Lite; never an online lookup). Only the last login is
     kept, and only admins see it (never the user themselves, profiles or public endpoints).

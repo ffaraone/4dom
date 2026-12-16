@@ -11,8 +11,6 @@ the user who saved it. A poster (F8.11) is a still the browser takes from the vi
 saving it.
 """
 
-import re
-import unicodedata
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -41,7 +39,7 @@ from app.core.errors import ApiError
 from app.core.images import NotAnImage, poster_jpeg
 from app.core.mp4 import NotMp4, read_mp4
 from app.core.ratings import Tally, mine, tallies
-from app.core.storage import TooLarge, get_storage
+from app.core.storage import TooLarge, download_name, get_storage
 from app.models.audience import Audience
 from app.models.game import Game
 from app.models.rating import VideoRating
@@ -66,12 +64,12 @@ def _key(video: Video) -> str:
     return video_key(video.owner_id, video.id)
 
 
-def _limits() -> tuple[int, int]:
+def video_limits() -> tuple[int, int]:
     settings = get_settings()
     return settings.video_max_mb * MB, settings.video_quota_mb * MB
 
 
-async def _usage(db: DB, user: User | uuid.UUID) -> int:
+async def quota_usage(db: DB, user: User | uuid.UUID) -> int:
     """Bytes of the videos a user saved: what counts in their quota."""
     owner_id = user if isinstance(user, uuid.UUID) else user.id
     total = await db.scalar(select(func.sum(Video.size)).where(Video.owner_id == owner_id))
@@ -146,7 +144,7 @@ def _too_large(max_size: int) -> ApiError:
     )
 
 
-def _quota_exceeded(usage: int, quota: int) -> ApiError:
+def quota_exceeded(usage: int, quota: int) -> ApiError:
     return ApiError(
         status.HTTP_413_CONTENT_TOO_LARGE,
         "videos.quota_exceeded",
@@ -161,7 +159,7 @@ async def list_videos(game_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoLis
     game, _ = await get_game(db, user, game_id, Access.view)
     query = select(Video).where(Video.game_id == game.id).order_by(Video.created_at.desc())
     videos = (await db.execute(query)).scalars().all()
-    max_size, quota = _limits()
+    max_size, quota = video_limits()
     out = []
     for v in videos:
         # a public game does not show its private videos to users without a grant
@@ -170,7 +168,7 @@ async def list_videos(game_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoLis
             out.append(await video_out(db, user, v, access, game))
     return VideoList(
         videos=out,
-        usage=await _usage(db, user),
+        usage=await quota_usage(db, user),
         quota=quota,
         max_size=max_size,
     )
@@ -193,15 +191,15 @@ async def upload_video(
     if content_type != "video/mp4":
         raise _not_mp4(f"content type {content_type or 'missing'}")
 
-    max_size, quota = _limits()
-    usage = await _usage(db, user)
+    max_size, quota = video_limits()
+    usage = await quota_usage(db, user)
     room = max(0, quota - usage)
     declared = request.headers.get("content-length")
     if declared is not None and declared.isdigit():
         if int(declared) > max_size:
             raise _too_large(max_size)
         if int(declared) > room:
-            raise _quota_exceeded(usage, quota)
+            raise quota_exceeded(usage, quota)
 
     video_id = uuid.uuid4()
     key = video_key(user.id, video_id)
@@ -210,9 +208,7 @@ async def upload_video(
     try:
         temp = await storage.save(key, request.stream(), limit)
     except TooLarge as exc:
-        raise (
-            _too_large(max_size) if limit == max_size else _quota_exceeded(usage, quota)
-        ) from exc
+        raise (_too_large(max_size) if limit == max_size else quota_exceeded(usage, quota)) from exc
     try:
         info = read_mp4(temp)
         if not info.has_video:
@@ -256,12 +252,6 @@ async def read_video(video_id: uuid.UUID, db: DB, user: CurrentUser) -> VideoOut
     return await video_out(db, user, video, access, game)
 
 
-def _file_name(title: str) -> str:
-    ascii_title = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", ascii_title).strip("-").lower()
-    return f"{slug or 'video'}.mp4"
-
-
 @router.get("/videos/{video_id}/file")
 async def video_file(
     video_id: uuid.UUID, db: DB, user: CurrentUser, download: bool = False
@@ -275,7 +265,7 @@ async def video_file(
     return FileResponse(
         path,
         media_type="video/mp4",
-        filename=_file_name(video.title),
+        filename=download_name(video.title, "mp4", "video"),
         content_disposition_type="attachment" if download else "inline",
         # revalidated on every use: unpublishing (or a share taken away) applies at once
         headers={"Cache-Control": "private, no-cache"},
@@ -342,8 +332,8 @@ async def replace_file(
     if content_type != "video/mp4":
         raise _not_mp4(f"content type {content_type or 'missing'}")
 
-    max_size, quota = _limits()
-    usage = await _usage(db, video.owner_id)
+    max_size, quota = video_limits()
+    usage = await quota_usage(db, video.owner_id)
     # the old file's bytes are given back when the new one takes its place
     room = max(0, quota - usage + video.size)
     declared = request.headers.get("content-length")
@@ -351,7 +341,7 @@ async def replace_file(
         if int(declared) > max_size:
             raise _too_large(max_size)
         if int(declared) > room:
-            raise _quota_exceeded(usage, quota)
+            raise quota_exceeded(usage, quota)
 
     key = _key(video)
     storage = get_storage()
@@ -359,9 +349,7 @@ async def replace_file(
     try:
         temp = await storage.save(key, request.stream(), limit)
     except TooLarge as exc:
-        raise (
-            _too_large(max_size) if limit == max_size else _quota_exceeded(usage, quota)
-        ) from exc
+        raise (_too_large(max_size) if limit == max_size else quota_exceeded(usage, quota)) from exc
     try:
         info = read_mp4(temp)
         if not info.has_video:

@@ -114,6 +114,8 @@ async def update_user(
         user.role = payload.role
     if payload.is_active is not None:
         user.is_active = payload.is_active
+    if payload.can_import_export is not None:
+        user.can_import_export = payload.can_import_export
     if payload.password:
         user.password_hash = hash_password(payload.password)
     if "language" in payload.model_fields_set:

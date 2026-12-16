@@ -47,6 +47,7 @@ Every user holds at most one role on a game:
 | Record and save a video (with or without commentary)                |  ✓    |   ✓    |   ✗    |   ✗     |
 | Change a saved video (poster, cover, file) ⁵                        |  ✓    |   ✓    |   ✗    |   ✗     |
 | Copy the game into their own games (F8.17)                          |  ✓    |   ✓    |   ✗    |   ✗     |
+| **Export** the game to a file, with its videos ⁶                    |  ✓    |   ✗    |   ✗    |   ✓     |
 | **Share** the game, change or remove shares                         |  ✓    |   ✗    |   ✗    |   ✗     |
 | **Publish** the game (immediate, never reviewed)                    |  ✓    |   ✗    |   ✗    |   ✗     |
 | **Unpublish** the game                                              |  ✓    |   ✗    |   ✗    |   ✓     |
@@ -61,11 +62,41 @@ Every user holds at most one role on a game:
 ¹ A viewer may change display settings locally to look at the game, but nothing is saved
 (F8.2). ² Only a viewer with a share; a public game cannot be left. ³ An admin acting on a
 game where they have no role of their own. ⁵ Changing a public or pending video sends it
-back to review (see below).
+back to review (see below). ⁶ Only for a user an admin switched import and export on for;
+admins always may (see [Export and import](#export-and-import)).
 
 In short: **viewers only watch and download**; **editors change everything except sharing,
 publishing, unpublishing and deleting**; those are **the owner's**. **Admins see everything
 but never change a game**: they only moderate it.
+
+## Export and import
+
+- **Import and export are switched on per user by an admin** (the *Import/export* toggle on
+  the admin page; any admin, for any account they may edit). They are off for new accounts.
+  **Admins always have them.** Without them, both answer 403 `archives.not_enabled` and the
+  UI shows neither button. Switching them off again only stops future exports and imports:
+  games already imported stay.
+- **The game's owner exports** a game, and **any admin exports any game** (moderation, like
+  deleting: an admin needs no role on it). The export is a ZIP file with a manifest (`manifest.json`), the
+  game data (`game.json`: title, description, players, hands, first player, rules, moves and
+  display settings) and **every video of the game** (including those an editor saved), each
+  with its poster. Editors and viewers cannot export it (403; 404 without access).
+  The file says nothing about people: no owner, shares, audience, review or ratings.
+- **A user with import and export imports** a game file (`POST /games/import`). It becomes a **new game owned by
+  the importer**, with its videos, and **nothing of it is public**: the game and all its
+  videos are private, no publication request comes with them, and there are no shares or
+  ratings. The importer may then share and publish it like any game of theirs (videos go
+  through review as usual).
+- Imported videos are saved by the importer and **count in their quota**; an archive whose
+  videos do not fit is refused as a whole. A video larger than the per-video limit is refused
+  too.
+- The import checks everything: the manifest's format and version, the game data (the same
+  checks as the API's, and the moves are replayed: an illegal hand is refused), and each
+  video's MP4 container and poster. Any error refuses the whole file and stores nothing.
+  A thinking time on a move the player was forced to make is dropped, as the editor never
+  records one.
+- An imported game is unrelated to the game it was exported from: it is not a copy in the
+  sense of F8.17 (no *Copied from* link).
 
 ## Admins
 
@@ -266,3 +297,18 @@ Done (step 4, login tracking; migration `0016_last_login`):
   place with its flag, IP) and credits DB-IP under the table.
 
 All four steps are implemented.
+
+Done (export and import; no migration):
+
+- `can_import_export` on `User` (migration `0017_import_export`), set by any admin through
+  `PATCH /admin/users/{id}`, returned in `UserOut`; `core.access.may_import_export` (the flag,
+  or an admin) decides.
+- `GET /games/{id}/export` (the owner, or an admin with `moderation=True`) and
+  `POST /games/import` (the body is the ZIP file) in `api/archives.py`; the format (version
+  1) and its checks are in `core/archive.py`. Errors: `archives.not_enabled`,
+  `archives.not_archive`,
+  `archives.invalid_archive`, `archives.unsupported_version`, `archives.invalid_game`,
+  `archives.invalid_video`, `archives.too_large`, and `videos.quota_exceeded`.
+- *Export* on the game page and in a game's row menu (*My games*, and *All games* for
+  admins); *Import* on the games page; the *Import/export* column on the admin page. All are
+  hidden from users without import and export.

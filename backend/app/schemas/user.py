@@ -149,6 +149,8 @@ class UserOut(BaseModel):
     role: UserRole
     is_active: bool
     is_owner: bool = False
+    # import and export switched on by an admin; admins always have them
+    can_import_export: bool = False
     created_at: datetime
     has_password: bool = False
     bio: str | None = None
@@ -187,6 +189,7 @@ class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     role: UserRole | None = None
     is_active: bool | None = None
+    can_import_export: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=200)
     language: Language | None = None
 

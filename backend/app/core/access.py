@@ -108,6 +108,21 @@ async def video_access(
     return None
 
 
+def may_import_export(user: User) -> bool:
+    """Export games to files and import them: an admin switched it on for the user, or the
+    user is an admin."""
+    return user.can_import_export or is_admin(user)
+
+
+def check_may_import_export(user: User) -> None:
+    if not may_import_export(user):
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "archives.not_enabled",
+            "import and export are not enabled for this account",
+        )
+
+
 def may_moderate(user: User, access: Access | None = None) -> bool:
     """Delete or unpublish: the game's owner, or an admin."""
     return access == Access.owner or is_admin(user)

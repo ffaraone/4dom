@@ -188,7 +188,9 @@ export const api = {
     }) => request<AdminUser>("/admin/users", { method: "POST", body: json(data) }),
     updateUser: (
       id: string,
-      data: Partial<Pick<User, "name" | "role" | "is_active" | "username">> & {
+      data: Partial<
+        Pick<User, "name" | "role" | "is_active" | "can_import_export" | "username">
+      > & {
         password?: string;
       },
     ) => request<AdminUser>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
@@ -225,6 +227,15 @@ export const api = {
     remove: (id: string) => request<void>(`/games/${id}`, { method: "DELETE" }),
     /** A private copy of a published game, or of one you may edit (F8.17). */
     copy: (id: string) => request<Game>(`/games/${id}/copy`, { method: "POST" }),
+    /** The game as a ZIP file (manifest, game data, videos), to download; the owner only. */
+    exportUrl: (id: string) => `/api/games/${id}/export`,
+    /** A new private game of yours, with its videos, from a file `exportUrl` gave. */
+    import: (archive: Blob) =>
+      request<Game>("/games/import", {
+        method: "POST",
+        body: archive,
+        headers: { "Content-Type": "application/zip" },
+      }),
     /** Rate a public game 1–5 stars (F8.26); `null` removes your rating. */
     rate: (id: string, stars: number | null) =>
       stars === null

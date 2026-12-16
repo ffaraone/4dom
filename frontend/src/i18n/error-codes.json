@@ -1,5 +1,12 @@
 {
   "api": [
+    "archives.invalid_archive",
+    "archives.invalid_game",
+    "archives.invalid_video",
+    "archives.not_archive",
+    "archives.not_enabled",
+    "archives.too_large",
+    "archives.unsupported_version",
     "auth.admin_only",
     "auth.email_not_verified",
     "auth.invalid_credentials",
