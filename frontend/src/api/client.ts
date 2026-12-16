@@ -16,6 +16,7 @@ import type {
   Rules,
   Thinking,
   Tile,
+  AdminUser,
   User,
   Video,
   VideoList,
@@ -177,20 +178,20 @@ export const api = {
     logout: () => request<void>("/auth/logout", { method: "POST" }),
   },
   admin: {
-    users: () => request<User[]>("/admin/users"),
+    users: () => request<AdminUser[]>("/admin/users"),
     createUser: (data: {
       email: string;
       username?: string;
       name: string;
       role: string;
       password?: string;
-    }) => request<User>("/admin/users", { method: "POST", body: json(data) }),
+    }) => request<AdminUser>("/admin/users", { method: "POST", body: json(data) }),
     updateUser: (
       id: string,
       data: Partial<Pick<User, "name" | "role" | "is_active" | "username">> & {
         password?: string;
       },
-    ) => request<User>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
+    ) => request<AdminUser>(`/admin/users/${id}`, { method: "PATCH", body: json(data) }),
     deleteUser: (id: string) => request<void>(`/admin/users/${id}`, { method: "DELETE" }),
     /** videos waiting for a review, oldest request first */
     reviews: () => request<Video[]>("/admin/reviews"),

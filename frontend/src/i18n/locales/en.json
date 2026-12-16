@@ -434,7 +434,8 @@
       "role": "Role",
       "active": "Active",
       "password": "Password",
-      "user": "User"
+      "user": "User",
+      "lastLogin": "Last login"
     },
     "owner": "Owner",
     "ownerHint": "initial administrator",
@@ -475,7 +476,9 @@
       "rejectDescription": "Tell the owner why: they will read it, and may change the video and ask again.",
       "reasonLabel": "Reason"
     },
-    "blockedHint": "Turning Active off blocks someone: they cannot sign in, and the games they own and those games' videos are hidden from everyone but admins until you turn it back on. Administrators cannot be blocked."
+    "blockedHint": "Turning Active off blocks someone: they cannot sign in, and the games they own and those games' videos are hidden from everyone but admins until you turn it back on. Administrators cannot be blocked.",
+    "neverLoggedIn": "Never",
+    "geoipCredit": "IP geolocation by <a>DB-IP</a>"
   },
   "fields": {
     "email": "e-mail",

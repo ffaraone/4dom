@@ -1,6 +1,6 @@
 import { AtSign, KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Table, TableCard } from "@/components/application/table/table";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
@@ -9,13 +9,15 @@ import { Input } from "@/components/base/input/input";
 import { NativeSelect } from "@/components/base/select/select-native";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { api } from "../api/client";
-import type { Role, User } from "../api/types";
+import type { AdminUser, Role, User } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AppModal, ConfirmDialog } from "../components/AppModal";
 import { Page, PageHeader } from "../components/PageHeader";
 import { errorMessage } from "../i18n/errors";
 import { UserAvatar } from "../components/UserAvatar";
 import { ReviewsPanel } from "../components/ReviewsPanel";
+import { Place } from "../components/CountryFlag";
+import { useFormat } from "../i18n/format";
 
 const ROLES: Role[] = ["user", "admin"];
 const USERNAME_PATTERN = "[A-Za-z0-9][A-Za-z0-9._\\-]{2,49}";
@@ -26,8 +28,9 @@ type Editing = { user: User; field: "username" | "password" } | null;
 export function AdminPage() {
   const { t } = useTranslation();
   const { user: me } = useAuth();
+  const fmt = useFormat();
   const owner = me?.is_owner ?? false;
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
@@ -100,6 +103,11 @@ export function AdminPage() {
               label={t("admin.columns.password")}
               className="max-lg:hidden"
             />
+            <Table.Head
+              id="lastLogin"
+              label={t("admin.columns.lastLogin")}
+              className="max-xl:hidden"
+            />
             <Table.Head id="actions" aria-label={t("common.actions")} />
           </Table.Header>
           <Table.Body items={users}>
@@ -158,6 +166,9 @@ export function AdminPage() {
                     {u.has_password ? t("admin.passwordSet") : t("admin.passwordNone")}
                   </Badge>
                 </Table.Cell>
+                <Table.Cell className="max-xl:hidden">
+                  <LastLogin user={u} dateTime={fmt.dateTime} />
+                </Table.Cell>
                 <Table.Cell className="w-12 px-4">
                   <Dropdown.Root>
                     <Dropdown.DotsButton aria-label={t("common.actions")} />
@@ -193,6 +204,22 @@ export function AdminPage() {
           </Table.Body>
         </Table>
       </TableCard.Root>
+
+      <p className="text-xs text-tertiary">
+        <Trans
+          i18nKey="admin.geoipCredit"
+          components={{
+            a: (
+              <a
+                href="https://db-ip.com"
+                target="_blank"
+                rel="noreferrer"
+                className="underline hover:text-secondary"
+              />
+            ),
+          }}
+        />
+      </p>
 
       <NewUserModal isOpen={creating} onClose={() => setCreating(false)} onCreated={load} />
       <EditFieldModal editing={editing} onClose={() => setEditing(null)} onSaved={load} />
@@ -394,5 +421,21 @@ function EditFieldModal({
         />
       )}
     </AppModal>
+  );
+}
+
+/** When and from where someone last signed in (admins only; the place is approximate). */
+function LastLogin({ user, dateTime }: { user: AdminUser; dateTime: (d: string) => string }) {
+  const { t } = useTranslation();
+  if (!user.last_login_at) return <span className="text-tertiary">{t("admin.neverLoggedIn")}</span>;
+  const city = [user.last_login_city, user.last_login_region].filter(Boolean).join(", ") || null;
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="text-primary">{dateTime(user.last_login_at)}</span>
+      <Place city={city} country={user.last_login_country} className="text-tertiary" />
+      {user.last_login_ip && (
+        <span className="truncate font-mono text-xs text-quaternary">{user.last_login_ip}</span>
+      )}
+    </div>
   );
 }

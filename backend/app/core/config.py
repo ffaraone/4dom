@@ -1,7 +1,8 @@
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,6 +50,18 @@ class Settings(BaseSettings):
     # the largest profile photo accepted before it is re-encoded (F8.13), in MB
     avatar_max_mb: int = Field(default=5, ge=1)
 
+    # login tracking (specs/access-policy.md): a local GeoIP database in MMDB format (DB-IP
+    # Lite "IP to City" by default, `make geoip`); missing file or empty: no location
+    geoip_db: Path | None = Path(__file__).resolve().parents[3] / "geoip" / "dbip-city-lite.mmdb"
+    # proxies whose X-Forwarded-For is believed (CIDRs, comma-separated): ours, in front of
+    # the app (Vite in development, the reverse proxy in production)
+    trusted_proxies: str = "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
+
+    @field_validator("geoip_db", mode="before")
+    @classmethod
+    def _no_geoip(cls, value: object) -> object:
+        return None if value == "" else value
+
     @property
     def sqlalchemy_url(self) -> str:
         if self.database_url:
@@ -61,6 +74,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def trusted_proxy_networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        return [
+            ipaddress.ip_network(n.strip(), strict=False)
+            for n in self.trusted_proxies.split(",")
+            if n.strip()
+        ]
 
     @property
     def enabled_providers(self) -> list[str]:

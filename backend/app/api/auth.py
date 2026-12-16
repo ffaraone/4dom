@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.api.deps import DB, CurrentUser
 from app.core.config import get_settings
 from app.core.errors import ApiError
+from app.core.geoip import record_login
 from app.core.security import create_access_token, verify_password
 from app.models.user import OAuthAccount, User
 from app.schemas.user import LoginRequest, MeUpdate, ProvidersOut, UserOut
@@ -67,7 +68,7 @@ async def providers() -> ProvidersOut:
 
 
 @router.post("/login", response_model=UserOut)
-async def login(payload: LoginRequest, response: Response, db: DB) -> UserOut:
+async def login(payload: LoginRequest, request: Request, response: Response, db: DB) -> UserOut:
     ident = payload.identifier.strip().lower()
     column = User.email if "@" in ident else User.username
     user = (await db.execute(select(User).where(column == ident))).scalar_one_or_none()
@@ -79,6 +80,9 @@ async def login(payload: LoginRequest, response: Response, db: DB) -> UserOut:
         raise ApiError(
             status.HTTP_401_UNAUTHORIZED, "auth.invalid_credentials", "invalid credentials"
         )
+    record_login(request, user)
+    await db.commit()
+    await db.refresh(user)
     set_auth_cookie(response, user)
     return user_out(user)
 
@@ -197,6 +201,8 @@ async def oauth_callback(provider: str, request: Request, db: DB):
     if user is None or not user.is_active:
         return _frontend_redirect(error="inactive")
 
+    record_login(request, user)
+    await db.commit()
     response = RedirectResponse(f"{settings.frontend_url}/")
     set_auth_cookie(response, user)
     return response

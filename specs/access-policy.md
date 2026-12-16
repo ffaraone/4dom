@@ -1,6 +1,6 @@
 # Access policy: roles, publishing, ratings and login tracking
 
-Status: agreed rules, partly implemented (see the end) · Last updated: 2026-12-15 ·
+Status: agreed rules, implemented (see the end) · Last updated: 2026-12-16 ·
 Supersedes, where they differ: F8.3, F8.7, F8.8, F8.18, F8.19, F8.25, F8.26 and F8.28
 in [feature-requirements.md](feature-requirements.md#f8--sharing-publishing-and-profiles)
 
@@ -246,10 +246,19 @@ Done (step 3, blocked users; no migration):
   *Shared with me*, profile counts, user ratings and the *Best rated* order. Games a blocked
   user only edits stay.
 
-Still to do:
+Done (step 4, login tracking; migration `0016_last_login`):
 
-- **Step 4, login tracking:** `last_login_at`, `last_login_ip`, `last_login_country`,
-  `last_login_region` and `last_login_city` on `User` (migration), set by every login path in
-  `auth.py`; a GeoIP reader (e.g. `maxminddb`) behind `core/`; the `FOURDOM_GEOIP_DB` setting
-  (and the trusted proxies) in `config.py` and `.env.example`; a way to download and refresh
-  the database file (Makefile target, kept out of git); the columns in the admin users list.
+- `last_login_at`, `last_login_ip`, `last_login_country`, `last_login_region` and
+  `last_login_city` on `User`, set by `core/geoip.py` (`record_login`) after a password login
+  and after a Google or GitHub login, never after a failed one.
+- `core/geoip.py` reads the MMDB file with `maxminddb`; `FOURDOM_GEOIP_DB` (default
+  `geoip/dbip-city-lite.mmdb` at the top of the checkout, git-ignored; empty: no places) and
+  `FOURDOM_TRUSTED_PROXIES` (CIDRs whose `X-Forwarded-For` is believed; default loopback and
+  private networks) in `config.py` and `.env.example`. `make geoip` downloads the latest
+  DB-IP Lite edition (`backend/scripts/download_geoip.py`); run it again monthly to refresh it.
+  Vite forwards the client's address (`xfwd`).
+- `/admin/users` answers `AdminUserOut` (with the last login); `/auth/me`, profiles and
+  every other endpoint keep `UserOut`. The admin page shows a *Last login* column (time,
+  place with its flag, IP) and credits DB-IP under the table.
+
+All four steps are implemented.

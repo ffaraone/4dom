@@ -434,7 +434,8 @@
       "role": "Rol",
       "active": "Activa",
       "password": "Contraseña",
-      "user": "Usuario"
+      "user": "Usuario",
+      "lastLogin": "Último acceso"
     },
     "owner": "Propietario",
     "ownerHint": "administrador inicial",
@@ -475,7 +476,9 @@
       "rejectDescription": "Explica el motivo al propietario: lo leerá y podrá cambiar el vídeo y pedirlo de nuevo.",
       "reasonLabel": "Motivo"
     },
-    "blockedHint": "Desactivar «Activa» bloquea a la persona: no puede iniciar sesión, y las partidas que posee y sus vídeos quedan ocultos para todos salvo los administradores hasta que la vuelvas a activar. Los administradores no se pueden bloquear."
+    "blockedHint": "Desactivar «Activa» bloquea a la persona: no puede iniciar sesión, y las partidas que posee y sus vídeos quedan ocultos para todos salvo los administradores hasta que la vuelvas a activar. Los administradores no se pueden bloquear.",
+    "neverLoggedIn": "Nunca",
+    "geoipCredit": "Geolocalización IP de <a>DB-IP</a>"
   },
   "fields": {
     "email": "correo electrónico",

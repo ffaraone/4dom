@@ -36,6 +36,16 @@ export interface User {
   country: string | null;
 }
 
+/** An account as admins see it (`/admin/users`): with the last login, which nobody else sees. */
+export interface AdminUser extends User {
+  last_login_at: string | null;
+  last_login_ip: string | null;
+  /** from a local GeoIP database (DB-IP Lite): ISO 3166-1 alpha-2, region and city */
+  last_login_country: string | null;
+  last_login_region: string | null;
+  last_login_city: string | null;
+}
+
 /** The longest bio, in characters (`BIO_MAX` in backend/app/schemas/user.py). */
 export const BIO_MAX = 500;
 /** The longest city name (`CITY_MAX` in backend/app/schemas/user.py). */
