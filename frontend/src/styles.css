@@ -48,6 +48,15 @@
     -moz-osx-font-smoothing: grayscale;
     font-kerning: normal;
   }
+  /* iOS zooms into any field under 16px when it gets focus, and the page jumps: on touch
+     screens, fields are never smaller (important: the text-sm utilities would win) */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    textarea,
+    select {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
   body {
     min-height: 100vh;
     background: var(--color-bg-secondary);
