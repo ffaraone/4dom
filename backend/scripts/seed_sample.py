@@ -6,9 +6,16 @@
     make sample                                           # the same, in the app container
 
 It creates twelve users (``@sample.example``, password ``sample-pass``) with profiles,
-pictures, cities and countries; about 25 games dealt at random and played by a simple robot,
-with Markdown descriptions, shares (editors are co-authors); published games and videos (a
-short clip from ``scripts/sample/clip.mp4``); and star ratings from the other users.
+DiceBear avatars (``scripts/sample/avatars/``), cities and countries; about 25 games dealt at
+random and played by a simple robot, with Markdown descriptions, shares (editors are
+co-authors); published games and videos (a short clip from ``scripts/sample/clip.mp4``); and
+star ratings from the other users.
+
+Last come four hands worth studying (``scripts/sample/commented.json``), each with a
+commented video: an animated commentator explains the hand, in English or Spanish. The videos
+are made by ``make sample-media`` (``scripts/make_sample_media.py``); without them those
+games are published with no video. They are published last, so they are the newest on
+Explore; two of the videos and their games are Capicúa Picks, with two more games.
 
 Everything goes through the API, so every move is checked by the engine. Logs in with the
 bootstrap admin (``FOURDOM_ADMIN_EMAIL`` / ``FOURDOM_ADMIN_PASSWORD``). Runs only against a
@@ -20,6 +27,7 @@ Every name, place, picture and game here is made up.
 
 import argparse
 import io
+import json
 import os
 import random
 import sys
@@ -33,7 +41,12 @@ from PIL import Image, ImageDraw, ImageFont
 DOMAIN = "sample.example"
 PASSWORD = "sample-pass"  # nosec B105: made-up accounts for local data
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "app", "api"}
-CLIP = Path(__file__).resolve().parent / "sample" / "clip.mp4"
+SAMPLE = Path(__file__).resolve().parent / "sample"
+CLIP = SAMPLE / "clip.mp4"
+AVATARS = SAMPLE / "avatars"  # DiceBear Personas (CC BY 4.0, Draftbit): make sample-media
+COMMENTED = SAMPLE / "commented.json"
+VIDEOS = SAMPLE / "videos"  # made by make sample-media, not committed
+PICKED_GAMES = 4  # the shelf on Explore
 
 # made-up people: username, name, city, country, bio (en, es), how often they publish (0..1)
 PEOPLE = [
@@ -246,7 +259,6 @@ TABLE_NAMES = [
     "Vicente",
 ]
 
-COLOURS = ["#2e6b3f", "#2b4c7e", "#9b2e2e", "#7a4b9b", "#b5651d", "#1f7a7a", "#5d6d1e", "#8a3b62"]
 ALL_TILES = [[a, b] for a in range(7) for b in range(a + 1)]
 
 
@@ -325,16 +337,6 @@ def _png(img: Image.Image, fmt: str = "PNG") -> bytes:
     out = io.BytesIO()
     img.save(out, fmt)
     return out.getvalue()
-
-
-def avatar(rng: random.Random) -> bytes:
-    """A coloured square with a domino tile, slightly turned."""
-    img = Image.new("RGB", (512, 512), rng.choice(COLOURS))
-    tile = Image.new("RGBA", (220, 420), (0, 0, 0, 0))
-    _tile(ImageDraw.Draw(tile), 10, 0, 200, (rng.randint(0, 6), rng.randint(0, 6)))
-    tile = tile.rotate(rng.uniform(-25, 25), expand=True, resample=Image.Resampling.BICUBIC)
-    img.paste(tile, ((512 - tile.width) // 2, (512 - tile.height) // 2), tile)
-    return _png(img)
 
 
 def poster(title: str, rng: random.Random) -> bytes:
@@ -424,9 +426,9 @@ def create_people(base: str, admin: httpx.Client, lang: str, rng: random.Random)
         c = login(base, email, PASSWORD)
         bio = None if bios is None else bios[0 if lang == "en" else 1]
         check(c.patch("/auth/me", json={"bio": bio, "city": city, "country": country}))
-        if rng.random() < 0.75:  # some keep their initials
-            files = {"file": ("photo.png", avatar(rng), "image/png")}
-            check(c.put("/auth/me/avatar", files=files))
+        photo = AVATARS / f"{username}.png"
+        files = {"file": ("photo.png", photo.read_bytes(), "image/png")}
+        check(c.put("/auth/me/avatar", files=files))
         people.append(Person(username, name, email, c, user["id"], publishes))
     return people
 
@@ -500,7 +502,8 @@ def save_videos(
             continue
         owner = game["_owner"]
         theme = game["_theme"][0] if lang == "en" else game["_theme"][1]
-        kind = rng.choice(["export", "commentary"])
+        # a replay: the commented videos are the ones of commented_games, with a real voice
+        kind = "export"
         title = text[kind].format(theme=theme)
         params = {
             "kind": kind,
@@ -508,7 +511,6 @@ def save_videos(
             "range_from": 0,
             "range_to": len(game["moves"]),
             "language": lang,
-            "has_camera": kind == "commentary" and rng.random() < 0.5,
         }
         video = check(
             owner.client.post(
@@ -535,18 +537,111 @@ def save_videos(
     return videos
 
 
+def commented_games(
+    people: list[Person], admin: httpx.Client, lang: str, rng: random.Random
+) -> list[tuple[dict, dict | None, dict]]:
+    """The hands of ``commented.json``, recorded move by move and published, each with its
+    commented video when ``make sample-media`` made it. Returns (game, video, spec)."""
+    by_name = {p.username: p for p in people}
+    text = TEXT[lang]
+    i = 0 if lang == "en" else 1
+    out = []
+    missing = []
+    for spec in json.loads(COMMENTED.read_text())["games"]:
+        owner = by_name[spec["owner"]]
+        body = {
+            "title": spec["title"][i],
+            "description": spec["about"][i],
+            "players": spec["players"],
+            "hands": spec["hands"],
+            "first_seat": spec["first_seat"],
+            "layout": {"show_numbers": True},
+        }
+        game = check(owner.client.post("/games", json=body))
+        for move in spec["moves"]:
+            game = check(owner.client.post(f"/games/{game['id']}/moves", json=move))
+        # a viewer from the club, and published
+        viewer = rng.choice([p for p in people if p is not owner])
+        check(
+            owner.client.put(f"/games/{game['id']}/shares/{viewer.id}", json={"permission": "view"})
+        )
+        check(owner.client.patch(f"/games/{game['id']}", json={"audience": "public"}))
+
+        clip = VIDEOS / f"{spec['key']}-{lang}.mp4"
+        video = None
+        if clip.exists():
+            params = {
+                "kind": "commentary",
+                "title": text["commentary"].format(theme=spec["title"][i]),
+                "range_from": 0,
+                "range_to": len(spec["moves"]),
+                "language": lang,
+                "has_camera": True,
+                "cover": "generated",
+                "cover_background": spec["cover"],
+            }
+            video = check(
+                owner.client.post(
+                    f"/games/{game['id']}/videos",
+                    params=params,
+                    content=clip.read_bytes(),
+                    headers={"content-type": "video/mp4"},
+                )
+            )
+            check(
+                owner.client.put(
+                    f"/videos/{video['id']}/poster",
+                    content=clip.with_suffix(".jpg").read_bytes(),
+                    headers={"content-type": "image/jpeg"},
+                )
+            )
+            check(owner.client.post(f"/videos/{video['id']}/publication"))
+            check(admin.post(f"/admin/reviews/{video['id']}", json={"accept": True}))
+        else:
+            missing.append(clip.name)
+        out.append((game, video, spec))
+    if missing:
+        print(f"no commented videos ({', '.join(missing)}): run make sample-media first")
+    return out
+
+
+def pick(
+    admin: httpx.Client, commented: list[tuple[dict, dict | None, dict]], public: list[dict]
+) -> tuple[int, int]:
+    """The admin picks the commented videos marked ``pick`` and their games, then the best
+    rated other games until the shelf is full."""
+    games = videos = 0
+    for game, video, spec in commented:
+        if spec["pick"]:
+            check(admin.put(f"/games/{game['id']}/pick"))
+            games += 1
+            if video is not None:
+                check(admin.put(f"/videos/{video['id']}/pick"))
+                videos += 1
+    rated = check(admin.get("/explore/games", params={"sort": "rating", "limit": 50}))
+    # finished hands only: a pick is a hand worth studying to the end
+    others = {g["id"] for g in public if g["state"]["status"] == "finished"}
+    for game in [g for g in rated if g["id"] in others][: max(0, PICKED_GAMES - games)]:
+        check(admin.put(f"/games/{game['id']}/pick"))
+        games += 1
+    return games, videos
+
+
 def rate(
     people: list[Person],
     items: list[tuple[str, str, set[str]]],
     rng: random.Random,
+    quality: tuple[float, float] = (2.3, 4.9),
+    raters: tuple[int, int] = (0, 9),
 ) -> int:
     """Each item gets a quality; people who are not its authors rate around it."""
     given = 0
     for kind, item_id, authors in items:
-        quality = rng.uniform(2.3, 4.9)
-        raters = [p for p in people if p.id not in authors]
-        for person in rng.sample(raters, rng.randint(0, min(9, len(raters)))):
-            stars = max(1, min(5, round(rng.gauss(quality, 0.8))))
+        stars_around = rng.uniform(*quality)
+        others = [p for p in people if p.id not in authors]
+        count = rng.randint(raters[0], min(raters[1], len(others)))
+        for person in rng.sample(others, count):
+            stars = max(1, min(5, round(rng.gauss(stars_around, 0.8))))
             check(person.client.put(f"/{kind}/{item_id}/rating", json={"stars": stars}))
             given += 1
     return given
@@ -565,8 +660,9 @@ def main() -> None:
     host = urlparse(base).hostname or ""
     if host not in LOCAL_HOSTS and not args.allow_remote:
         fail(f"{base} is not a local server: pass --allow-remote to load sample data there")
-    if not CLIP.exists():
-        fail(f"missing {CLIP}")
+    for path in [CLIP, COMMENTED, *(AVATARS / f"{p[0]}.png" for p in PEOPLE)]:
+        if not path.exists():
+            fail(f"missing {path}")
 
     rng = random.Random(args.seed)  # nosec B311: made-up data, not security
     admin = login(
@@ -597,7 +693,26 @@ def main() -> None:
         authors[game["id"]] = {a["id"] for a in out["authors"]}
         items.append(("games", game["id"], authors[game["id"]]))
     items += [("videos", v["id"], authors[v["game_id"]]) for v, _ in videos]
-    print(f"{rate(people, items, rng)} ratings")
+    given = rate(people, items, rng)
+
+    # the hands worth studying, last: the newest on Explore, and well rated
+    commented = commented_games(people, admin, args.lang, rng)
+    print(f"{len(commented)} commented games, {sum(v is not None for _, v, _ in commented)} videos")
+    best = []
+    for game, video, _ in commented:
+        out = check(game_owner(people, game).client.get(f"/games/{game['id']}"))
+        ids = {a["id"] for a in out["authors"]}
+        best.append(("games", game["id"], ids))
+        if video is not None:
+            best.append(("videos", video["id"], ids))
+    given += rate(people, best, rng, quality=(4.4, 4.9), raters=(6, 9))
+    print(f"{given} ratings")
+    games, videos = pick(admin, commented, public)
+    print(f"{games} games and {videos} videos picked")
+
+
+def game_owner(people: list[Person], game: dict) -> Person:
+    return next(p for p in people if p.id == game["owner_id"])
 
 
 if __name__ == "__main__":

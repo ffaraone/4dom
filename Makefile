@@ -1,4 +1,4 @@
-.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed sample screenshots geoip docs-serve docs-build
+.PHONY: up start stop down logs build test format bandit bash backend frontend migrate revision seed sample sample-media screenshots geoip docs-serve docs-build
 
 # --- host side: everything runs in the dev image ---------------------------------------
 up:            ## start db + api + frontend (http://localhost:5173)
@@ -38,6 +38,12 @@ seed:          ## demo accounts and games through the API (stack must be up)
 
 sample:        ## sample users, games, videos and ratings (stack must be up); args="--reset --lang es-ES"
 	docker compose exec -w /app/backend app uv run python scripts/seed_sample.py $(args)
+
+sample-media:  ## sample profile photos and commented videos (frontend must be up); args="--force"
+	docker compose --profile tools run --rm sample_media bash -c "pip install -q --root-user-action=ignore \
+	  playwright==1.49.0 kokoro-onnx soundfile imageio-ffmpeg \
+	  && python3 scripts/make_sample_media.py $(args); \
+	  status=\$$?; chown -R \$$(stat -c %u:%g /app) scripts/sample; exit \$$status"
 
 screenshots:   ## regenerate docs/screenshots (English and Spanish) on a throw-away stack
 	./scripts/screenshots.sh

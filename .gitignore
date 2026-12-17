@@ -25,5 +25,8 @@ pg_data/
 # Claude Code local state and session transcripts
 .claude/
 *.jsonl
+# sample media made by `make sample-media` (the profile photos in avatars/ are committed)
+backend/scripts/sample/videos/
+backend/scripts/sample/.cache/
 # F4 spike output (test videos and results)
 frontend/spike/out/

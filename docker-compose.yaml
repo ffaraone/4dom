@@ -159,5 +159,18 @@ services:
     volumes:
       - .:/app
 
+  # `make sample-media`: profile photos and commented videos for the sample data, drawn by the
+  # running frontend's Vite (backend/scripts/make_sample_media.py)
+  sample_media:
+    image: mcr.microsoft.com/playwright/python:v1.49.0-noble
+    profiles: ["tools"]
+    # shares the frontend's network namespace: vite answers on localhost:5173
+    network_mode: "service:frontend"
+    working_dir: /app/backend
+    volumes:
+      - .:/app
+      - sample_media_pip:/root/.cache/pip
+
 volumes:
   frontend_node_modules:
+  sample_media_pip:

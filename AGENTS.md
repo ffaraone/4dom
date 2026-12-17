@@ -132,6 +132,7 @@ make format        # ruff --fix + ruff format
 make bandit        # security lint
 make seed          # demo data (stack must be up)
 make sample        # richer sample data (stack must be up); args="--reset --lang es-ES"
+make sample-media  # its DiceBear profile photos and commented videos (Kokoro voice), via the running Vite
 make docs-build    # mkdocs build --strict
 make screenshots   # docs/screenshots (en + es) on a throw-away stack
 
@@ -213,6 +214,11 @@ uv run …`). The GitHub CLI is installed with Homebrew and may not be on the `P
 - `scripts/seed_sample.py` (`make sample`) loads `@sample.example` users and their content
   through the API; a second run stops, `--reset` deletes them first. `seed_demo.py` stays as
   it is for the screenshots.
+- `make sample-media` (`scripts/make_sample_media.py`) draws the commented sample videos with
+  the app's own compositor through `frontend/scripts/sample-videos/` and writes them to
+  `backend/scripts/sample/videos/` (git-ignored); `make sample` uploads them when present. The
+  hands and comments are in `backend/scripts/sample/commented.json`: keep every comment true
+  to the moves (they are checked by the engine when seeded, the words are not).
 - Only port 5173 is published. Vite proxies `/api` to the backend, so `FOURDOM_BACKEND_URL`
   (used to build OAuth callback URLs) is normally the **frontend** URL.
 - OAuth providers are registered at import time of `app/api/auth.py`, only when both client id
